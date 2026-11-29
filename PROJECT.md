@@ -38,7 +38,7 @@ M6.2a rock GRIT, moving ore compositions and MSIM v5 were manually accepted by t
 
 **M6.2b — Physical Block Extraction & Grit Conversion** was manually accepted by the user with the known physics limitations; no corrective M6.2b.1 is required. It converts a completed fixed block to its full volume of same-rock GRIT with unchanged composition and removes its ownership and temporary progress. The checks and observations are documented in [M6.2b](docs/m6-2b-physical-block-extraction.md). Placing a whole block by brush inside water is currently rejected; this is a separate placement limitation.
 
-The next priority is **M6.2c — Fixed Block & Granular Material Interaction**: address unjustified air gaps and interaction with SAND, GRAVEL, SOIL and all four GRIT types, while preserving cell volume, ore composition, ID, ownership, existing support and water contracts, and bounded predictable computational cost. Its algorithm is not approved and the stage is not implemented.
+**M6.2c.1 — Atomic Granular Displacement** implements bounded, experimental block displacement of granular cells; manual acceptance is pending. Budget, atomicity, support integration, limitations and measurements: [M6.2c.1](docs/m6-2c1-atomic-granular-displacement.md). The next stage is M6.2c.2 resistance and support calibration; mixed water/granular displacement is deferred to M6.2c.3.
 
 ## Pre-Alpha save compatibility policy
 

@@ -112,6 +112,38 @@ public final class World {
         chunk.putOre(index, ore);
         mutationRevision = nextRevision;
     }
+    /** Fixed-block owner transaction. Every expected cell and composition is validated before publication. */
+    public record MaterialTransfer(int x,int y,Material expected,OreComposition expectedOre,Material replacement,OreComposition replacementOre) { }
+    public boolean commitFixedBlockTransfer(List<MaterialTransfer> transfers) {
+        if (hasChangeSink() || transfers.isEmpty()) return false;
+        var seen = new java.util.HashSet<Long>();
+        for (var t : transfers) {
+            if (t == null || t.expected()==null || t.replacement()==null || t.expectedOre()==null || t.replacementOre()==null
+                    || !contains(t.x(),t.y()) || !seen.add((long)t.y()*width+t.x())
+                    || get(t.x(),t.y())!=t.expected() || !gritOre(t.x(),t.y()).equals(t.expectedOre())
+                    || t.expected()==Material.BEDROCK || t.replacement()==Material.BEDROCK
+                    || !t.replacement().isGrit() && !t.replacementOre().components().isEmpty()) return false;
+        }
+        long next=Math.incrementExact(mutationRevision);
+        long terrain=Math.incrementExact(rigidTerrainRevision);
+        for (var t : transfers) if (!t.replacementOre().components().isEmpty()) {
+            var chunk=chunkAt(t.x(),t.y());
+            if (chunk.ores==null) chunk.ores=new OreComposition[Chunk.SIZE*Chunk.SIZE];
+        }
+        for (var t : transfers) {
+            var chunk=chunkAt(t.x(),t.y());
+            int index=((t.y() & CHUNK_MASK)<<CHUNK_SHIFT)|(t.x() & CHUNK_MASK);
+            boolean old=chunk.ores!=null && chunk.ores[index]!=null;
+            boolean present=!t.replacementOre().components().isEmpty();
+            if (chunk.ores!=null) chunk.ores[index]=present?t.replacementOre():null;
+            if (old!=present) chunk.oreCount+=present?1:-1;
+            chunk.cells[index]=t.replacement().id();
+            if (trackActivity) changedTiles[(t.y()/ACTIVITY_TILE_SIZE)*tileColumns+t.x()/ACTIVITY_TILE_SIZE]=true;
+        }
+        for (var t : transfers) { var chunk=chunkAt(t.x(),t.y()); if (chunk.oreCount==0) chunk.ores=null; }
+        mutationRevision=next; rigidTerrainRevision=terrain;
+        return true;
+    }
     /** Fixed-block transfer, restricted to worlds without observers and a validated square. */
     public boolean convertFixedRockToGrit(int x, int y, int size, Material rock, Material grit, OreComposition ore) {
         Objects.requireNonNull(ore);

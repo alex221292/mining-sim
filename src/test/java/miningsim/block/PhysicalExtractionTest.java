@@ -211,7 +211,7 @@ class PhysicalExtractionTest {
                 assertSame(MIXED,s.world().gritOre(4*size+dx,dy));
         }
     }
-    @Test void fallingBlockStopsAboveMinedGritWithGridGap() {
+    @Test void fallingBlockDisplacesSparseMinedGrit() {
         for(int size:new int[]{4,8}) {
             var s=new FixedBlockSession(new World(64,65,World.Mode.BEDROCK_ENABLED),2,size);
             int ground=64-size;
@@ -222,12 +222,12 @@ class PhysicalExtractionTest {
             for(int dy=0;dy<size;dy++) for(int dx=0;dx<size;dx++)
                 if(dx!=0 || dy!=size-1) s.world().swapCells(dx,ground+dy,3*size+dx,dy);
             for(int i=0;i<FixedBlockWorld.FALL_DELAY_TICKS+4;i++) s.blocks().step();
-            var block=s.blocks().blockAt(0,ground-size);
+            var block=s.blocks().blockAt(0,ground);
             assertNotNull(block); assertEquals(upper,block.id());
-            assertEquals(Material.GRANITE_GRIT,s.world().get(0,63));
-            for(int y=ground;y<63;y++) assertEquals(Material.AIR,s.world().get(0,y));
             assertEquals(size*size,count(s.world(),Material.GRANITE_GRIT));
-            assertSame(MIXED,s.world().gritOre(0,63));
+            long composed=0;
+            for(int y=0;y<65;y++) for(int x=0;x<64;x++) if(s.world().get(x,y)==Material.GRANITE_GRIT) { assertSame(MIXED,s.world().gritOre(x,y)); composed++; }
+            assertEquals(size*size,composed);
             for(int dy=0;dy<size;dy++) for(int dx=0;dx<size;dx++) {
                 assertNull(s.blocks().blockAt(3*size+dx,dy));
                 if(dx!=0 || dy!=size-1) assertSame(MIXED,s.world().gritOre(3*size+dx,dy));

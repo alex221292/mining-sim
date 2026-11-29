@@ -8,12 +8,14 @@ import org.junit.jupiter.api.Test;
 
 class OpenPoolRegressionTest {
     private int water(World world) { int n=0; for(int y=0;y<world.height();y++) for(int x=0;x<world.width();x++) if(world.get(x,y)==Material.WATER) n++; return n; }
-    @Test void granularMaterialsRemainSolidObstacles() {
+    @Test void sparseGranularMaterialsAreDisplacedAfterFallDelay() {
         for(var material:List.of(Material.SAND,Material.GRAVEL,Material.SOIL)) {
             var w=new World(24,65,World.Mode.BEDROCK_ENABLED); var s=new FixedBlockSession(w,8);
             assertTrue(s.blocks().place(8,24,false)); w.set(8,32,material); s.blocks().step();
             var block=s.blocks().blockAt(8,24); assertNotNull(block); assertEquals(material,w.get(8,32));
-            assertEquals(FixedBlockWorld.Reason.SUPPORTED_BY_SOLID,s.blocks().diagnostics().stream().filter(d->d.id()==block.id()).findFirst().orElseThrow().reason());
+            assertEquals(FixedBlockWorld.Reason.WAITING_FOR_FALL,s.blocks().diagnostics().stream().filter(d->d.id()==block.id()).findFirst().orElseThrow().reason());
+            for(int i=0;i<FixedBlockWorld.FALL_DELAY_TICKS;i++) s.blocks().step();
+            assertEquals(block.id(),s.blocks().blockAt(8,32).id());
         }
     }
     @Test void openShaftAllowsBlockToSinkWithoutLosingWater() {

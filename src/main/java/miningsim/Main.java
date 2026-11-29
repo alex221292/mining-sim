@@ -281,12 +281,12 @@ public final class Main {
             try {
                 if (JOptionPane.showConfirmDialog(this, "Replace current world with a reference scene? Unsaved work will be lost.",
                         "Reference scene", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.YES_OPTION) return;
-                int next = (sceneIndex + 1) % 14;
-                if(next==0 || next==12 || next==13) {
-                    var nextFixed=next==0?miningsim.block.OreReferenceScene.create(rockBlockSizeCells):next==12?miningsim.block.GritReferenceScene.create(rockBlockSizeCells):miningsim.block.ExtractionReferenceScene.create(rockBlockSizeCells);
+                int next = (sceneIndex + 1) % 15;
+                if(next==0 || next==12 || next==13 || next==14) {
+                    var nextFixed=next==0?miningsim.block.OreReferenceScene.create(rockBlockSizeCells):next==12?miningsim.block.GritReferenceScene.create(rockBlockSizeCells):next==13?miningsim.block.ExtractionReferenceScene.create(rockBlockSizeCells):miningsim.block.GranularReferenceScene.create(rockBlockSizeCells);
                     var nextWorld=nextFixed.world(); var nextControl=fixedControl(nextFixed); nextControl.togglePause();
                     if(session!=null) session.retire(); world=nextWorld; fixed=nextFixed; session=null; structural=null; control=nextControl;
-                    renderer=new Java2DRenderer(world.width(),world.height()); sceneIndex=next; sceneName=next==0?"Ore content":next==12?"Rock grit":"Physical extraction"; generationSeed=null;
+                    renderer=new Java2DRenderer(world.width(),world.height()); sceneIndex=next; sceneName=next==0?"Ore content":next==12?"Rock grit":next==13?"Physical extraction":"Atomic granular displacement"; generationSeed=null;
                     left=right=strokeStarted=false; camera.reset(); return;
                 }
                 int legacy=next-1;
@@ -431,8 +431,10 @@ public final class Main {
                 if(fixed!=null) {
                     var b=fixed.blocks(); var list=b.blocks(); long falling=list.stream().filter(v->v.state()==miningsim.block.FixedBlockWorld.State.FALLING).count();
                     var support=b.supportDiagnostics();
+                    var gd=b.granularDiagnostics();
                     g.drawString("Blocks "+list.size()+" | supported "+support.supported()+" | unsupported "+support.unsupported()+" | waiting "+support.waiting()+" | falling "+falling,8,118);
                     g.drawString(String.format(Locale.ROOT,"Support %.3f ms | processed %d | contacts %d | block %.3f ms",support.analysisNanos()/1e6,support.processed(),support.contacts(),b.updateNanos()/1e6),8,135);
+                    g.drawString("Granular last tick: attempts "+gd.attempts()+" moved "+gd.moved()+" particles "+gd.particles()+" | budget "+gd.budgetFailures()+" space "+gd.spaceFailures()+" limit "+gd.limitFailures()+" mixed "+gd.mixedFailures()+" visits "+gd.visits(),8,288);
                     var blocked=b.diagnostics().stream().filter(d->d.reason()==miningsim.block.FixedBlockWorld.Reason.WATER_DISPLACEMENT_BLOCKED || d.reason()==miningsim.block.FixedBlockWorld.Reason.WATER_SEARCH_BUDGET_EXCEEDED || d.reason()==miningsim.block.FixedBlockWorld.Reason.BLOCKED_BY_STONE || d.reason()==miningsim.block.FixedBlockWorld.Reason.INVALID_OR_STALE_PLAN).findFirst();
                     if(blocked.isPresent()) { var d=blocked.get(); g.drawString("Block "+d.id()+": "+d.reason()+" | visits "+d.visits()+" checks "+d.checks(),8,152); }
                     var hovered=b.blockAt(hoverX,hoverY);

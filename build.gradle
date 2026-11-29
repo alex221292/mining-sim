@@ -20,6 +20,13 @@ tasks.register('physicalExtractionBenchmark', JavaExec) {
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
 }
 
+tasks.register('atomicGranularBenchmark', JavaExec) {
+    group = 'verification'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'miningsim.block.AtomicGranularBenchmark'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+
 tasks.register('benchmark', JavaExec) {
     group = 'verification'
     description = 'Runs the headless exploratory simulation benchmark.'
