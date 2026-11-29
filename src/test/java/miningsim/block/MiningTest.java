@@ -24,8 +24,10 @@ class MiningTest {
             assertEquals(required,Mining.requiredWork(materials[i],size));
             s.mining().select(true,0,y);
             for(int t=1;t<required/2;t++) { s.tick(); assertFalse(s.mining().progressAt(0,y).ready()); }
-            s.tick(); assertTrue(s.mining().progressAt(0,y).ready());
-            s.tick(); assertEquals(required,s.mining().progressAt(0,y).accumulatedWork());
+            long id=s.blocks().blockAt(0,y).id();
+            s.tick(); assertNull(s.blocks().blockAt(0,y));
+            assertEquals(0,s.mining().accumulatedWork(id));
+            s.tick(); assertNull(s.blocks().blockAt(0,y));
         }
         for(var m:new Material[]{Material.AIR,Material.BEDROCK,Material.WATER,Material.SAND,Material.GRAVEL,Material.SOIL,Material.WOOD})
             assertThrows(IllegalArgumentException.class,()->Mining.requiredWork(m,4));
@@ -78,13 +80,19 @@ class MiningTest {
             for(var s:new FixedBlockSession[]{a,b}) assertTrue(s.blocks().place(0,28,false,Material.STONE,ores));
             a.mining().select(true,0,28);
             for(int i=0;i<ticks;i++) { a.tick(); b.tick(); }
-            assertEquals(b.blocks().saveState(),a.blocks().saveState());
+            if(ticks<60) assertEquals(b.blocks().saveState(),a.blocks().saveState());
             var out=new ByteArrayOutputStream(); FixedSessionIO.write(a,out);
             var loaded=FixedSessionIO.read(new ByteArrayInputStream(out.toByteArray())).fixed();
             assertEquals(a.blocks().saveState(),loaded.blocks().saveState());
-            assertEquals(0,loaded.mining().progressAt(0,28).accumulatedWork());
-            assertEquals(0,stage(loaded,0,28));
-            for(int y=0;y<33;y++) for(int x=0;x<32;x++) assertEquals(b.world().get(x,y),a.world().get(x,y));
+            if(ticks<60) {
+                assertEquals(0,loaded.mining().progressAt(0,28).accumulatedWork());
+                assertEquals(0,stage(loaded,0,28));
+            } else assertNull(loaded.mining().progressAt(0,28));
+            for(int y=0;y<33;y++) for(int x=0;x<32;x++) {
+                assertEquals(a.world().get(x,y),loaded.world().get(x,y));
+                assertEquals(a.world().gritOre(x,y),loaded.world().gritOre(x,y));
+                if(ticks<60) assertEquals(b.world().get(x,y),a.world().get(x,y));
+            }
         }
     }
     @Test void workFollowsBlockIntoWaterWithoutAffectingPhysics() {

@@ -4,7 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 import miningsim.world.Material;
 
-/** Session-local, ID-keyed work; no physical ownership or persistence changes. */
+/** Session-local, ID-keyed work and owner-thread physical extraction. */
 public final class Mining {
     public static final int WORK_PER_TICK=2;
     public record Progress(long blockId, int requiredWork, int accumulatedWork) {
@@ -32,11 +32,16 @@ public final class Mining {
     public int accumulatedWork(long blockId) { return work.getOrDefault(blockId,0); }
     public Progress progressAt(int x,int y) {
         var b=blocks.blockAt(x,y); if(b==null) return null;
-        return new Progress(b.id(),requiredWork(world.get(x,y),blocks.rockBlockSizeCells()),work.getOrDefault(b.id(),0));
+        var material=world.get(x,y);
+        if(!material.isFixedRock() || !material.rockSubstance().equals(b.substance())) return null;
+        return new Progress(b.id(),requiredWork(material,blocks.rockBlockSizeCells()),work.getOrDefault(b.id(),0));
     }
     void tick() {
         if(!active || !blocks.miningEligibleAt(x,y)) return;
         var p=progressAt(x,y);
-        if(p!=null && !p.ready()) work.put(p.blockId(),Math.min(p.requiredWork(),p.accumulatedWork()+WORK_PER_TICK));
+        if(p==null) return;
+        int next=Math.min(p.requiredWork(),p.accumulatedWork()+WORK_PER_TICK);
+        work.put(p.blockId(),next);
+        if(next>=p.requiredWork() && blocks.extractMined(p.blockId(),x,y,next)) active=false;
     }
 }

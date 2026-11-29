@@ -113,6 +113,23 @@ public final class FixedBlockWorld {
         var e=byCell.get(key(snapX(x),snapY(y)));
         return e!=null && !e.pinned && e.state==State.STATIC && e.reason!=Reason.WAITING_FOR_FALL && e.supportDistance!=Integer.MAX_VALUE;
     }
+    /** Owner-thread transfer after validating the completed work and stable identity. */
+    boolean extractMined(long id,int x,int y,int work) {
+        if (!miningEligibleAt(x,y)) return false;
+        var e=byCell.get(key(snapX(x),snapY(y)));
+        if (e==null || e.id!=id || work<Mining.requiredWork(e.material,rockBlockSizeCells)) return false;
+        Material grit=switch(e.material) {
+            case STONE -> Material.STONE_GRIT;
+            case GRANITE -> Material.GRANITE_GRIT;
+            case LIMESTONE -> Material.LIMESTONE_GRIT;
+            case MARBLE -> Material.MARBLE_GRIT;
+            default -> null;
+        };
+        if (grit==null || !world.convertFixedRockToGrit(e.x,e.y,rockBlockSizeCells,e.material,grit,e.ores)) return false;
+        byCell.remove(key(e.x,e.y));
+        removalListener.accept(e.id);
+        return true;
+    }
     private boolean validArea(int x,int y) { return x>=0 && y>=0 && x<=world.width()-rockBlockSizeCells && y<=world.height()-rockBlockSizeCells; }
     private boolean empty(int x,int y) {
         if(!validArea(x,y)) return false;

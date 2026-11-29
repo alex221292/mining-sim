@@ -112,6 +112,32 @@ public final class World {
         chunk.putOre(index, ore);
         mutationRevision = nextRevision;
     }
+    /** Fixed-block transfer, restricted to worlds without observers and a validated square. */
+    public boolean convertFixedRockToGrit(int x, int y, int size, Material rock, Material grit, OreComposition ore) {
+        Objects.requireNonNull(ore);
+        if (hasChangeSink() || rock == null || grit == null || !rock.isFixedRock() || !grit.isGrit()
+                || !rock.rockSubstance().equals(grit.rockSubstance()) || (size != 4 && size != 8)
+                || x < 0 || y < 0 || x > width-size || y > height-size) return false;
+        for (int dy=0; dy<size; dy++) for (int dx=0; dx<size; dx++)
+            if (get(x+dx,y+dy)!=rock) return false;
+        long next = Math.incrementExact(mutationRevision);
+        long terrain = rigidTerrain(rock) ? Math.incrementExact(rigidTerrainRevision) : rigidTerrainRevision;
+        // Allocate every required chunk array before publishing any cell changes.
+        if (!ore.components().isEmpty()) for (int dy=0; dy<size; dy++) for (int dx=0; dx<size; dx++) {
+            Chunk chunk=chunkAt(x+dx,y+dy);
+            if (chunk.ores==null) chunk.ores=new OreComposition[Chunk.SIZE*Chunk.SIZE];
+        }
+        for (int dy=0; dy<size; dy++) for (int dx=0; dx<size; dx++) {
+            int cx=x+dx, cy=y+dy;
+            Chunk chunk=chunkAt(cx,cy);
+            int index=((cy & CHUNK_MASK)<<CHUNK_SHIFT)|(cx & CHUNK_MASK);
+            chunk.cells[index]=grit.id();
+            chunk.putOre(index,ore);
+            if (trackActivity) changedTiles[(cy / ACTIVITY_TILE_SIZE)*tileColumns+cx / ACTIVITY_TILE_SIZE]=true;
+        }
+        mutationRevision=next; rigidTerrainRevision=terrain;
+        return true;
+    }
     /** Swap two non-bedrock cells, including their compositions, before notifying observers. */
     public void swapCells(int x, int y, int nx, int ny) {
         Chunk a = chunkAt(x, y), b = chunkAt(nx, ny);

@@ -25,6 +25,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import miningsim.app.SimulationControl;
+import miningsim.app.FixedTickOwner;
 import miningsim.app.Camera2D;
 import miningsim.app.Brush;
 import miningsim.app.StructuralSimulationController;
@@ -72,8 +73,9 @@ public final class Main {
         private World world = new World(400, 300, World.Mode.BEDROCK_ENABLED);
         private InteractiveSession session;
         private FixedBlockSession fixed = new FixedBlockSession(world,12345);
+        private final FixedTickOwner fixedTickOwner = new FixedTickOwner();
         private int rockBlockSizeCells = miningsim.block.FixedBlockWorld.DEFAULT_BLOCK_SIZE;
-        private SimulationControl control = new SimulationControl(fixed::tick);
+        private SimulationControl control = fixedControl(fixed);
         private Renderer renderer = new Java2DRenderer(world.width(), world.height());
         private final BlockDamageMasks damageMasks = new BlockDamageMasks();
         private final Camera2D camera = new Camera2D();
@@ -92,6 +94,18 @@ public final class Main {
         private int sceneIndex = -1;
         private String sceneName = "";
         private Long generationSeed;
+
+        private SimulationControl fixedControl(FixedBlockSession target) {
+            return new SimulationControl(()->fixedTickOwner.tick(target::tick));
+        }
+        private void selectMining(boolean active,int x,int y) {
+            var target=fixed;
+            if(target!=null) target.enqueue(()->target.mining().select(active,x,y));
+        }
+        private void stopMining() {
+            var target=fixed;
+            if(target!=null) target.enqueue(()->target.mining().stop());
+        }
 
         Sandbox() {
             setPreferredSize(new Dimension(800, 600));
@@ -112,12 +126,12 @@ public final class Main {
                 @Override public void mouseReleased(MouseEvent e) {
                     if (SwingUtilities.isLeftMouseButton(e)) left = false;
                     if (SwingUtilities.isRightMouseButton(e)) right = false;
-                    if(fixed!=null && miningMode) fixed.mining().select(left,hoverX,hoverY);
+                    if(fixed!=null && miningMode) selectMining(left,hoverX,hoverY);
                     if(fixed!=null) { var target=fixed; target.enqueue(()->target.blocks().releaseStroke()); strokeStarted=false; }
                 }
                 @Override public void mouseDragged(MouseEvent e) { paintAt(e); }
-                @Override public void mouseMoved(MouseEvent e) { hoverX=(int)Math.floor(camera.screenToWorldX(e.getX())); hoverY=(int)Math.floor(camera.screenToWorldY(e.getY())); if(fixed!=null && miningMode) fixed.mining().select(left,hoverX,hoverY); }
-                @Override public void mouseExited(MouseEvent e) { hoverX=hoverY=-1; if(fixed!=null && miningMode) fixed.mining().stop(); }
+                @Override public void mouseMoved(MouseEvent e) { hoverX=(int)Math.floor(camera.screenToWorldX(e.getX())); hoverY=(int)Math.floor(camera.screenToWorldY(e.getY())); if(fixed!=null && miningMode) selectMining(left,hoverX,hoverY); }
+                @Override public void mouseExited(MouseEvent e) { hoverX=hoverY=-1; if(fixed!=null && miningMode) stopMining(); }
                 @Override public void mouseWheelMoved(MouseWheelEvent e) {
                     requestFocusInWindow();
                     camera.zoomAt(camera.zoom() * Math.pow(1.2, -e.getPreciseWheelRotation()), e.getX(), e.getY());
@@ -129,7 +143,7 @@ public final class Main {
             addFocusListener(new FocusAdapter() {
                 @Override public void focusLost(FocusEvent e) {
                     panLeft = panRight = panUp = panDown = left = right = false;
-                    if(fixed!=null) fixed.mining().stop();
+                    if(fixed!=null) stopMining();
                     if(fixed!=null) { var target=fixed; target.enqueue(()->target.blocks().releaseStroke()); strokeStarted=false; }
                 }
             });
@@ -148,7 +162,7 @@ public final class Main {
                     switch (e.getKeyCode()) {
                         case KeyEvent.VK_SPACE -> { control.togglePause(); accumulator = 0; }
                         case KeyEvent.VK_N -> { if (control.singleStep()) ticks++; }
-                        case KeyEvent.VK_M -> { miningMode=!miningMode; left=right=false; if(fixed!=null) fixed.mining().stop(); }
+                        case KeyEvent.VK_M -> { miningMode=!miningMode; left=right=false; if(fixed!=null) stopMining(); }
                         case KeyEvent.VK_F3 -> { diagnostics = !diagnostics; var target=session; boolean enabled=diagnostics; if(target!=null) target.enqueue(()->target.enableProfiling(enabled)); }
                         case KeyEvent.VK_F4 -> chooseReferenceScene();
                         case KeyEvent.VK_F5 -> { if (session!=null && session.isCoupled()) { var target=session; session.enqueue(()-> { if(target.extractSelected()!=miningsim.fragment.ExtractionCommit.Status.COMMITTED) java.awt.Toolkit.getDefaultToolkit().beep(); }); } }
@@ -175,7 +189,7 @@ public final class Main {
                     }
                 }
             });
-            // Timer, input, simulation and painting all run on the Swing event thread.
+            // EDT waits for each fixed-world tick; painting never overlaps its owner thread.
             timer = new Timer(8, e -> update());
             timer.start();
         }
@@ -206,7 +220,7 @@ public final class Main {
                             "Replace current session",JOptionPane.YES_NO_OPTION,JOptionPane.WARNING_MESSAGE)!=JOptionPane.YES_OPTION) return;
                     var prepared=FixedSessionIO.read(path); World loaded=prepared.world(); var nextFixed=prepared.fixed();
                     InteractiveSession nextSession=prepared.legacy()?new InteractiveSession(loaded,null,diagnostics,false):null;
-                    SimulationControl nextControl = new SimulationControl(nextFixed!=null?nextFixed::tick:nextSession::tick);
+                    SimulationControl nextControl = nextFixed!=null?fixedControl(nextFixed):new SimulationControl(nextSession::tick);
                     if (control.paused()) nextControl.togglePause();
                     Renderer nextRenderer = new Java2DRenderer(loaded.width(), loaded.height());
                     if(session!=null) session.retire(); world = loaded; session=nextSession; fixed=nextFixed; control = nextControl; renderer = nextRenderer;
@@ -225,7 +239,7 @@ public final class Main {
         private void resetWorld() {
             boolean paused=control.paused();
             var nextWorld=new World(world.width(),world.height(),World.Mode.BEDROCK_ENABLED);
-            var nextFixed=new FixedBlockSession(nextWorld,12345,rockBlockSizeCells); var nextControl=new SimulationControl(nextFixed::tick);
+            var nextFixed=new FixedBlockSession(nextWorld,12345,rockBlockSizeCells); var nextControl=fixedControl(nextFixed);
             var nextRenderer=new Java2DRenderer(nextWorld.width(),nextWorld.height());
             if(paused) nextControl.togglePause();
             if(session!=null) session.retire(); world=nextWorld; structural=null; session=null; fixed=nextFixed; control=nextControl; renderer=nextRenderer;
@@ -241,7 +255,7 @@ public final class Main {
                 var generated=WorldGenerator.prepare(seed==null?null:WorldGenerationConfig.preset(seed,rockBlockSizeCells));
                 if(generated==null) return;
                 var nextFixed=generated.session(); var nextWorld=nextFixed.world();
-                var nextControl=new SimulationControl(nextFixed::tick); nextControl.togglePause();
+                var nextControl=fixedControl(nextFixed); nextControl.togglePause();
                 var nextRenderer=new Java2DRenderer(nextWorld.width(),nextWorld.height());
                 if(session!=null) session.retire();
                 world=nextWorld; fixed=nextFixed; session=null; structural=null; control=nextControl; renderer=nextRenderer;
@@ -267,12 +281,12 @@ public final class Main {
             try {
                 if (JOptionPane.showConfirmDialog(this, "Replace current world with a reference scene? Unsaved work will be lost.",
                         "Reference scene", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.YES_OPTION) return;
-                int next = (sceneIndex + 1) % 13;
-                if(next==0 || next==12) {
-                    var nextFixed=next==0?miningsim.block.OreReferenceScene.create(rockBlockSizeCells):miningsim.block.GritReferenceScene.create(rockBlockSizeCells);
-                    var nextWorld=nextFixed.world(); var nextControl=new SimulationControl(nextFixed::tick); nextControl.togglePause();
+                int next = (sceneIndex + 1) % 14;
+                if(next==0 || next==12 || next==13) {
+                    var nextFixed=next==0?miningsim.block.OreReferenceScene.create(rockBlockSizeCells):next==12?miningsim.block.GritReferenceScene.create(rockBlockSizeCells):miningsim.block.ExtractionReferenceScene.create(rockBlockSizeCells);
+                    var nextWorld=nextFixed.world(); var nextControl=fixedControl(nextFixed); nextControl.togglePause();
                     if(session!=null) session.retire(); world=nextWorld; fixed=nextFixed; session=null; structural=null; control=nextControl;
-                    renderer=new Java2DRenderer(world.width(),world.height()); sceneIndex=next; sceneName=next==0?"Ore content":"Rock grit"; generationSeed=null;
+                    renderer=new Java2DRenderer(world.width(),world.height()); sceneIndex=next; sceneName=next==0?"Ore content":next==12?"Rock grit":"Physical extraction"; generationSeed=null;
                     left=right=strokeStarted=false; camera.reset(); return;
                 }
                 int legacy=next-1;
@@ -309,7 +323,7 @@ public final class Main {
             if (getWidth() <= 0 || getHeight() <= 0 || (!left && !right)) return;
             double x=camera.screenToWorldX(e.getX()),y=camera.screenToWorldY(e.getY());
             hoverX=(int)Math.floor(x); hoverY=(int)Math.floor(y);
-            if(miningMode) { if(fixed!=null) fixed.mining().select(left,hoverX,hoverY); return; }
+            if(miningMode) { if(fixed!=null) selectMining(left,hoverX,hoverY); return; }
             if(fixed!=null) {
                 int ix=(int)Math.floor(x),iy=(int)Math.floor(y); if(!world.contains(ix,iy)) { strokeStarted=false; return; }
                 var target=fixed; var material=right?Material.AIR:brush;
@@ -379,7 +393,9 @@ public final class Main {
                             }
                         }
                         int work=fixed.mining().accumulatedWork(block.id());
-                        if(work>0) damageMasks.draw(g,BlockDamage.stage(work,Mining.requiredWork(world.get(block.x(),block.y()),fixed.blocks().rockBlockSizeCells())),x,y,size);
+                        var blockMaterial=world.get(block.x(),block.y());
+                        if(work>0 && blockMaterial.isFixedRock() && blockMaterial.rockSubstance().equals(block.substance()))
+                            damageMasks.draw(g,BlockDamage.stage(work,Mining.requiredWork(blockMaterial,fixed.blocks().rockBlockSizeCells())),x,y,size);
                         g.setColor(new Color(0x45515d)); g.drawRect(x,y,size,size);
                     }
                 }
@@ -403,6 +419,7 @@ public final class Main {
             g.drawString("Ctrl+S: save | Ctrl+O: load", 8, 84);
             g.drawString(fixed!=null?"F3: diagnostics | F4: scene | F7: size | F8: generate | F9 ore: "+(oreOverlay==0?"OFF":miningsim.resource.OreId.values()[oreOverlay-1]):"F3: diagnostics | F4: scene | F5: extract | F6: retry | F7: size | F8: generate",8,101);
             if(generationSeed!=null) g.drawString("Generated seed: "+generationSeed, 8, getHeight()-8);
+            else if(fixed!=null && sceneIndex>=0) g.drawString("Scene: "+sceneName,8,getHeight()-8);
             if (diagnostics) {
                 if(world.contains(hoverX,hoverY) && world.get(hoverX,hoverY).isGrit()) {
                     var material=world.get(hoverX,hoverY);
@@ -422,7 +439,7 @@ public final class Main {
                     if(hovered!=null) { var d=b.blockSupportAt(hoverX,hoverY); g.drawString("Cursor block "+d.id()+" "+hovered.substance()+" range "+d.rangeCells()+" cells | last tick cost "+(d.supported()?d.supportCost()+"/240":"no path")+" | "+d.state()+" wait "+d.remainingDelayTicks(),8,169); }
                     if(hovered!=null) {
                         var progress=fixed.mining().progressAt(hoverX,hoverY);
-                        g.drawString("Mining work "+progress.accumulatedWork()+"/"+progress.requiredWork()+" ("+(100*progress.accumulatedWork()/progress.requiredWork())+"%) | ready: "+progress.ready(),8,271);
+                        if(progress!=null) g.drawString("Mining work "+progress.accumulatedWork()+"/"+progress.requiredWork()+" ("+(100*progress.accumulatedWork()/progress.requiredWork())+"%) | ready: "+progress.ready(),8,271);
                         var ores=hovered.ores().components();
                         if(ores.isEmpty()) g.drawString("Ore: none",8,186);
                         else { int line=0; for(var c:ores) g.drawString(String.format(Locale.ROOT,"Ore: %s %d ppm (%.4f%%)",c.ore(),c.ppm(),c.ppm()/10000.0),8,186+17*line++); }

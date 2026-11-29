@@ -34,9 +34,9 @@ M6.1 fixed-block mining interaction was manually accepted by the user: all eight
 
 M6.1a block damage visualization was visually accepted by the user, who confirmed it works and provided screenshots showing different crack stages on 4×4 and 8×8 blocks in generated worlds: [M6.1a](docs/m6-1a-block-damage-visualization.md).
 
-M6.2a rock GRIT, moving ore compositions and MSIM v5 were manually accepted by the user: all seven proposed checks passed, and the appearance and physical behavior met expectations. See [M6.2a](docs/m6-2a-rock-grit-foundation.md). At 100% mining progress the fixed block remains intact.
+M6.2a rock GRIT, moving ore compositions and MSIM v5 were manually accepted by the user: all seven proposed checks passed, and the appearance and physical behavior met expectations. See [M6.2a](docs/m6-2a-rock-grit-foundation.md). Its historical 100% intact-block behavior was superseded by M6.2b.
 
-The next stage is **M6.2b — Physical Block Extraction & Grit Conversion**: physical destruction of a fully mined fixed block, conversion of its full volume to same-rock GRIT while conserving substance and all ore components, atomic removal of fixed-block ownership and creation of grit cells, natural granular settling, and correct support updates for neighboring blocks. This is a preliminary goal, not an implementation.
+**M6.2b — Physical Block Extraction & Grit Conversion** converts a completed fixed block to its full volume of same-rock GRIT with unchanged composition and removes its ownership and temporary progress. The physical phases, tests, limitations and pending manual acceptance are documented in [M6.2b](docs/m6-2b-physical-block-extraction.md). The next priority is **M6.2c — Fixed Block & Granular Material Interaction**, to address the existing grid-step gap above granular material without losing matter or grid alignment; it is not implemented.
 
 ## Pre-Alpha save compatibility policy
 
@@ -245,7 +245,7 @@ LWJGL/OpenGL renderer, GPU texture updates, lighting, visual effects. Preserve C
 
 Progression, equipment, hazards, water management, material-specific mining, inventory and goals.
 
-**M6.1a: Block Damage Visualization** implements ten cumulative, backend-independent crack stages with cached Java2D masks; the user accepted the visual result for both block sizes. See [M6.1a](docs/m6-1a-block-damage-visualization.md). M6.2a adds grit; the next stage is M6.2b atomic extraction.
+**M6.1a: Block Damage Visualization** implements ten cumulative, backend-independent crack stages with cached Java2D masks; the user accepted the visual result for both block sizes. See [M6.1a](docs/m6-1a-block-damage-visualization.md). M6.2b adds physical extraction; M6.2c is the next priority.
 
 ## Open design questions
 
