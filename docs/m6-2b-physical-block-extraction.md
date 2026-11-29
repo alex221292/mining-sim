@@ -1,6 +1,6 @@
 # M6.2b — Physical Block Extraction & Grit Conversion
 
-Status: implemented; manual acceptance by the user is pending. The agent did not launch the GUI. The historical M6.1/M6.2a description of an intact block at 100% is superseded.
+Status: manually accepted by the user with known physics limitations. No corrective M6.2b.1 is required. The agent did not launch the GUI. The historical M6.1/M6.2a description of an intact block at 100% is superseded.
 
 ## Contract
 
@@ -16,7 +16,9 @@ MSIM remains v5: the existing fixed-block and grit sections persist permanent da
 
 ## Known limitation and next priority
 
-Fixed blocks move by a whole aligned square and treat granular cells as obstacles. A block may stop with an air gap over grit, sand, gravel or soil. The headless regression moves mined grit conservatively into a sparse arrangement, then observes a block stop with a size-minus-one-cell gap; it checks material, composition and ownership. This is existing grid-step behavior, not a change to block/granular physics or water displacement. **M6.2c — Fixed Block & Granular Material Interaction** is the next priority: address the gap without losing matter or fixed-grid alignment. No M6.2c implementation is included.
+Fixed blocks move by a whole aligned square and treat granular cells as obstacles. A block may stop with an air gap over grit, sand, gravel or soil. The headless regression moves mined grit conservatively into a sparse arrangement, then observes a block stop with a size-minus-one-cell gap; it checks material, composition and ownership. This is existing grid-step behavior, not a change to block/granular physics or water displacement. Separately, placing a whole block by brush inside water is currently rejected; this placement limitation is not corrected here.
+
+**M6.2c — Fixed Block & Granular Material Interaction** is the next priority: eliminate unjustified air gaps and handle SAND, GRAVEL, SOIL and all four GRIT types while preserving cell volume, ore composition, block ID and ownership, the existing support and water contracts, and bounded predictable computational cost. Fixed-grid alignment remains required. No algorithm has been approved and no M6.2c implementation is included.
 
 ## Verification and measurement
 
@@ -40,12 +42,8 @@ Exploratory sequential measurements on Windows, AMD Ryzen 9 5900X, Corretto 25.0
 
 These are single-run exploratory timings with fixed ordering, JVM warmup, GC and OS noise; they are not controlled comparisons, worst-case bounds or rendering/FPS measurements. The benchmark invokes the completed-work transfer directly and times the first cellular step, not the entire mining or support phase.
 
-## Suggested manual acceptance
+## User manual acceptance
 
-1. In F4 Physical extraction, mine all four rocks; check progressive cracks and completion.
-2. Repeat with 4×4 and 8×8; check resulting grit volume, settling and piles.
-3. Mine above water; observe water and composition. Inspect F3 and cycle F9 before and after, including moving particles.
-4. Undermine a column and check delayed collapse and interaction with grit; note any air gap separately.
-5. Test pause, N single-step, interruption and continuation.
-6. Save/load after several extractions; check composition and absence of old cracks.
-7. Check ordinary brushes, Shift+digits and world generation; repeat mining in generated worlds of both sizes.
+The user confirmed mining all four rocks at 8×8 and mining at 4×4, preservation of multicomponent ore, interaction of mined grit with water, loss of support after obstructing grit was fully removed, reproduction of the air gap above GRIT, mining progress, pause and single-step, save/load, regression checks of controls and brushes, and mining and support in a generated world.
+
+In a 4×4 granite structure, removing two bottom blocks left the structure suspended above GRIT; it fell after the obstructing grit was removed. This is consistent with the known discrete block-motion limitation. In generated world seed 431039, a 14-block STONE ceiling supported from both sides remained stable; after removal of the leftmost block, five neighboring blocks fell and eight remained supported from the right. This agrees with the expected horizontal support budget; exact alternative support paths were not investigated. The user also observed that a whole block cannot be placed by brush inside water, as noted above. GUI acceptance was performed by the user, not the agent.

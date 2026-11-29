@@ -36,7 +36,9 @@ M6.1a block damage visualization was visually accepted by the user, who confirme
 
 M6.2a rock GRIT, moving ore compositions and MSIM v5 were manually accepted by the user: all seven proposed checks passed, and the appearance and physical behavior met expectations. See [M6.2a](docs/m6-2a-rock-grit-foundation.md). Its historical 100% intact-block behavior was superseded by M6.2b.
 
-**M6.2b — Physical Block Extraction & Grit Conversion** converts a completed fixed block to its full volume of same-rock GRIT with unchanged composition and removes its ownership and temporary progress. The physical phases, tests, limitations and pending manual acceptance are documented in [M6.2b](docs/m6-2b-physical-block-extraction.md). The next priority is **M6.2c — Fixed Block & Granular Material Interaction**, to address the existing grid-step gap above granular material without losing matter or grid alignment; it is not implemented.
+**M6.2b — Physical Block Extraction & Grit Conversion** was manually accepted by the user with the known physics limitations; no corrective M6.2b.1 is required. It converts a completed fixed block to its full volume of same-rock GRIT with unchanged composition and removes its ownership and temporary progress. The checks and observations are documented in [M6.2b](docs/m6-2b-physical-block-extraction.md). Placing a whole block by brush inside water is currently rejected; this is a separate placement limitation.
+
+The next priority is **M6.2c — Fixed Block & Granular Material Interaction**: address unjustified air gaps and interaction with SAND, GRAVEL, SOIL and all four GRIT types, while preserving cell volume, ore composition, ID, ownership, existing support and water contracts, and bounded predictable computational cost. Its algorithm is not approved and the stage is not implemented.
 
 ## Pre-Alpha save compatibility policy
 
