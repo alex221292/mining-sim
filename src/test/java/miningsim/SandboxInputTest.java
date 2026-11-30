@@ -184,19 +184,83 @@ class SandboxInputTest {
         });
     }
 
-    @Test void miningHidesPreviewAndOtherShortcutsRemainIndependent() throws Exception {
+    @Test void miningUsesPenPreviewAndOtherShortcutsRemainIndependent() throws Exception {
         onEdt(()-> {
             var s=sandbox(); var session=s.fixedSession();
             at(s,MouseEvent.MOUSE_MOVED,20,30,MouseEvent.NOBUTTON);
             assertFalse(empty(preview(s)));
             key(s,KeyEvent.VK_F3,0); key(s,KeyEvent.VK_F9,0);
-            key(s,KeyEvent.VK_M,0); assertTrue(empty(preview(s)));
-            key(s,KeyEvent.VK_B,0); assertTrue(empty(preview(s)));
+            key(s,KeyEvent.VK_M,0); assertEquals("PEN",s.toolLabel());
+            assertEquals(Color.WHITE.getRGB(),preview(s).getRGB(20*8,30*8+4));
+            key(s,KeyEvent.VK_B,0); assertEquals("PEN",s.toolLabel());
             key(s,KeyEvent.VK_M,0); assertFalse(empty(preview(s)));
             at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1);
             session.applyCommandsAtSaveBarrier();
             assertEquals(Material.SAND,session.world().get(20,30));
-            assertEquals(Material.AIR,session.world().get(21,30));
+            assertEquals(Material.SAND,session.world().get(21,30));
+        });
+    }
+
+    @Test void miningCursorIgnoresDrawingToolMaterialAndToggleThenRestoresSelection() throws Exception {
+        onEdt(()-> {
+            var reference=sandbox();
+            key(reference,KeyEvent.VK_B,0);
+            at(reference,MouseEvent.MOUSE_MOVED,20,30,MouseEvent.NOBUTTON);
+            var referenceImage=preview(reference);
+            var expected=referenceImage.getRGB(0,0,800,600,null,0,800);
+            for(boolean pen:new boolean[]{false,true}) {
+                var s=sandbox();
+                if(pen) key(s,KeyEvent.VK_B,0);
+                at(s,MouseEvent.MOUSE_MOVED,20,30,MouseEvent.NOBUTTON);
+                key(s,KeyEvent.VK_M,0);
+                assertEquals("PEN",s.toolLabel());
+                for(int code:new int[]{KeyEvent.VK_2,KeyEvent.VK_3,KeyEvent.VK_7,KeyEvent.VK_8,KeyEvent.VK_9}) {
+                    key(s,code,0);
+                    key(s,KeyEvent.VK_B,0);
+                    assertEquals("PEN",s.toolLabel());
+                    var image=preview(s);
+                    assertArrayEquals(expected,image.getRGB(0,0,800,600,null,0,800));
+                    assertEquals(Color.WHITE.getRGB(),image.getRGB(20*8,30*8+4));
+                    assertEquals(Color.WHITE.getRGB(),image.getRGB(21*8,30*8+4));
+                }
+                var lost=new FocusEvent(s,FocusEvent.FOCUS_LOST);
+                for(var listener:s.getFocusListeners()) listener.focusLost(lost);
+                assertTrue(empty(preview(s)));
+                var gained=new FocusEvent(s,FocusEvent.FOCUS_GAINED);
+                for(var listener:s.getFocusListeners()) listener.focusGained(gained);
+                at(s,MouseEvent.MOUSE_MOVED,20,30,MouseEvent.NOBUTTON);
+                assertFalse(empty(preview(s)));
+                s.camera().pan(500,0);
+                at(s,MouseEvent.MOUSE_MOVED,20,30,MouseEvent.NOBUTTON);
+                assertTrue(empty(preview(s)));
+                s.camera().pan(-500,0);
+                at(s,MouseEvent.MOUSE_MOVED,20,30,MouseEvent.NOBUTTON);
+                key(s,KeyEvent.VK_M,0);
+                assertEquals("BLOCK 8x8",s.toolLabel());
+                key(s,KeyEvent.VK_2,0);
+                assertEquals(pen?"PEN (B)":"BRUSH (B)",s.toolLabel());
+                at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1);
+                s.fixedSession().applyCommandsAtSaveBarrier();
+                assertEquals(Material.WATER,s.fixedSession().world().get(20,30));
+                assertEquals(pen?Material.AIR:Material.WATER,s.fixedSession().world().get(21,30));
+            }
+        });
+    }
+
+    @Test void miningInputStillTargetsBlockAndAccumulatesWork() throws Exception {
+        onEdt(()-> {
+            var s=sandbox(); var session=s.fixedSession(); var b=session.blocks();
+            assertTrue(b.place(16,291,false,Material.STONE));
+            s.camera().pan(0,275);
+            key(s,KeyEvent.VK_SPACE,0);
+            key(s,KeyEvent.VK_M,0);
+            mouse(s,MouseEvent.MOUSE_PRESSED,18*8+4,(294-275)*8+4,MouseEvent.BUTTON1);
+            key(s,KeyEvent.VK_N,0);
+            assertEquals(2,session.mining().progressAt(18,294).accumulatedWork());
+            assertEquals(Material.STONE,session.world().get(18,294));
+            mouse(s,MouseEvent.MOUSE_RELEASED,18*8+4,(294-275)*8+4,MouseEvent.BUTTON1);
+            key(s,KeyEvent.VK_N,0);
+            assertEquals(2,session.mining().progressAt(18,294).accumulatedWork());
         });
     }
 

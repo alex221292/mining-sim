@@ -180,7 +180,7 @@ public final class Main {
                         case KeyEvent.VK_SPACE -> { control.togglePause(); accumulator = 0; }
                         case KeyEvent.VK_N -> { if (control.singleStep()) ticks++; }
                         case KeyEvent.VK_M -> { miningMode=!miningMode; left=right=false; if(fixed!=null) stopMining(); }
-                        case KeyEvent.VK_B -> cellTool=cellTool.toggle();
+                        case KeyEvent.VK_B -> { if(!miningMode) cellTool=cellTool.toggle(); }
                         case KeyEvent.VK_F3 -> { diagnostics = !diagnostics; var target=session; boolean enabled=diagnostics; if(target!=null) target.enqueue(()->target.enableProfiling(enabled)); }
                         case KeyEvent.VK_F4 -> chooseReferenceScene();
                         case KeyEvent.VK_F5 -> { if (session!=null && session.isCoupled()) { var target=session; session.enqueue(()-> { if(target.extractSelected()!=miningsim.fragment.ExtractionCommit.Status.COMMITTED) java.awt.Toolkit.getDefaultToolkit().beep(); }); } }
@@ -443,7 +443,7 @@ public final class Main {
             g.setColor(Color.WHITE);
             g.drawString("2 Water 3 Stone block 4 Wood 7/8/9 rock blocks | Shift+1/3/5/6/7/8/9 granular", 8, 16);
             String runState=session!=null && session.blocked()?"BLOCKED":control.paused()?"PAUSED":session!=null && session.failure()!=null?"RETRYING":"RUNNING";
-            String tool=fixed!=null && brush.isFixedRock()?"BLOCK "+rockBlockSizeCells+"x"+rockBlockSizeCells:cellTool+" (B)";
+            String tool=toolLabel();
             g.drawString("Mode: "+(miningMode?"MINING":"EDIT")+" (M) | Tool: "+tool+" | Material: " + brush + " | " + runState + " | FPS: " + fps + " | TPS: " + tps, 8, 33);
             var metrics = control.metrics();
             g.drawString(String.format(Locale.ROOT, "Tick ms: last %.3f | avg %.3f | max %.3f (120 ticks)",
@@ -522,13 +522,13 @@ public final class Main {
             g.setStroke(CURSOR_INNER); g.setColor(color); g.drawRect(sx,sy,ex-sx,ey-sy);
         }
         void drawToolPreview(Graphics2D g) {
-            if(!pointerVisible || miningMode || !world.contains(hoverX,hoverY)) return;
-            if(fixed!=null && brush.isFixedRock() && !right) {
+            if(!pointerVisible || !world.contains(hoverX,hoverY)) return;
+            if(!miningMode && fixed!=null && brush.isFixedRock() && !right) {
                 var b=fixed.blocks(); int size=b.rockBlockSizeCells();
                 outline(g,b.snapX(hoverX),b.snapY(hoverY),size,size,b.canPlace(hoverX,hoverY)?Color.GREEN:Color.RED);
                 return;
             }
-            int radius=cellTool==CellTool.PEN?0:3;
+            int radius=effectiveCellTool()==CellTool.PEN?0:3;
             for(int dy=-radius;dy<=radius;dy++) for(int dx=-radius;dx<=radius;dx++) {
                 if(!ToolGeometry.contains(dx,dy,radius) || !world.contains(hoverX+dx,hoverY+dy)) continue;
                 // Draw only exposed edges of the discrete raster, clipped to the world.
@@ -543,10 +543,15 @@ public final class Main {
                     if(!ToolGeometry.contains(dx,dy+1,radius) || !world.contains(x,y+1)) g.drawLine(sx,ey,ex,ey);
                 }
             }
-            if(!left && fixed!=null) {
+            if(!miningMode && !left && fixed!=null) {
                 var b=fixed.blocks().blockAt(hoverX,hoverY);
                 if(b!=null) outline(g,b.x(),b.y(),rockBlockSizeCells,rockBlockSizeCells,Color.ORANGE);
             }
+        }
+        private CellTool effectiveCellTool() { return miningMode?CellTool.PEN:cellTool; }
+        String toolLabel() {
+            if(miningMode) return effectiveCellTool().toString();
+            return fixed!=null && brush.isFixedRock()?"BLOCK "+rockBlockSizeCells+"x"+rockBlockSizeCells:effectiveCellTool()+" (B)";
         }
         FixedBlockSession fixedSession() { return fixed; }
         Camera2D camera() { return camera; }
