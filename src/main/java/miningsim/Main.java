@@ -28,6 +28,8 @@ import miningsim.app.SimulationControl;
 import miningsim.app.FixedTickOwner;
 import miningsim.app.Camera2D;
 import miningsim.app.Brush;
+import miningsim.app.ToolGeometry;
+import miningsim.app.CellTool;
 import miningsim.app.StructuralSimulationController;
 import miningsim.app.InteractiveSession;
 import miningsim.app.SandboxSessionFactory;
@@ -64,6 +66,7 @@ public final class Main {
 
     private static final class Sandbox extends JPanel {
         private static final long TICK = 1_000_000_000L / 60;
+        private static final BasicStroke CURSOR_OUTER=new BasicStroke(3), CURSOR_INNER=new BasicStroke(1);
         private static final Color[] ORE_COLORS = oreColors();
         private static Color[] oreColors() {
             var colors=new Color[226];
@@ -81,6 +84,9 @@ public final class Main {
         private final Camera2D camera = new Camera2D();
         private final Timer timer;
         private Material brush = Material.SAND;
+        private CellTool cellTool=CellTool.BRUSH;
+        private int pointerX,pointerY;
+        private boolean pointerVisible;
         private long previous = System.nanoTime(), accumulator, statsStart = previous;
         private int frames, ticks, fps, tps;
         private boolean left, right;
@@ -113,6 +119,7 @@ public final class Main {
             MouseAdapter mouse = new MouseAdapter() {
                 @Override public void mousePressed(MouseEvent e) {
                     requestFocusInWindow();
+                    pointer(e);
                     if (SwingUtilities.isMiddleMouseButton(e) && session!=null && session.isCoupled()) {
                         var target=session; int x=(int)Math.floor(camera.screenToWorldX(e.getX())),y=(int)Math.floor(camera.screenToWorldY(e.getY()));
                         session.enqueue(()->target.selectRock(x,y));
@@ -130,8 +137,8 @@ public final class Main {
                     if(fixed!=null) { var target=fixed; target.enqueue(()->target.blocks().releaseStroke()); strokeStarted=false; }
                 }
                 @Override public void mouseDragged(MouseEvent e) { paintAt(e); }
-                @Override public void mouseMoved(MouseEvent e) { hoverX=(int)Math.floor(camera.screenToWorldX(e.getX())); hoverY=(int)Math.floor(camera.screenToWorldY(e.getY())); if(fixed!=null && miningMode) selectMining(left,hoverX,hoverY); }
-                @Override public void mouseExited(MouseEvent e) { hoverX=hoverY=-1; if(fixed!=null && miningMode) stopMining(); }
+                @Override public void mouseMoved(MouseEvent e) { pointer(e); if(fixed!=null && miningMode) selectMining(left,hoverX,hoverY); }
+                @Override public void mouseExited(MouseEvent e) { pointerVisible=false; hoverX=hoverY=-1; strokeStarted=false; if(fixed!=null && miningMode) stopMining(); }
                 @Override public void mouseWheelMoved(MouseWheelEvent e) {
                     requestFocusInWindow();
                     camera.zoomAt(camera.zoom() * Math.pow(1.2, -e.getPreciseWheelRotation()), e.getX(), e.getY());
@@ -143,6 +150,7 @@ public final class Main {
             addFocusListener(new FocusAdapter() {
                 @Override public void focusLost(FocusEvent e) {
                     panLeft = panRight = panUp = panDown = left = right = false;
+                    pointerVisible=false; hoverX=hoverY=-1;
                     if(fixed!=null) stopMining();
                     if(fixed!=null) { var target=fixed; target.enqueue(()->target.blocks().releaseStroke()); strokeStarted=false; }
                 }
@@ -163,6 +171,7 @@ public final class Main {
                         case KeyEvent.VK_SPACE -> { control.togglePause(); accumulator = 0; }
                         case KeyEvent.VK_N -> { if (control.singleStep()) ticks++; }
                         case KeyEvent.VK_M -> { miningMode=!miningMode; left=right=false; if(fixed!=null) stopMining(); }
+                        case KeyEvent.VK_B -> cellTool=cellTool.toggle();
                         case KeyEvent.VK_F3 -> { diagnostics = !diagnostics; var target=session; boolean enabled=diagnostics; if(target!=null) target.enqueue(()->target.enableProfiling(enabled)); }
                         case KeyEvent.VK_F4 -> chooseReferenceScene();
                         case KeyEvent.VK_F5 -> { if (session!=null && session.isCoupled()) { var target=session; session.enqueue(()-> { if(target.extractSelected()!=miningsim.fragment.ExtractionCommit.Status.COMMITTED) java.awt.Toolkit.getDefaultToolkit().beep(); }); } }
@@ -319,7 +328,13 @@ public final class Main {
             } finally { previous=System.nanoTime(); accumulator=0; timer.start(); requestFocusInWindow(); repaint(); }
         }
 
+        private void pointer(MouseEvent e) {
+            pointerX=e.getX(); pointerY=e.getY(); pointerVisible=pointerX>=0 && pointerY>=0 && pointerX<getWidth() && pointerY<getHeight();
+            hoverX=(int)Math.floor(camera.screenToWorldX(pointerX)); hoverY=(int)Math.floor(camera.screenToWorldY(pointerY));
+        }
+
         private void paintAt(MouseEvent e) {
+            pointer(e);
             if (getWidth() <= 0 || getHeight() <= 0 || (!left && !right)) return;
             double x=camera.screenToWorldX(e.getX()),y=camera.screenToWorldY(e.getY());
             hoverX=(int)Math.floor(x); hoverY=(int)Math.floor(y);
@@ -329,12 +344,18 @@ public final class Main {
                 var target=fixed; var material=right?Material.AIR:brush;
                 int previousX=strokeStarted?strokeX:ix,previousY=strokeStarted?strokeY:iy; strokeX=ix; strokeY=iy; strokeStarted=true;
                 if(right || material.isFixedRock()) target.enqueue(()->target.blockStroke(previousX,previousY,ix,iy,material==Material.AIR,material));
-                if(!material.isFixedRock()) target.enqueue(()->target.paintCells(ix,iy,3,material));
+                if(!material.isFixedRock()) {
+                    if(cellTool==CellTool.PEN) target.enqueue(()->target.penStroke(previousX,previousY,ix,iy,material));
+                    else target.enqueue(()->target.paintCells(ix,iy,3,material));
+                }
                 return;
             }
             var target=session; var material=right?Material.AIR:brush;
             if(material.isFixedRock() && material!=Material.STONE) return;
-            target.enqueue(()->Brush.paintWorld(target.world(),x,y,3,material,
+            int ix=(int)Math.floor(x),iy=(int)Math.floor(y);
+            int px=strokeStarted?strokeX:ix,py=strokeStarted?strokeY:iy; strokeX=ix; strokeY=iy; strokeStarted=true;
+            if(cellTool==CellTool.PEN) target.enqueue(()->ToolGeometry.line(px,py,ix,iy,(cx,cy)->Brush.paintWorld(target.world(),cx,cy,0,material,target.isCoupled()?target.occupancy().snapshot():null)));
+            else target.enqueue(()->Brush.paintWorld(target.world(),x,y,3,material,
                     target.isCoupled()?target.occupancy().snapshot():null));
         }
 
@@ -344,6 +365,7 @@ public final class Main {
             double panDistance = 400 * secondsElapsed / camera.zoom();
             camera.pan(((panRight ? 1 : 0) - (panLeft ? 1 : 0)) * panDistance,
                     ((panDown ? 1 : 0) - (panUp ? 1 : 0)) * panDistance);
+            if(pointerVisible) { hoverX=(int)Math.floor(camera.screenToWorldX(pointerX)); hoverY=(int)Math.floor(camera.screenToWorldY(pointerY)); }
             accumulator = Math.min(accumulator + now - previous, TICK * 5);
             previous = now;
             if (control.paused()) accumulator = 0;
@@ -402,13 +424,15 @@ public final class Main {
             }
             if (session!=null && session.isCoupled()) FragmentOverlay.renderBodies(g,camera,session.physics().bodies());
             if (diagnostics && structural != null) CrackOverlay.render(g,camera,structural.view().marks());
+            drawToolPreview(g);
             g.setColor(Color.BLACK);
             g.setStroke(new BasicStroke(1));
             g.fillRect(0, 0, Math.min(getWidth(), 790), diagnostics ? 445 : 110);
             g.setColor(Color.WHITE);
             g.drawString("2 Water 3 Stone block 4 Wood 7/8/9 rock blocks | Shift+1/3/5/6/7/8/9 granular", 8, 16);
             String runState=session!=null && session.blocked()?"BLOCKED":control.paused()?"PAUSED":session!=null && session.failure()!=null?"RETRYING":"RUNNING";
-            g.drawString("Mode: "+(miningMode?"MINING":"BRUSH")+" (M) | Brush: " + brush + (brush.isFixedRock()?" FIXED BLOCK":"") + (fixed!=null?" | Rock block: "+rockBlockSizeCells+"x"+rockBlockSizeCells:world.mode()==World.Mode.LEGACY?" | LEGACY v1":"") + " | " + runState + " | FPS: " + fps + " | TPS: " + tps, 8, 33);
+            String tool=fixed!=null && brush.isFixedRock()?"BLOCK "+rockBlockSizeCells+"x"+rockBlockSizeCells:cellTool+" (B)";
+            g.drawString("Mode: "+(miningMode?"MINING":"EDIT")+" (M) | Tool: "+tool+" | Material: " + brush + " | " + runState + " | FPS: " + fps + " | TPS: " + tps, 8, 33);
             var metrics = control.metrics();
             g.drawString(String.format(Locale.ROOT, "Tick ms: last %.3f | avg %.3f | max %.3f (120 ticks)",
                     metrics.lastMillis(), metrics.averageMillis(), metrics.maxMillis()), 8, 50);
@@ -477,6 +501,40 @@ public final class Main {
             }
             g.dispose();
             frames++;
+        }
+
+        private void outline(Graphics2D g,int x,int y,int width,int height,Color color) {
+            int sx=(int)Math.round(camera.worldToScreenX(x)),sy=(int)Math.round(camera.worldToScreenY(y));
+            int ex=(int)Math.round(camera.worldToScreenX(x+width)),ey=(int)Math.round(camera.worldToScreenY(y+height));
+            g.setStroke(CURSOR_OUTER); g.setColor(Color.BLACK); g.drawRect(sx,sy,ex-sx,ey-sy);
+            g.setStroke(CURSOR_INNER); g.setColor(color); g.drawRect(sx,sy,ex-sx,ey-sy);
+        }
+        private void drawToolPreview(Graphics2D g) {
+            if(!pointerVisible || miningMode || !world.contains(hoverX,hoverY)) return;
+            if(fixed!=null && brush.isFixedRock() && !right) {
+                var b=fixed.blocks(); int size=b.rockBlockSizeCells();
+                outline(g,b.snapX(hoverX),b.snapY(hoverY),size,size,b.canPlace(hoverX,hoverY)?Color.GREEN:Color.RED);
+                return;
+            }
+            int radius=cellTool==CellTool.PEN?0:3;
+            for(int dy=-radius;dy<=radius;dy++) for(int dx=-radius;dx<=radius;dx++) {
+                if(!ToolGeometry.contains(dx,dy,radius) || !world.contains(hoverX+dx,hoverY+dy)) continue;
+                // Draw only exposed edges of the discrete raster, clipped to the world.
+                int x=hoverX+dx,y=hoverY+dy;
+                int sx=(int)Math.round(camera.worldToScreenX(x)),sy=(int)Math.round(camera.worldToScreenY(y));
+                int ex=(int)Math.round(camera.worldToScreenX(x+1)),ey=(int)Math.round(camera.worldToScreenY(y+1));
+                for(int pass=0;pass<2;pass++) {
+                    g.setStroke(pass==0?CURSOR_OUTER:CURSOR_INNER); g.setColor(pass==0?Color.BLACK:Color.WHITE);
+                    if(!ToolGeometry.contains(dx-1,dy,radius) || !world.contains(x-1,y)) g.drawLine(sx,sy,sx,ey);
+                    if(!ToolGeometry.contains(dx+1,dy,radius) || !world.contains(x+1,y)) g.drawLine(ex,sy,ex,ey);
+                    if(!ToolGeometry.contains(dx,dy-1,radius) || !world.contains(x,y-1)) g.drawLine(sx,sy,ex,sy);
+                    if(!ToolGeometry.contains(dx,dy+1,radius) || !world.contains(x,y+1)) g.drawLine(sx,ey,ex,ey);
+                }
+            }
+            if(!left && fixed!=null) {
+                var b=fixed.blocks().blockAt(hoverX,hoverY);
+                if(b!=null) outline(g,b.x(),b.y(),rockBlockSizeCells,rockBlockSizeCells,Color.ORANGE);
+            }
         }
     }
 }

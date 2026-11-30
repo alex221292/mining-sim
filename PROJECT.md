@@ -40,6 +40,8 @@ M6.2a rock GRIT, moving ore compositions and MSIM v5 were manually accepted by t
 
 **M6.2c.1 — Atomic Granular Displacement** implements bounded, experimental block displacement of granular cells; manual acceptance is pending. Budget, atomicity, support integration, limitations and measurements: [M6.2c.1](docs/m6-2c1-atomic-granular-displacement.md). The next stage is M6.2c.2 resistance and support calibration; mixed water/granular displacement is deferred to M6.2c.3.
 
+**M6.2c.1a — Brush Preview & Precision Editing** is an intermediate sandbox tooling step, pending manual acceptance. It does not fix the insufficient multilayer displacement observed in M6.2c.1; M6.2c.2 remains next. Controls and limitations: [M6.2c.1a](docs/m6-2c1a-precision-editing.md).
+
 ## Pre-Alpha save compatibility policy
 
 MSIM formats are an internal, evolving engine contract, not a public API. Backward and forward compatibility are not guaranteed. Data-model changes may increment the format version and retire historical versions without migrations. Correct saving and loading of the current format, preservation of all permanent data and world invariants, versioning, integrity checks and validation, atomic writes, and safe rejection of unsupported versions without damaging the file or current world remain mandatory.

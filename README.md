@@ -1,5 +1,7 @@
 # Mining Sim — Milestone 3.4
 
+Current sandbox editing controls and manual checks: [M6.2c.1a precision editing](docs/m6-2c1a-precision-editing.md). B switches brush/pen; fixed rocks use a grid-aligned block preview. Paused edits are queued until a step, resume, or save barrier.
+
 M4.7: fixed-block-сцены сохраняются в MSIM v2; MSIM v1 загружается отдельно в LEGACY-режиме. Состояние RNG не сохраняется, поэтому точное продолжение replay не гарантировано. Подробнее: `docs/m4-7-fixed-block-persistence_ru.md`.
 
 Песочница падающих материалов, Java 25. Нужны JDK 25, подключение к интернету при первом запуске и графическая среда.

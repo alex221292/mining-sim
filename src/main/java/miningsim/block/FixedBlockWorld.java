@@ -167,8 +167,9 @@ public final class FixedBlockWorld {
         if(material==null || !material.isFixedRock()) throw new IllegalArgumentException("Not fixed rock");
         java.util.Objects.requireNonNull(ores);
         if(!world.contains(x,y)) { rejected++; return false; }
-        x=snapX(x); y=snapY(y); if(byCell.containsKey(key(x,y))) return false;
-        if(!empty(x,y)) { rejected++; return false; }
+        if(byCell.containsKey(key(snapX(x),snapY(y)))) return false;
+        if(!canPlace(x,y)) { rejected++; return false; }
+        x=snapX(x); y=snapY(y);
         long id=nextId,next=Math.incrementExact(nextId);
         var changes=new ArrayList<World.CellChange>(rockBlockSizeCells*rockBlockSizeCells); append(changes,x,y,Material.AIR,material);
         if(world.replaceAllIfMatches(changes)!=World.BatchResult.CHANGED) { rejected++; return false; }
@@ -229,6 +230,12 @@ public final class FixedBlockWorld {
             }
         }
         return null;
+    }
+    /** Read-only placement check; caller must coordinate with the owner thread. */
+    public boolean canPlace(int x,int y) {
+        if(!world.contains(x,y)) return false;
+        x=snapX(x); y=snapY(y);
+        return !byCell.containsKey(key(x,y)) && empty(x,y);
     }
     private boolean granular(Material m) { return m.category()==Material.Category.GRANULAR; }
     private int granularCost(Material m) { return GRANULAR_CELL_COST; }

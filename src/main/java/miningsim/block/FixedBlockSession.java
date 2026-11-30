@@ -48,10 +48,13 @@ public final class FixedBlockSession {
         if(!world.contains(cx,cy)) return;
         for(int dy=-radius;dy<=radius;dy++) for(int dx=-radius;dx<=radius;dx++) {
             int x=cx+dx,y=cy+dy;
-            if(dx*dx+dy*dy<=radius*radius && world.contains(x,y) && blocks.blockAt(x,y)==null) {
+            if(miningsim.app.ToolGeometry.contains(dx,dy,radius) && world.contains(x,y) && blocks.blockAt(x,y)==null) {
                 var result=world.set(x,y,material);
                 if(material.isGrit() && result!=World.Mutation.REJECTED) world.setGritOre(x,y,miningsim.resource.OreComposition.EMPTY);
             }
         }
+    }
+    public void penStroke(int x0,int y0,int x1,int y1,Material material) {
+        miningsim.app.ToolGeometry.line(x0,y0,x1,y1,(x,y)->paintCells(x,y,0,material));
     }
 }

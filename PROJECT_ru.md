@@ -1,5 +1,7 @@
 # Mining Sim — спецификация проекта
 
+**M6.2c.1a — Brush Preview & Precision Editing** — промежуточный этап инструментов песочницы, ожидающий ручной приёмки. Недостаточное вытеснение многослойных сыпучих материалов M6.2c.1 не исправлено; следующий этап — M6.2c.2. Управление и ограничения: [M6.2c.1a](docs/m6-2c1a-precision-editing_ru.md).
+
 Интеграция и ограничения headless-жизненного цикла осевшего камня: [M4.5b.4a](docs/m4-5b4a-headless-lifecycle_ru.md).
 Интеграция lifecycle в Swing и ожидающая ручная приёмка: [M4.5b.4b](docs/m4-5b4b-swing-lifecycle_ru.md).
 Предполагаемая общая опора settled-глыб: [M4.5b.4c](docs/m4-5b4c-prospective-support_ru.md).
