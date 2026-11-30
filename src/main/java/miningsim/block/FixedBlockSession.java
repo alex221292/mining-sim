@@ -57,4 +57,11 @@ public final class FixedBlockSession {
     public void penStroke(int x0,int y0,int x1,int y1,Material material) {
         miningsim.app.ToolGeometry.line(x0,y0,x1,y1,(x,y)->paintCells(x,y,0,material));
     }
+    /** Erase whole owned blocks touched by the same one-cell line used for cell erasure. */
+    public void penEraseStroke(int x0,int y0,int x1,int y1) {
+        miningsim.app.ToolGeometry.line(x0,y0,x1,y1,(x,y)-> {
+            blocks.removeAt(x,y);
+            paintCells(x,y,0,Material.AIR);
+        });
+    }
 }

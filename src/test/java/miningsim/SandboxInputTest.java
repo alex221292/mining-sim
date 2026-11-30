@@ -1,0 +1,238 @@
+package miningsim;
+
+import java.awt.Color;
+import java.awt.event.FocusEvent;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import javax.swing.SwingUtilities;
+import miningsim.world.Material;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Exercises the installed Swing listeners without opening a window or starting the timer. */
+class SandboxInputTest {
+    private static Main.Sandbox sandbox() {
+        return sandbox(8);
+    }
+    private static Main.Sandbox sandbox(int size) {
+        var s=new Main.Sandbox(false,size);
+        s.setSize(800,600);
+        s.camera().zoomAt(8,0,0);
+        return s;
+    }
+    private static void key(Main.Sandbox s,int code,int modifiers) {
+        var e=new KeyEvent(s,KeyEvent.KEY_PRESSED,0,modifiers,code,KeyEvent.CHAR_UNDEFINED);
+        for(var listener:s.getKeyListeners()) listener.keyPressed(e);
+    }
+    private static void mouse(Main.Sandbox s,int id,int x,int y,int button) {
+        var e=new MouseEvent(s,id,0,0,x,y,1,false,button);
+        if(id==MouseEvent.MOUSE_PRESSED) for(var l:s.getMouseListeners()) l.mousePressed(e);
+        if(id==MouseEvent.MOUSE_RELEASED) for(var l:s.getMouseListeners()) l.mouseReleased(e);
+        if(id==MouseEvent.MOUSE_EXITED) for(var l:s.getMouseListeners()) l.mouseExited(e);
+        if(id==MouseEvent.MOUSE_MOVED) for(var l:s.getMouseMotionListeners()) l.mouseMoved(e);
+        if(id==MouseEvent.MOUSE_DRAGGED) for(var l:s.getMouseMotionListeners()) l.mouseDragged(e);
+    }
+    private static void at(Main.Sandbox s,int id,int x,int y,int button) { mouse(s,id,x*8+4,y*8+4,button); }
+    private static BufferedImage preview(Main.Sandbox s) {
+        var image=new BufferedImage(800,600,BufferedImage.TYPE_INT_ARGB);
+        var g=image.createGraphics(); s.drawToolPreview(g); g.dispose(); return image;
+    }
+    private static boolean empty(BufferedImage image) {
+        for(int y=0;y<image.getHeight();y++) for(int x=0;x<image.getWidth();x++) if(image.getRGB(x,y)!=0) return false;
+        return true;
+    }
+    private static void onEdt(Runnable test) throws Exception { SwingUtilities.invokeAndWait(test); }
+
+    @Test void realKeyHandlerKeepsCellToolAcrossMaterialsAndDoesNotConflict() throws Exception {
+        onEdt(()-> {
+            var s=sandbox(); var session=s.fixedSession(); var w=session.world();
+            key(s,KeyEvent.VK_SPACE,0); // B must not unpause.
+            key(s,KeyEvent.VK_B,0); // PEN
+            key(s,KeyEvent.VK_3,0); // fixed STONE
+            key(s,KeyEvent.VK_7,0); // fixed GRANITE
+            key(s,KeyEvent.VK_2,0); // WATER, still PEN
+            at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1);
+            at(s,MouseEvent.MOUSE_RELEASED,20,30,MouseEvent.BUTTON1);
+            assertEquals(Material.AIR,w.get(20,30));
+            session.applyCommandsAtSaveBarrier();
+            assertEquals(Material.WATER,w.get(20,30)); assertEquals(Material.AIR,w.get(21,30));
+            key(s,KeyEvent.VK_B,InputEvent.CTRL_DOWN_MASK); // Ctrl shortcuts do not toggle the tool.
+            key(s,KeyEvent.VK_1,InputEvent.SHIFT_DOWN_MASK);
+            at(s,MouseEvent.MOUSE_PRESSED,25,30,MouseEvent.BUTTON1);
+            at(s,MouseEvent.MOUSE_RELEASED,25,30,MouseEvent.BUTTON1);
+            session.applyCommandsAtSaveBarrier();
+            assertEquals(Material.SAND,w.get(25,30)); assertEquals(Material.AIR,w.get(26,30));
+            key(s,KeyEvent.VK_B,0); // BRUSH
+            key(s,KeyEvent.VK_9,0); // MARBLE, then back to water
+            key(s,KeyEvent.VK_2,0);
+            at(s,MouseEvent.MOUSE_PRESSED,40,30,MouseEvent.BUTTON1);
+            at(s,MouseEvent.MOUSE_RELEASED,40,30,MouseEvent.BUTTON1);
+            session.applyCommandsAtSaveBarrier();
+            assertEquals(Material.WATER,w.get(43,30)); assertEquals(Material.AIR,w.get(44,30));
+            assertEquals(0,session.cellularTicks());
+            key(s,KeyEvent.VK_N,0); assertEquals(1,session.cellularTicks());
+        });
+    }
+
+    @Test void rightClickPreviewMatchesCellErasureForBothTools() throws Exception {
+        onEdt(()-> {
+            for(boolean pen:new boolean[]{false,true}) {
+                var s=sandbox(); var session=s.fixedSession(); var w=session.world();
+                if(pen) key(s,KeyEvent.VK_B,0);
+                for(int y=25;y<=35;y++) for(int x=15;x<=25;x++) w.set(x,y,Material.WOOD);
+                at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON3);
+                var image=preview(s);
+                session.applyCommandsAtSaveBarrier();
+                for(int y=26;y<=34;y++) for(int x=16;x<=24;x++) {
+                    boolean erased=w.get(x,y)==Material.AIR;
+                    boolean neighbor=w.get(x+1,y)==Material.AIR;
+                    if(erased!=neighbor) assertEquals(Color.WHITE.getRGB(),image.getRGB((x+1)*8,y*8+4),"boundary at "+x+","+y);
+                    if(erased) assertTrue(pen?x==20 && y==30:(x-20)*(x-20)+(y-30)*(y-30)<=9);
+                }
+                assertEquals(pen?1:29,java.util.stream.IntStream.rangeClosed(26,34).map(y->(int)java.util.stream.IntStream.rangeClosed(16,24).filter(x->w.get(x,y)==Material.AIR).count()).sum());
+            }
+        });
+    }
+
+    @Test void rightClickPreviewHighlightsWholeOwnedBlockAndErasesIt() throws Exception {
+        onEdt(()-> {
+            for(int size:new int[]{4,8}) for(boolean pen:new boolean[]{false,true}) {
+                var s=sandbox(size); var session=s.fixedSession(); var b=session.blocks();
+                assertTrue(b.place(18,22,false,Material.MARBLE));
+                var block=b.blockAt(18,22);
+                key(s,KeyEvent.VK_3,0); // block material also changes right-click preview
+                if(pen) key(s,KeyEvent.VK_B,0);
+                at(s,MouseEvent.MOUSE_PRESSED,18,22,MouseEvent.BUTTON3);
+                var image=preview(s);
+                assertEquals(Color.ORANGE.getRGB(),image.getRGB(block.x()*8,(block.y()+size-1)*8+4));
+                session.applyCommandsAtSaveBarrier();
+                assertNull(b.blockAt(18,22));
+                for(int y=block.y();y<block.y()+size;y++) for(int x=block.x();x<block.x()+size;x++) assertEquals(Material.AIR,session.world().get(x,y));
+            }
+        });
+    }
+
+    @Test void penErasureDoesNotDeleteBlocksOutsideTheInterpolatedCellLine() throws Exception {
+        onEdt(()-> {
+            var s=sandbox(); var session=s.fixedSession(); var b=session.blocks();
+            assertTrue(b.place(8,11,false,Material.GRANITE));
+            key(s,KeyEvent.VK_B,0);
+            at(s,MouseEvent.MOUSE_PRESSED,0,4,MouseEvent.BUTTON3);
+            at(s,MouseEvent.MOUSE_DRAGGED,16,34,MouseEvent.NOBUTTON);
+            session.applyCommandsAtSaveBarrier();
+            assertNotNull(b.blockAt(8,11));
+        });
+    }
+
+    @Test void placementPreviewMatchesAuthoritativeInputForAllRocksAndSizes() throws Exception {
+        onEdt(()-> {
+            int[] keys={KeyEvent.VK_3,KeyEvent.VK_7,KeyEvent.VK_8,KeyEvent.VK_9};
+            Material[] rocks={Material.STONE,Material.GRANITE,Material.LIMESTONE,Material.MARBLE};
+            for(int size:new int[]{4,8}) for(int i=0;i<keys.length;i++) {
+                var s=sandbox(size); var session=s.fixedSession(); var b=session.blocks(); var w=session.world();
+                key(s,keys[i],0);
+                at(s,MouseEvent.MOUSE_MOVED,18,22,MouseEvent.NOBUTTON);
+                int bx=b.snapX(18),by=b.snapY(22);
+                var saved=b.saveState(); long revision=w.mutationRevision();
+                var image=preview(s);
+                assertEquals(Color.GREEN.getRGB(),image.getRGB(bx*8,(by+size-1)*8+4));
+                assertEquals(saved,b.saveState()); assertEquals(revision,w.mutationRevision());
+                at(s,MouseEvent.MOUSE_PRESSED,18,22,MouseEvent.BUTTON1);
+                session.applyCommandsAtSaveBarrier();
+                assertEquals(rocks[i],w.get(bx,by)); assertNotNull(b.blockAt(18,22));
+                image=preview(s);
+                assertEquals(Color.RED.getRGB(),image.getRGB(bx*8,(by+size-1)*8+4));
+                at(s,MouseEvent.MOUSE_RELEASED,18,22,MouseEvent.BUTTON1);
+                w.set(34,22,Material.WATER);
+                at(s,MouseEvent.MOUSE_MOVED,34,22,MouseEvent.NOBUTTON);
+                image=preview(s); int waterX=b.snapX(34),waterY=b.snapY(22);
+                assertEquals(Color.RED.getRGB(),image.getRGB(waterX*8,(waterY+size-1)*8+4));
+                at(s,MouseEvent.MOUSE_PRESSED,34,22,MouseEvent.BUTTON1);
+                session.applyCommandsAtSaveBarrier(); assertNull(b.blockAt(34,22)); assertEquals(Material.WATER,w.get(34,22));
+                if(b.snapY(0)<0) {
+                    at(s,MouseEvent.MOUSE_MOVED,18,0,MouseEvent.NOBUTTON);
+                    image=preview(s);
+                    assertEquals(Color.RED.getRGB(),image.getRGB(bx*8,(b.snapY(0)+size-1)*8+4));
+                    assertFalse(b.canPlace(18,0));
+                }
+            }
+        });
+    }
+
+    @Test void focusLossAndLeavingWorldHidePreviewAndStopStroke() throws Exception {
+        onEdt(()-> {
+            var s=sandbox(); var session=s.fixedSession(); var w=session.world();
+            key(s,KeyEvent.VK_B,0);
+            at(s,MouseEvent.MOUSE_MOVED,20,30,MouseEvent.NOBUTTON); assertFalse(empty(preview(s)));
+            at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1); session.applyCommandsAtSaveBarrier();
+            var lost=new FocusEvent(s,FocusEvent.FOCUS_LOST);
+            for(var l:s.getFocusListeners()) l.focusLost(lost);
+            assertTrue(empty(preview(s)));
+            at(s,MouseEvent.MOUSE_DRAGGED,25,30,MouseEvent.NOBUTTON);
+            assertTrue(empty(preview(s))); session.applyCommandsAtSaveBarrier();
+            assertEquals(Material.AIR,w.get(25,30));
+            var gained=new FocusEvent(s,FocusEvent.FOCUS_GAINED);
+            for(var l:s.getFocusListeners()) l.focusGained(gained);
+            at(s,MouseEvent.MOUSE_MOVED,25,30,MouseEvent.NOBUTTON); assertFalse(empty(preview(s)));
+            at(s,MouseEvent.MOUSE_DRAGGED,27,30,MouseEvent.NOBUTTON);
+            session.applyCommandsAtSaveBarrier(); assertEquals(Material.AIR,w.get(27,30));
+            mouse(s,MouseEvent.MOUSE_EXITED,801,240,MouseEvent.NOBUTTON); assertTrue(empty(preview(s)));
+            s.camera().pan(500,0);
+            at(s,MouseEvent.MOUSE_MOVED,20,30,MouseEvent.NOBUTTON); assertTrue(empty(preview(s)));
+        });
+    }
+
+    @Test void miningHidesPreviewAndOtherShortcutsRemainIndependent() throws Exception {
+        onEdt(()-> {
+            var s=sandbox(); var session=s.fixedSession();
+            at(s,MouseEvent.MOUSE_MOVED,20,30,MouseEvent.NOBUTTON);
+            assertFalse(empty(preview(s)));
+            key(s,KeyEvent.VK_F3,0); key(s,KeyEvent.VK_F9,0);
+            key(s,KeyEvent.VK_M,0); assertTrue(empty(preview(s)));
+            key(s,KeyEvent.VK_B,0); assertTrue(empty(preview(s)));
+            key(s,KeyEvent.VK_M,0); assertFalse(empty(preview(s)));
+            at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1);
+            session.applyCommandsAtSaveBarrier();
+            assertEquals(Material.SAND,session.world().get(20,30));
+            assertEquals(Material.AIR,session.world().get(21,30));
+        });
+    }
+
+    @Test void freshPressAfterFocusLossStartsANewStroke() throws Exception {
+        onEdt(()-> {
+            var s=sandbox(); var session=s.fixedSession();
+            key(s,KeyEvent.VK_B,0);
+            at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1);
+            session.applyCommandsAtSaveBarrier();
+            var lost=new FocusEvent(s,FocusEvent.FOCUS_LOST);
+            for(var l:s.getFocusListeners()) l.focusLost(lost);
+            at(s,MouseEvent.MOUSE_PRESSED,25,30,MouseEvent.BUTTON1);
+            session.applyCommandsAtSaveBarrier();
+            assertEquals(Material.SAND,session.world().get(25,30));
+            assertEquals(Material.AIR,session.world().get(22,30));
+        });
+    }
+
+    @Test void cellPreviewAndInputFollowCameraPanAndZoom() throws Exception {
+        onEdt(()-> {
+            for(double zoom:new double[]{4,8,16}) {
+                var s=sandbox(); var camera=s.camera(); var session=s.fixedSession();
+                camera.zoomAt(zoom,0,0); camera.pan(5.25,8.5);
+                key(s,KeyEvent.VK_B,0);
+                int px=(int)Math.round(camera.worldToScreenX(20.5)),py=(int)Math.round(camera.worldToScreenY(30.5));
+                mouse(s,MouseEvent.MOUSE_MOVED,px,py,MouseEvent.NOBUTTON);
+                int cx=(int)Math.floor(camera.screenToWorldX(px)),cy=(int)Math.floor(camera.screenToWorldY(py));
+                var image=preview(s);
+                int edge=(int)Math.round(camera.worldToScreenX(cx));
+                int middle=(int)Math.round((camera.worldToScreenY(cy)+camera.worldToScreenY(cy+1))/2);
+                assertEquals(Color.WHITE.getRGB(),image.getRGB(edge,middle));
+                mouse(s,MouseEvent.MOUSE_PRESSED,px,py,MouseEvent.BUTTON1);
+                session.applyCommandsAtSaveBarrier();
+                assertEquals(Material.SAND,session.world().get(cx,cy));
+                assertEquals(Material.AIR,session.world().get(cx+1,cy));
+            }
+        });
+    }
+}
