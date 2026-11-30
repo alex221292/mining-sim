@@ -64,7 +64,7 @@ class MiningInputRegressionTest {
         for(int i=0;i<count;i++) w.set(16+i%size,targetY+size-1-i/size,Material.SAND);
     }
 
-    @Test void stationaryFallingBlockOverBudgetSandCannotBeMinedButStaticControlCan() throws Exception {
+    @Test void enclosedGranularSupportMakesFallingAndStaticBlocksMineable() throws Exception {
         SwingUtilities.invokeAndWait(()-> {
             for(int size:new int[]{4,8}) for(boolean pen:new boolean[]{false,true}) {
                 var s=new Main.Sandbox(false,size); s.setSize(800,600); s.camera().zoomAt(8,0,0);
@@ -78,36 +78,30 @@ class MiningInputRegressionTest {
                 if(pen) key(s,KeyEvent.VK_B);
                 key(s,KeyEvent.VK_M); key(s,KeyEvent.VK_SPACE);
                 mouse(s,MouseEvent.MOUSE_PRESSED,MouseEvent.BUTTON1,17*8+4,blockY*8+4);
-                for(int i=0;i<3;i++) {
-                    ticks(s,1);
-                    var b=blocks.blockAt(17,blockY);
-                    assertNotNull(b); assertEquals(blockY,b.y());
-                    assertEquals(FixedBlockWorld.State.FALLING,b.state());
-                    assertFalse(blocks.blockSupportAt(17,blockY).supported());
-                    assertFalse(blocks.miningEligibleAt(17,blockY));
-                    assertEquals(FixedBlockWorld.Reason.GRANULAR_BUDGET,blocks.diagnostics().getFirst().reason());
-                    assertEquals(1,blocks.granularDiagnostics().budgetFailures());
-                    assertEquals(0,blocks.granularDiagnostics().moved());
-                    assertEquals(0,session.mining().progressAt(17,blockY).accumulatedWork());
-                }
-                // An upper STATIC block can also be ineligible: FALLING blocks do not propagate support.
+                ticks(s,3);
+                var b=blocks.blockAt(17,blockY);
+                assertNotNull(b); assertEquals(blockY,b.y());
+                assertEquals(FixedBlockWorld.State.STATIC,b.state());
+                assertTrue(blocks.blockSupportAt(17,blockY).supported());
+                assertTrue(blocks.miningEligibleAt(17,blockY));
+                assertEquals(FixedBlockWorld.Reason.GRANULAR_NO_SPACE,blocks.diagnostics().getFirst().reason());
+                assertTrue(session.mining().progressAt(17,blockY).accumulatedWork()>0);
+                // The stable lower block propagates support to the upper block.
                 assertTrue(blocks.place(16,initialY,false,Material.STONE));
                 blocks.step();
                 var upper=blocks.blockAt(17,initialY);
                 assertEquals(FixedBlockWorld.State.STATIC,upper.state());
-                assertFalse(blocks.blockSupportAt(17,initialY).supported());
-                assertFalse(blocks.miningEligibleAt(17,initialY));
-                assertEquals(FixedBlockWorld.Reason.BLOCKED_BY_STONE,blocks.diagnostics().stream()
-                        .filter(d->d.id()==upper.id()).findFirst().orElseThrow().reason());
+                assertTrue(blocks.blockSupportAt(17,initialY).supported());
+                assertTrue(blocks.miningEligibleAt(17,initialY));
                 mouse(s,MouseEvent.MOUSE_RELEASED,MouseEvent.BUTTON1,17*8+4,blockY*8+4);
                 mouse(s,MouseEvent.MOUSE_PRESSED,MouseEvent.BUTTON1,17*8+4,initialY*8+4);
                 ticks(s,2);
-                assertEquals(0,session.mining().progressAt(17,initialY).accumulatedWork());
+                assertTrue(session.mining().progressAt(17,initialY).accumulatedWork()>0);
                 var control=new Main.Sandbox(false,size); control.setSize(800,600); control.camera().zoomAt(8,0,0);
                 var c=control.fixedSession();
                 assertTrue(c.blocks().place(16,blockY,false,Material.LIMESTONE));
                 enclosedOverBudgetSand(control,size,blockY+size);
-                c.blocks().step();
+                for(int i=0;i<=FixedBlockWorld.FALL_DELAY_TICKS;i++) c.blocks().step();
                 assertEquals(FixedBlockWorld.State.STATIC,c.blocks().blockAt(17,blockY).state());
                 assertTrue(c.blocks().blockSupportAt(17,blockY).supported());
                 assertTrue(c.blocks().miningEligibleAt(17,blockY));

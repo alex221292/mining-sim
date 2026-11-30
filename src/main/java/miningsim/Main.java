@@ -470,12 +470,15 @@ public final class Main {
                     var gd=b.granularDiagnostics();
                     g.drawString("Blocks "+list.size()+" | supported "+support.supported()+" | unsupported "+support.unsupported()+" | waiting "+support.waiting()+" | falling "+falling,8,118);
                     g.drawString(String.format(Locale.ROOT,"Support %.3f ms | processed %d | contacts %d | block %.3f ms",support.analysisNanos()/1e6,support.processed(),support.contacts(),b.updateNanos()/1e6),8,135);
-                    g.drawString("Granular last tick: attempts "+gd.attempts()+" moved "+gd.moved()+" particles "+gd.particles()+" | budget "+gd.budgetFailures()+" space "+gd.spaceFailures()+" limit "+gd.limitFailures()+" mixed "+gd.mixedFailures()+" visits "+gd.visits(),8,288);
+                    g.drawString("Granular last tick: attempts "+gd.attempts()+" moved "+gd.moved()+" shifts "+gd.particles()+" | budget "+gd.budgetFailures()+" space "+gd.spaceFailures()+" limit "+gd.limitFailures()+" mixed "+gd.mixedFailures()+" visits "+gd.visits(),8,288);
                     var blocked=b.diagnostics().stream().filter(d->d.reason()==miningsim.block.FixedBlockWorld.Reason.WATER_DISPLACEMENT_BLOCKED || d.reason()==miningsim.block.FixedBlockWorld.Reason.WATER_SEARCH_BUDGET_EXCEEDED || d.reason()==miningsim.block.FixedBlockWorld.Reason.BLOCKED_BY_STONE || d.reason()==miningsim.block.FixedBlockWorld.Reason.INVALID_OR_STALE_PLAN).findFirst();
                     if(blocked.isPresent()) { var d=blocked.get(); g.drawString("Block "+d.id()+": "+d.reason()+" | visits "+d.visits()+" checks "+d.checks(),8,152); }
                     var hovered=b.blockAt(hoverX,hoverY);
                     if(hovered!=null) { var d=b.blockSupportAt(hoverX,hoverY); g.drawString("Cursor block "+d.id()+" "+hovered.substance()+" range "+d.rangeCells()+" cells | last tick cost "+(d.supported()?d.supportCost()+"/240":"no path")+" | "+d.state()+" wait "+d.remainingDelayTicks(),8,169); }
                     if(hovered!=null) {
+                        var detail=b.diagnostics().stream().filter(d->d.id()==hovered.id()).findFirst().orElseThrow();
+                        g.drawString("Support "+b.supportTypeAt(hoverX,hoverY)+" | motion "+detail.reason()+" | mining "+b.miningIneligibilityAt(hoverX,hoverY),8,254);
+                        g.drawString("Displacement: sources "+detail.displacedSources()+" shifts "+detail.particles()+" | visits "+detail.visits()+" checks "+detail.checks(),8,305);
                         var progress=fixed.mining().progressAt(hoverX,hoverY);
                         if(progress!=null) g.drawString("Mining work "+progress.accumulatedWork()+"/"+progress.requiredWork()+" ("+(100*progress.accumulatedWork()/progress.requiredWork())+"%) | ready: "+progress.ready(),8,271);
                         var ores=hovered.ores().components();

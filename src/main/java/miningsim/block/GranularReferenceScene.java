@@ -5,7 +5,7 @@ import miningsim.resource.OreId;
 import miningsim.world.Material;
 import miningsim.world.World;
 
-/** Nine separated lanes, left to right: single, sand, grit, ore, dense, enclosed, walls, water, mixed. */
+/** Nine separated lanes: single, one layer, two layers, three ore layers, dense, enclosed stack, walls, water, mixed. */
 public final class GranularReferenceScene {
     private GranularReferenceScene() { }
     public static FixedBlockSession create(int size) {
@@ -21,10 +21,13 @@ public final class GranularReferenceScene {
             switch(lane) {
                 case 0 -> w.set(x,y+size-1,Material.SAND);
                 case 1 -> { for(int dx=0;dx<size;dx++) w.set(x+dx,y+size-1,Material.SAND); }
-                case 2 -> { for(int dx=0;dx<size;dx++) w.set(x+dx,y+size-1,Material.STONE_GRIT); }
-                case 3 -> { for(int dx=0;dx<size;dx++) { w.set(x+dx,y+size-1,Material.GRANITE_GRIT); w.setGritOre(x+dx,y+size-1,dx%2==0?one:four); } }
-                case 4 -> { for(int dy=0;dy<size/2+1;dy++) for(int dx=0;dx<size;dx++) w.set(x+dx,y+dy,Material.GRAVEL); }
-                case 5 -> { int[][] p={{1,0},{0,1},{1,1},{2,1},{1,2}}; for(var q:p) w.set(x+q[0],y+q[1],Material.STONE_GRIT); }
+                case 2 -> { for(int dy=0;dy<2;dy++) for(int dx=0;dx<size;dx++) w.set(x+dx,y+size-1-dy,Material.STONE_GRIT); }
+                case 3 -> { for(int dy=0;dy<3;dy++) for(int dx=0;dx<size;dx++) { w.set(x+dx,y+size-1-dy,Material.GRANITE_GRIT); w.setGritOre(x+dx,y+size-1-dy,(dx+dy)%2==0?one:four); } }
+                case 4 -> { for(int dy=0;dy<size;dy++) for(int dx=0;dx<size;dx++) w.set(x+dx,y+dy,Material.GRAVEL); }
+                case 5 -> {
+                    s.blocks().place(x,y-2*size,false,Material.MARBLE,one);
+                    for(int dy=0;dy<size;dy++) { w.set(x-1,y+dy,Material.WOOD); w.set(x+size,y+dy,Material.WOOD); for(int dx=0;dx<size;dx++) w.set(x+dx,y+dy,Material.STONE_GRIT); }
+                }
                 case 6 -> { for(int yy=y;yy<y+size;yy++) { w.set(x-1,yy,Material.WOOD); w.set(x+size,yy,Material.WOOD); } w.set(x,y+size-1,Material.SOIL); }
                 case 7 -> { for(int dy=size/2;dy<size;dy++) for(int dx=0;dx<size;dx++) w.set(x+dx,y+dy,Material.WATER); }
                 case 8 -> { w.set(x,y+size-1,Material.STONE_GRIT); w.setGritOre(x,y+size-1,four); w.set(x+1,y+size-1,Material.WATER); }

@@ -38,11 +38,11 @@ M6.2a rock GRIT, moving ore compositions and MSIM v5 were manually accepted by t
 
 **M6.2b — Physical Block Extraction & Grit Conversion** was manually accepted by the user with the known physics limitations; no corrective M6.2b.1 is required. It converts a completed fixed block to its full volume of same-rock GRIT with unchanged composition and removes its ownership and temporary progress. The checks and observations are documented in [M6.2b](docs/m6-2b-physical-block-extraction.md). Placing a whole block by brush inside water is currently rejected; this is a separate placement limitation.
 
-**M6.2c.1 — Atomic Granular Displacement** implements bounded, experimental block displacement of granular cells; manual acceptance is pending. Budget, atomicity, support integration, limitations and measurements: [M6.2c.1](docs/m6-2c1-atomic-granular-displacement.md). The next stage is M6.2c.2 resistance and support calibration; mixed water/granular displacement is deferred to M6.2c.3.
+**M6.2c.1 — Atomic Granular Displacement** introduced bounded experimental displacement. Its original budget and support behavior are superseded by M6.2c.2; historical details and measurements: [M6.2c.1](docs/m6-2c1-atomic-granular-displacement.md). Joint water/granular displacement remains future work.
 
-M6.2c.2 must address the documented consistency between stationary obstructed blocks, granular support and mining eligibility; mandatory acceptance cases for both block sizes are recorded in [M6.2c.1](docs/m6-2c1-atomic-granular-displacement.md#limitations-and-manual-acceptance). No M6.2c.2 physics is implemented by this diagnostic.
+**M6.2c.2 — Granular Displacement & Block Stabilization** introduces bounded chain displacement, conservative founded granular support, stabilization and renewed falling when support changes. Mixed water/granular targets remain blocked. Measurements, limitations and pending manual acceptance: [M6.2c.2](docs/m6-2c2-granular-stabilization.md).
 
-**M6.2c.1a — Brush Preview & Precision Editing** is an intermediate sandbox tooling step. The user accepted the main functionality and requested a smaller MINING cursor; the subsequent cursor polish awaits visual acceptance. It does not fix the insufficient multilayer displacement observed in M6.2c.1; M6.2c.2 remains next. Controls and limitations: [M6.2c.1a](docs/m6-2c1a-precision-editing.md).
+**M6.2c.1a — Brush Preview & Precision Editing** is an intermediate sandbox tooling step. The user accepted the main functionality and requested a smaller MINING cursor; the subsequent cursor polish awaits visual acceptance. Controls and limitations: [M6.2c.1a](docs/m6-2c1a-precision-editing.md).
 
 ## Pre-Alpha save compatibility policy
 
