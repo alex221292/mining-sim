@@ -75,6 +75,7 @@ class MiningInputRegressionTest {
                 var falling=blocks.blockAt(17,blockY);
                 assertNotNull(falling); assertEquals(FixedBlockWorld.State.FALLING,falling.state());
                 enclosedOverBudgetSand(s,size,blockY+size);
+                for(int dy=0;dy<size;dy++) for(int dx=0;dx<size;dx++) session.world().set(16+dx,initialY+dy,Material.WOOD);
                 if(pen) key(s,KeyEvent.VK_B);
                 key(s,KeyEvent.VK_M); key(s,KeyEvent.VK_SPACE);
                 mouse(s,MouseEvent.MOUSE_PRESSED,MouseEvent.BUTTON1,17*8+4,blockY*8+4);
@@ -87,8 +88,9 @@ class MiningInputRegressionTest {
                 assertEquals(FixedBlockWorld.Reason.GRANULAR_NO_SPACE,blocks.diagnostics().getFirst().reason());
                 assertTrue(session.mining().progressAt(17,blockY).accumulatedWork()>0);
                 // The stable lower block propagates support to the upper block.
+                for(int dy=0;dy<size;dy++) for(int dx=0;dx<size;dx++) session.world().set(16+dx,initialY+dy,Material.AIR);
                 assertTrue(blocks.place(16,initialY,false,Material.STONE));
-                blocks.step();
+                for(int i=0;i<=FixedBlockWorld.FALL_DELAY_TICKS;i++) blocks.step();
                 var upper=blocks.blockAt(17,initialY);
                 assertEquals(FixedBlockWorld.State.STATIC,upper.state());
                 assertTrue(blocks.blockSupportAt(17,initialY).supported());
@@ -101,6 +103,7 @@ class MiningInputRegressionTest {
                 var c=control.fixedSession();
                 assertTrue(c.blocks().place(16,blockY,false,Material.LIMESTONE));
                 enclosedOverBudgetSand(control,size,blockY+size);
+                for(int dy=0;dy<size;dy++) for(int dx=0;dx<size;dx++) c.world().set(16+dx,initialY+dy,Material.WOOD);
                 for(int i=0;i<=FixedBlockWorld.FALL_DELAY_TICKS;i++) c.blocks().step();
                 assertEquals(FixedBlockWorld.State.STATIC,c.blocks().blockAt(17,blockY).state());
                 assertTrue(c.blocks().blockSupportAt(17,blockY).supported());

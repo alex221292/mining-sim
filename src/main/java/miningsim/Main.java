@@ -477,7 +477,7 @@ public final class Main {
                     if(hovered!=null) { var d=b.blockSupportAt(hoverX,hoverY); g.drawString("Cursor block "+d.id()+" "+hovered.substance()+" range "+d.rangeCells()+" cells | last tick cost "+(d.supported()?d.supportCost()+"/240":"no path")+" | "+d.state()+" wait "+d.remainingDelayTicks(),8,169); }
                     if(hovered!=null) {
                         var detail=b.diagnostics().stream().filter(d->d.id()==hovered.id()).findFirst().orElseThrow();
-                        g.drawString("Support "+b.supportTypeAt(hoverX,hoverY)+" | motion "+detail.reason()+" | mining "+b.miningIneligibilityAt(hoverX,hoverY),8,254);
+                        g.drawString("Support "+b.supportTypeAt(hoverX,hoverY)+" | motion "+detail.reason()+(detail.cached()?" (cached)":"")+" | mining "+b.miningIneligibilityAt(hoverX,hoverY),8,254);
                         g.drawString("Displacement: sources "+detail.displacedSources()+" shifts "+detail.particles()+" | visits "+detail.visits()+" checks "+detail.checks(),8,305);
                         var progress=fixed.mining().progressAt(hoverX,hoverY);
                         if(progress!=null) g.drawString("Mining work "+progress.accumulatedWork()+"/"+progress.requiredWork()+" ("+(100*progress.accumulatedWork()/progress.requiredWork())+"%) | ready: "+progress.ready(),8,271);

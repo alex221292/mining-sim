@@ -42,6 +42,8 @@ M6.2a rock GRIT, moving ore compositions and MSIM v5 were manually accepted by t
 
 **M6.2c.2 — Granular Displacement & Block Stabilization** introduces bounded chain displacement, conservative founded granular support, stabilization and renewed falling when support changes. Mixed water/granular targets remain blocked. Measurements, limitations and pending manual acceptance: [M6.2c.2](docs/m6-2c2-granular-stabilization.md).
 
+M6.2c.2 manual acceptance: 16/20 checks passed; narrow shafts and mining of some stationary blocks failed for both sizes. Open-space layers 1–6 cells passed for both sizes. **M6.2c.2a** addresses these reports with an explicitly approved discrete exchange and support re-evaluation: [M6.2c.2a](docs/m6-2c2a-granular-contact.md). Its own manual acceptance remains pending.
+
 **M6.2c.1a — Brush Preview & Precision Editing** is an intermediate sandbox tooling step. The user accepted the main functionality and requested a smaller MINING cursor; the subsequent cursor polish awaits visual acceptance. Controls and limitations: [M6.2c.1a](docs/m6-2c1a-precision-editing.md).
 
 ## Pre-Alpha save compatibility policy

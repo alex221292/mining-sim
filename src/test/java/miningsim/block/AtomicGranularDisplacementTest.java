@@ -16,6 +16,8 @@ class AtomicGranularDisplacementTest {
     private static final OreComposition ONE=OreComposition.of(new OreComposition.Component(OreId.IRON,123));
     private static final OreComposition FOUR=OreComposition.of(new OreComposition.Component(OreId.IRON,120000),new OreComposition.Component(OreId.COPPER,25000),new OreComposition.Component(OreId.SILVER,80),new OreComposition.Component(OreId.GOLD,5));
     private record Fixture(World world,FixedBlockWorld blocks,int size,int x,int y) { }
+    /** Closed-space fixtures have no open exchange vent under the M6.2c.2a contract. */
+    private void sealVent(Fixture f) { for(int dy=1;dy<=f.size;dy++) for(int dx=0;dx<f.size;dx++) f.world.set(f.x+dx,f.y-dy,Material.WOOD); }
     @Test void fullTargetPushesGranularChainsWithoutLosingOre() {
         for(int size:new int[]{4,8}) {
             var f=falling(size); int target=f.y+size;
@@ -113,6 +115,7 @@ class AtomicGranularDisplacementTest {
             blocks.restoreState(new FixedBlockWorld.SavedState(3,List.of(
                 new FixedBlockWorld.SavedBlock(1,a,y,FixedBlockWorld.State.FALLING,0,false),
                 new FixedBlockWorld.SavedBlock(2,b,y,FixedBlockWorld.State.FALLING,0,false))));
+            for(int dy=1;dy<=size;dy++) for(int dx=0;dx<size;dx++) world.set(b+dx,y-dy,Material.WOOD);
             blocks.step();
             assertNotNull(blocks.blockAt(a,target));
             assertNotNull(blocks.blockAt(b,y));
@@ -184,6 +187,7 @@ class AtomicGranularDisplacementTest {
             var session=new FixedBlockSession(new World(64,65,World.Mode.BEDROCK_ENABLED),72,size);
             var w=session.world(); int x=16,y=16,target=y+size;
             assertTrue(session.blocks().place(x,y,false,Material.GRANITE,FOUR));
+            for(int dy=1;dy<=size;dy++) for(int dx=0;dx<size;dx++) w.set(x+dx,y-dy,Material.WOOD);
             for(int dy=0;dy<size;dy++) {
                 w.set(x-1,target+dy,Material.WOOD); w.set(x+size,target+dy,Material.WOOD);
                 for(int dx=0;dx<size;dx++) { w.set(x+dx,target+dy,Material.STONE_GRIT); w.setGritOre(x+dx,target+dy,(dx+dy)%2==0?ONE:FOUR); }
@@ -250,6 +254,7 @@ class AtomicGranularDisplacementTest {
     @Test void enclosedPocketWithTooFewAirSlotsCanSupportBlock() {
         for(int size:new int[]{4,8}) {
             var f=falling(size); int y=f.y+size;
+            sealVent(f);
             for(int dy=0;dy<size;dy++) {
                 f.world.set(f.x-2,y+dy,Material.WOOD); f.world.set(f.x-1,y+dy,Material.WOOD); f.world.set(f.x+size,y+dy,Material.WOOD);
                 for(int dx=0;dx<size;dx++) f.world.set(f.x+dx,y+dy,Material.SAND);
@@ -268,6 +273,7 @@ class AtomicGranularDisplacementTest {
     @Test void granularSupportMayRestOnDirectlyFoundedFixedRock() {
         for(int size:new int[]{4,8}) {
             var f=falling(size); int target=f.y+size,foundation=target+size;
+            sealVent(f);
             assertTrue(f.blocks.place(f.x,foundation,false,Material.MARBLE,ONE));
             for(int dx=0;dx<size;dx++) f.world.set(f.x+dx,foundation+size,Material.WOOD);
             for(int dy=0;dy<size;dy++) {
@@ -385,6 +391,7 @@ class AtomicGranularDisplacementTest {
     @Test void wallsAndCompetingDestinationsRejectAtomically() {
         for(int size:new int[]{4,8}) for(boolean singleOpening:new boolean[]{false,true}) {
             var f=falling(size); int x=f.x,y=f.y+size;
+            sealVent(f);
             for(int dx=0;dx<size;dx++) f.world.set(x+dx,y,Material.STONE_GRIT);
             f.world.set(x+1,y+size-1,Material.STONE_GRIT);
             if(singleOpening) f.world.set(x+2,y+size-1,Material.STONE_GRIT);
@@ -410,10 +417,10 @@ class AtomicGranularDisplacementTest {
             for(int y=0;y<65;y++) for(int x=0;x<64;x++) { assertEquals(a.world().get(x,y),b.world().get(x,y)); assertEquals(a.world().gritOre(x,y),b.world().gritOre(x,y)); }
         }
     }
-    @Test void referenceSceneIncludesNineLanesAndSupportedStack() {
+    @Test void referenceSceneIncludesShaftAndSupportedStacks() {
         for(int size:new int[]{4,8}) {
             var s=GranularReferenceScene.create(size);
-            assertEquals(10,s.blocks().size());
+            assertEquals(27,s.blocks().size());
             assertTrue(s.world().get((3*7+1)*size,4*size-1)==Material.WATER);
             assertEquals(Material.STONE_GRIT,s.world().get((3*8+1)*size,4*size-1));
             s.tick();
@@ -446,6 +453,7 @@ class AtomicGranularDisplacementTest {
     @Test void blockedSearchRetriesWhenGranularBarrierChanges() {
         for(int size:new int[]{4,8}) {
             var f=falling(size); int y=f.y+size;
+            sealVent(f);
             int[][] cross={{1,0},{0,1},{1,1},{2,1},{1,2}};
             for(var p:cross) f.world.set(f.x+p[0],y+p[1],Material.STONE_GRIT);
             for(int dx=0;dx<size;dx++) f.world.set(f.x+dx,y+size,Material.WOOD);
@@ -539,6 +547,7 @@ class AtomicGranularDisplacementTest {
             var f=falling(size); int y=f.y+size;
             if(kind==1) { f.world.set(f.x,y,Material.STONE_GRIT); f.world.setGritOre(f.x,y,FOUR); f.world.set(f.x+1,y,Material.WATER); }
             if(kind==2) {
+                sealVent(f);
                 int[][] cross={{1,0},{0,1},{1,1},{2,1},{1,2}};
                 for(var p:cross) f.world.set(f.x+p[0],y+p[1],Material.STONE_GRIT);
                 f.world.setGritOre(f.x+1,y+1,ONE);
