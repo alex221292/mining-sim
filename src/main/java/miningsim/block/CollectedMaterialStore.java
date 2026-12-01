@@ -1,0 +1,73 @@
+package miningsim.block;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import miningsim.resource.OreComposition;
+import miningsim.resource.OreId;
+import miningsim.world.Material;
+
+/** Session-owned collection. All operations run on the world owner thread. */
+public final class CollectedMaterialStore {
+    private static final Comparator<OreComposition> ORDER = (a, b) -> {
+        for (OreId ore : OreId.values()) {
+            int c = Integer.compare(a.ppm(ore), b.ppm(ore));
+            if (c != 0) return c;
+        }
+        return 0;
+    };
+    private static final class Stack {
+        long count;
+        final Map<OreComposition, Long> fractions = new HashMap<>();
+        final long[] totals = new long[OreId.values().length];
+    }
+    public record Fraction(OreComposition composition, long count) { }
+    public record StackSnapshot(Material material, long count, List<Fraction> fractions, Map<OreId, Long> oreTotals) {
+        public StackSnapshot { fractions = List.copyOf(fractions); oreTotals = Map.copyOf(oreTotals); }
+        public long oreTotal(OreId ore) { return oreTotals.getOrDefault(ore, 0L); }
+        /** Empty stacks have average zero. */
+        public double averagePpm(OreId ore) { return count == 0 ? 0 : (double) oreTotal(ore) / count; }
+    }
+    public record Snapshot(long count, List<StackSnapshot> stacks) {
+        public Snapshot { stacks = List.copyOf(stacks); }
+    }
+    private final EnumMap<Material, Stack> stacks = new EnumMap<>(Material.class);
+    private long count;
+
+    public long count() { return count; }
+    public int stackCount() { return stacks.size(); }
+    public long count(Material material) { var s = stacks.get(material); return s == null ? 0 : s.count; }
+    public long count(Material material, OreComposition ore) { var s = stacks.get(material); return s == null ? 0 : s.fractions.getOrDefault(ore, 0L); }
+    public int fractionCount(Material material) { var s = stacks.get(material); return s == null ? 0 : s.fractions.size(); }
+    public long oreTotal(Material material, OreId ore) { var s = stacks.get(material); return s == null ? 0 : s.totals[ore.ordinal()]; }
+    public double averagePpm(Material material, OreId ore) { long n = count(material); return n == 0 ? 0 : (double) oreTotal(material, ore) / n; }
+    /** Session reset, not a gameplay disposal operation. */
+    public void clear() { stacks.clear(); count = 0; }
+    public Snapshot snapshot() {
+        var result = new ArrayList<StackSnapshot>();
+        for (var entry : stacks.entrySet()) {
+            var s = entry.getValue();
+            var fractions = s.fractions.entrySet().stream().sorted(Map.Entry.comparingByKey(ORDER))
+                    .map(e -> new Fraction(e.getKey(), e.getValue())).toList();
+            var totals = new EnumMap<OreId, Long>(OreId.class);
+            for (var ore : OreId.values()) totals.put(ore, s.totals[ore.ordinal()]);
+            result.add(new StackSnapshot(entry.getKey(), s.count, fractions, totals));
+        }
+        return new Snapshot(count, result);
+    }
+    boolean canAdd(Material material, OreComposition ore) {
+        var s = stacks.get(material);
+        if (count == Long.MAX_VALUE || s != null && (s.count == Long.MAX_VALUE || s.fractions.getOrDefault(ore, 0L) == Long.MAX_VALUE)) return false;
+        for (var c : ore.components()) if (s != null && s.totals[c.ore().ordinal()] > Long.MAX_VALUE - c.ppm()) return false;
+        return true;
+    }
+    void add(Material material, OreComposition ore) {
+        var s = stacks.computeIfAbsent(material, ignored -> new Stack());
+        s.fractions.merge(ore, 1L, Long::sum);
+        s.count++; count++;
+        for (var c : ore.components()) s.totals[c.ore().ordinal()] += c.ppm();
+    }
+}

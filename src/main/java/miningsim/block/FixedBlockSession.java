@@ -11,13 +11,17 @@ public final class FixedBlockSession {
     private final FixedBlockWorld blocks;
     private final Simulation simulation;
     private final Mining mining;
+    private final CollectedMaterialStore collected = new CollectedMaterialStore();
+    private final MaterialCollection collection;
     private final ArrayDeque<Runnable> commands=new ArrayDeque<>();
     private long cellularTicks;
     public FixedBlockSession(World world,long seed) { this(world,seed,FixedBlockWorld.DEFAULT_BLOCK_SIZE); }
-    public FixedBlockSession(World world,long seed,int rockBlockSizeCells) { this.world=world; blocks=new FixedBlockWorld(world,rockBlockSizeCells); simulation=new Simulation(world,seed); mining=new Mining(blocks,world); }
+    public FixedBlockSession(World world,long seed,int rockBlockSizeCells) { this.world=world; blocks=new FixedBlockWorld(world,rockBlockSizeCells); simulation=new Simulation(world,seed); mining=new Mining(blocks,world); collection=new MaterialCollection(world,blocks,collected); }
     public World world() { return world; }
     public FixedBlockWorld blocks() { return blocks; }
     public Mining mining() { return mining; }
+    public CollectedMaterialStore collectedMaterials() { return collected; }
+    public MaterialCollection collection() { return collection; }
     public long cellularTicks() { return cellularTicks; }
     public void enqueue(Runnable command) { commands.addLast(java.util.Objects.requireNonNull(command)); }
     public void applyCommands() { while(!commands.isEmpty()) commands.removeFirst().run(); }
