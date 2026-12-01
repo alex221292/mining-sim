@@ -257,7 +257,7 @@ LWJGL/OpenGL renderer, GPU texture updates, lighting, visual effects. Preserve C
 
 Progression, equipment, hazards, water management, material-specific mining, inventory and goals.
 
-**M6.3a — Material Collection Foundation:** session-local heterogeneous storage and owner-thread atomic collection API; no collection UI or storage persistence. See [M6.3a](docs/m6-3a-material-collection-foundation.md).
+**M6.3a — Material Collection Foundation:** accepted after independent static GitHub code review, without blocking defects or a test rerun in that review. Session-local heterogeneous storage and owner-thread atomic collection API; no collection UI or storage persistence. See [M6.3a](docs/m6-3a-material-collection-foundation.md).
 
 Preliminary roadmap: **M6.3b** collection interaction, rate, HUD and storage serialization; **M6.3c** unloading exact fractions into world particles and recollection; **M6.3d** storage interface and full-cycle acceptance; **M6.4** inventory, slots, capacity, mass and carrying rules. Later: containers, transport, ore sorting, beneficiation and processing. The player character and underground visibility, fog of war and geological prospecting directions remain planned; milestone boundaries may change.
 
