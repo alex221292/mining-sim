@@ -81,6 +81,7 @@ Do not search for other JDKs when this path is available, install another JDK, u
 
 ## Architecture boundaries
 
+- Mining Sim is a game, not a rock engineering simulator. Visual plausibility, predictable gameplay, simplicity and performance take priority over physical accuracy. Prefer simpler discrete rules for comparable visual/game results; handle rare edge cases safely at the gameplay level rather than repeating excessive rigid-body complexity. Preserve matter and ore, ownership and IDs, atomicity, determinism, bounded work, freedom from irreversible computational deadlocks, and graphics-backend independence.
 - Keep **World and material storage**, **cellular simulation**, **structural analysis**, **rigid-body simulation**, **rendering**, and **input/application orchestration** separate.
 - Core physics and structural systems must be headless. They must not depend on AWT, Swing, graphics contexts, or UI timing.
 - Rendering and repaint must never advance simulation time, apply damage, move bodies, or mutate physics state.

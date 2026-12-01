@@ -420,7 +420,7 @@ class AtomicGranularDisplacementTest {
     @Test void referenceSceneIncludesShaftAndSupportedStacks() {
         for(int size:new int[]{4,8}) {
             var s=GranularReferenceScene.create(size);
-            assertEquals(27,s.blocks().size());
+            assertEquals(33,s.blocks().size());
             assertTrue(s.world().get((3*7+1)*size,4*size-1)==Material.WATER);
             assertEquals(Material.STONE_GRIT,s.world().get((3*8+1)*size,4*size-1));
             s.tick();

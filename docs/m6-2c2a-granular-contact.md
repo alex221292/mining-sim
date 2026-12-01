@@ -1,6 +1,6 @@
 # M6.2c.2a — Granular contact and settling stabilization
 
-Status: experimental; user manual acceptance of this correction is pending. M6.2c.2 user acceptance was 16/20: one- to six-cell layers in open space, dense sand, GRIT spoil, excavation, ore and save/load, water and generated-world excavation passed for both sizes; narrow shafts and mining some stationary blocks failed for both sizes.
+Status: experimental; user acceptance was partial. Open narrow shafts, full targets, open layers 1–6 and excavation collapse passed for both sizes; mining some stationary rubble blocks failed. The closed shaft was not separately checked. M6.2c.2b addresses rubble mining. Earlier M6.2c.2 acceptance was 16/20.
 
 ## Shaft and transaction
 
@@ -16,7 +16,7 @@ Radius exhaustion is reported as `GRANULAR_RADIUS_LIMIT`, distinct from local wo
 
 Granular foundations may now use a currently supported STATIC fixed block, not only a directly founded one. Support is rebuilt from genuine sources first; upward granular links are added only from already-supported lower blocks, so an unsupported cycle cannot create a foundation. When confirmed granular support is lost, that block's pending recheck is excluded from horizontal propagation until it completes the existing fall delay and movement or confirms new support. Ordinary static structures retain their material-weighted horizontal rules. The recheck and search caches are transient, not serialized; MSIM remains v5 and is not an exact snapshot of transient diagnostic/recheck state.
 
-F3 shows support type including `HORIZONTAL`, motion reason, cached status, local visits/checks, displaced sources and shifts, and mining eligibility. F4's two rightmost lanes are the STONE-walled shaft with SAND and individually composed GRIT, and a dense pile supporting two block stacks. Cell simulation can change fixtures between steps.
+F3 shows support type including `HORIZONTAL`, motion reason, cached status, local visits/checks, displaced sources and shifts, and mining eligibility. F4 includes the STONE-walled shaft with SAND and individually composed GRIT, and a dense pile supporting two block stacks; M6.2c.2b adds a broad pile farther right. Cell simulation can change fixtures between steps.
 
 ## Verification and measurements
 
@@ -41,7 +41,7 @@ These are single exploratory runs; the remote case measures no repeated search, 
 
 For both 4×4 and 8×8 use PEN, pause/N, F3 and F4:
 
-1. In the next-to-last F4 lane (the shaft) or a new bedrock-founded STONE shaft exactly one block wide, drop GRANITE onto SAND layers 1, 2 and 3; expect a full step to bedrock and conserved particles. Repeat with GRIT of distinct ore compositions; inspect F3/F9.
+1. In F4's STONE-walled shaft or a new bedrock-founded STONE shaft exactly one block wide, drop GRANITE onto SAND layers 1, 2 and 3; expect a full step to bedrock and conserved particles. Repeat with GRIT of distinct ore compositions; inspect F3/F9.
 2. Fill the whole target with granular material and leave a sufficient connected AIR vent above: expect atomic exchange and conserved material. Restrict that vent below the number of particles: expect no partial movement; reopen it and step through the fall delay.
 3. Check the neighboring dense two-stack pile: stationary supported lower and upper blocks should be `STATIC` and eligible for mining; mine them and verify same-rock GRIT and ore. Remove support and verify delay and renewed falling.
 4. In open space repeat layers 1–6 and loose spoil; expect the previously accepted full descent when routes exist. Check side walls, both sizes, existing cantilevers and generated-world excavation.

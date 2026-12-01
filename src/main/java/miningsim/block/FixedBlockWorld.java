@@ -17,6 +17,7 @@ public final class FixedBlockWorld {
     public static final int DEFAULT_BLOCK_SIZE=8;
     /** Number of unsupported fixed ticks spent stationary before a new fall. */
     public static final int FALL_DELAY_TICKS=8;
+    public static final int STALLED_MINING_DELAY_TICKS=30;
     /** Historical STONE range, retained for callers of the original support API. */
     public static final int MAX_HORIZONTAL_SUPPORT_DISTANCE_CELLS=Material.STONE.rockSupportRangeCells();
     public static final int SUPPORT_BUDGET=240;
@@ -37,7 +38,7 @@ public final class FixedBlockWorld {
     public enum State { STATIC, FALLING }
     public enum MoveResult { MOVED, SUPPORTED, OBSTRUCTED }
     public enum Reason { NONE, PINNED, WAITING_FOR_FALL, SUPPORTED_BY_SOLID, BLOCKED_BY_STONE, WATER_DISPLACEMENT_BLOCKED, WATER_SEARCH_BUDGET_EXCEEDED, INVALID_OR_STALE_PLAN, GRANULAR_BUDGET, GRANULAR_NO_SPACE, GRANULAR_RADIUS_LIMIT, GRANULAR_SEARCH_LIMIT, GRANULAR_TICK_LIMIT, MIXED_WATER_GRANULAR }
-    public record BlockDiagnostic(long id,Reason reason,int visits,int checks,int particles,int displacedSources,boolean cached) { }
+    public record BlockDiagnostic(long id,Reason reason,int visits,int checks,int particles,int displacedSources,boolean cached,int stationaryTicks) { }
     public record TickDiagnostics(int waterAttempts,int moved,int maxVisits,int maxChecks) { }
     public record GranularDiagnostics(int attempts,int moved,int particles,int budgetFailures,int spaceFailures,int limitFailures,int mixedFailures,int visits,int checks) { }
     public record SupportDiagnostics(int supported,int unsupported,int waiting,long analysisNanos,int processed,int contacts) { }
@@ -51,7 +52,7 @@ public final class FixedBlockWorld {
     }
     public record SavedState(long nextId,List<SavedBlock> blocks) { public SavedState { blocks=List.copyOf(blocks); } }
     private static final class Entry {
-        final long id; final Material material; final OreComposition ores; int x,y; State state=State.STATIC; boolean pinned,provenGranularCapacity,recheckingGranular; Reason reason=Reason.NONE; int visits,checks,particles,displacedSources,unsupportedTicks,supportDistance=Integer.MAX_VALUE; long failedGranularRevision=-1; Map<Long,Material> failedGranularCells=Map.of();
+        final long id; final Material material; final OreComposition ores; int x,y; State state=State.STATIC; boolean pinned,provenGranularCapacity,recheckingGranular,movedThisTick; Reason reason=Reason.NONE; int visits,checks,particles,displacedSources,unsupportedTicks,stationaryTicks,supportDistance=Integer.MAX_VALUE; long failedGranularRevision=-1; Map<Long,Material> failedGranularCells=Map.of();
         Entry(long id,int x,int y,boolean pinned,Material material,OreComposition ores) { this.id=id; this.x=x; this.y=y; this.pinned=pinned; this.material=material; this.ores=ores; }
         Block snapshot() { return new Block(id,x,y,state,material.rockSubstance(),ores); }
     }
@@ -101,16 +102,17 @@ public final class FixedBlockWorld {
         int cost=e.supportDistance==Integer.MAX_VALUE?-1:e.supportDistance;
         return new BlockSupport(e.id,cost>=0,cost<0?-1:cost*MAX_HORIZONTAL_SUPPORT_DISTANCE_CELLS/SUPPORT_BUDGET,e.state,Math.max(0,FALL_DELAY_TICKS-e.unsupportedTicks),cost,e.material.rockSupportRangeCells());
     }
-    public List<BlockDiagnostic> diagnostics() { return byCell.values().stream().sorted(Comparator.comparingLong(e->e.id)).map(e->new BlockDiagnostic(e.id,e.reason,e.visits,e.checks,e.particles,e.displacedSources,e.failedGranularRevision==world.mutationRevision() && (e.reason==Reason.GRANULAR_NO_SPACE || e.reason==Reason.GRANULAR_RADIUS_LIMIT || e.reason==Reason.GRANULAR_SEARCH_LIMIT || e.reason==Reason.MIXED_WATER_GRANULAR))).toList(); }
+    public List<BlockDiagnostic> diagnostics() { return byCell.values().stream().sorted(Comparator.comparingLong(e->e.id)).map(e->new BlockDiagnostic(e.id,e.reason,e.visits,e.checks,e.particles,e.displacedSources,e.failedGranularRevision==world.mutationRevision() && (e.reason==Reason.GRANULAR_NO_SPACE || e.reason==Reason.GRANULAR_RADIUS_LIMIT || e.reason==Reason.GRANULAR_SEARCH_LIMIT || e.reason==Reason.MIXED_WATER_GRANULAR),e.stationaryTicks)).toList(); }
     public String miningIneligibilityAt(int x,int y) {
         if(!world.contains(x,y)) return "NO_BLOCK";
         var e=byCell.get(key(snapX(x),snapY(y)));
         if(e==null) return "NO_BLOCK";
         if(e.pinned) return "PINNED";
-        if(e.state==State.FALLING) return "FALLING";
         if(e.reason==Reason.WAITING_FOR_FALL) return "WAITING_FOR_FALL";
-        if(e.supportDistance==Integer.MAX_VALUE) return "UNSUPPORTED";
-        return "NONE";
+        if(e.movedThisTick) return "MOVING";
+        if(e.state==State.STATIC && e.supportDistance!=Integer.MAX_VALUE) return "ALLOWED_SUPPORTED";
+        if(e.stationaryTicks>=STALLED_MINING_DELAY_TICKS) return "ALLOWED_STALLED";
+        return "STABILIZING "+e.stationaryTicks+"/"+STALLED_MINING_DELAY_TICKS;
     }
     public String supportTypeAt(int x,int y) {
         if(!world.contains(x,y)) return "NONE";
@@ -149,7 +151,8 @@ public final class FixedBlockWorld {
     public boolean miningEligibleAt(int x,int y) {
         if(!world.contains(x,y)) return false;
         var e=byCell.get(key(snapX(x),snapY(y)));
-        return e!=null && !e.pinned && e.state==State.STATIC && e.reason!=Reason.WAITING_FOR_FALL && e.supportDistance!=Integer.MAX_VALUE;
+        return e!=null && !e.pinned && !e.movedThisTick && e.reason!=Reason.WAITING_FOR_FALL &&
+                (e.state==State.STATIC && e.supportDistance!=Integer.MAX_VALUE || e.stationaryTicks>=STALLED_MINING_DELAY_TICKS);
     }
     /** Owner-thread transfer after validating the completed work and stable identity. */
     boolean extractMined(long id,int x,int y,int work) {
@@ -608,16 +611,18 @@ public final class FixedBlockWorld {
         if(lostSupport) analyzeSupport(ordered);
         boolean stabilized=false;
         for(var e:ordered) {
+            e.movedThisTick=false;
+            if(!e.pinned && e.stationaryTicks<STALLED_MINING_DELAY_TICKS) e.stationaryTicks++;
             if(e.pinned) { e.state=State.STATIC; e.reason=Reason.PINNED; e.visits=e.checks=e.unsupportedTicks=0; continue; }
             if(e.state==State.STATIC && e.supportDistance!=Integer.MAX_VALUE) { e.unsupportedTicks=0; if(!granularSupport(e)) { e.reason=Reason.SUPPORTED_BY_SOLID; e.visits=e.checks=0; } continue; }
             int nextY=e.y+rockBlockSizeCells;
             if((e.reason==Reason.GRANULAR_NO_SPACE || e.reason==Reason.GRANULAR_RADIUS_LIMIT || e.reason==Reason.GRANULAR_SEARCH_LIMIT) && granularFailureCurrent(e)) continue;
             if(e.reason==Reason.MIXED_WATER_GRANULAR && e.failedGranularRevision==world.mutationRevision()) continue;
             if(e.state==State.STATIC && !hasSolidObstacle(e.x,nextY) && e.unsupportedTicks<FALL_DELAY_TICKS) {
-                e.unsupportedTicks++; e.reason=Reason.WAITING_FOR_FALL; e.visits=e.checks=0; continue;
+                e.unsupportedTicks++; e.stationaryTicks=0; e.reason=Reason.WAITING_FOR_FALL; e.visits=e.checks=0; continue;
             }
             var result=move(e,nextY);
-            if(result==MoveResult.MOVED) { moved++; e.unsupportedTicks=0; e.recheckingGranular=false; }
+            if(result==MoveResult.MOVED) { moved++; e.unsupportedTicks=0; e.stationaryTicks=0; e.movedThisTick=true; e.recheckingGranular=false; }
             if(result==MoveResult.OBSTRUCTED) { obstructed++; if(granularSupport(e)) { e.state=State.STATIC; e.unsupportedTicks=0; e.recheckingGranular=false; stabilized=true; } }
             else if(result==MoveResult.SUPPORTED) { e.state=State.STATIC; e.unsupportedTicks=0; e.recheckingGranular=false; }
         }

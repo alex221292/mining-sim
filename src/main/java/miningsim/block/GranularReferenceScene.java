@@ -9,7 +9,7 @@ import miningsim.world.World;
 public final class GranularReferenceScene {
     private GranularReferenceScene() { }
     public static FixedBlockSession create(int size) {
-        var s=new FixedBlockSession(new World(36*size,8*size+1,World.Mode.BEDROCK_ENABLED),12345,size);
+        var s=new FixedBlockSession(new World(56*size,8*size+1,World.Mode.BEDROCK_ENABLED),12345,size);
         var w=s.world(); int y=3*size;
         var one=OreComposition.of(new OreComposition.Component(OreId.IRON,120000));
         var four=OreComposition.of(new OreComposition.Component(OreId.IRON,120000),new OreComposition.Component(OreId.COPPER,25000),new OreComposition.Component(OreId.SILVER,80),new OreComposition.Component(OreId.GOLD,5));
@@ -56,6 +56,12 @@ public final class GranularReferenceScene {
                 }
                 default -> throw new AssertionError();
             }
+        }
+        // A broad dense spoil field exercises radius-limited falling blocks and their upper neighbours.
+        for(int yy=4*size;yy<8*size;yy++) for(int xx=36*size;xx<56*size;xx++) w.set(xx,yy,Material.SAND);
+        for(int column=0;column<3;column++) {
+            s.blocks().place((40+column)*size,2*size,false,Material.GRANITE);
+            s.blocks().place((40+column)*size,size,false,Material.MARBLE,one);
         }
         // Start in flight so the first physical step exercises the initial fixtures before cellular settling.
         var saved=s.blocks().saveState();

@@ -145,6 +145,7 @@ class GranularShaftRegressionTest {
                 blocks.step(); assertEquals(0,blocks.granularDiagnostics().attempts());
                 assertEquals(FixedBlockWorld.State.FALLING,blocks.blockAt(x,y).state());
             }
+            assertTrue(blocks.miningEligibleAt(x,y),"stationary radius-limited block must be mineable");
             for(int dy=0;dy<size;dy++) for(int dx=1;dx<=size;dx++) {
                 world.set(x-dx,target+dy,Material.AIR);
                 world.set(x+size-1+dx,target+dy,Material.AIR);

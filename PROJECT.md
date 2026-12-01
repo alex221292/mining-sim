@@ -42,7 +42,7 @@ M6.2a rock GRIT, moving ore compositions and MSIM v5 were manually accepted by t
 
 **M6.2c.2 — Granular Displacement & Block Stabilization** introduces bounded chain displacement, conservative founded granular support, stabilization and renewed falling when support changes. Mixed water/granular targets remain blocked. Measurements, limitations and pending manual acceptance: [M6.2c.2](docs/m6-2c2-granular-stabilization.md).
 
-M6.2c.2 manual acceptance: 16/20 checks passed; narrow shafts and mining of some stationary blocks failed for both sizes. Open-space layers 1–6 cells passed for both sizes. **M6.2c.2a** addresses these reports with an explicitly approved discrete exchange and support re-evaluation: [M6.2c.2a](docs/m6-2c2a-granular-contact.md). Its own manual acceptance remains pending.
+M6.2c.2 manual acceptance: 16/20 checks passed. **M6.2c.2a** was subsequently accepted for open narrow shafts, full targets, open layers 1–6 and excavation collapse for both sizes; stationary rubble mining still failed. The closed shaft was not separately checked. [M6.2c.2a](docs/m6-2c2a-granular-contact.md). **M6.2c.2b** adds a gameplay clearance rule for stalled blocks; its manual acceptance is pending: [M6.2c.2b](docs/m6-2c2b-stalled-block-mining.md).
 
 **M6.2c.1a — Brush Preview & Precision Editing** is an intermediate sandbox tooling step. The user accepted the main functionality and requested a smaller MINING cursor; the subsequent cursor polish awaits visual acceptance. Controls and limitations: [M6.2c.1a](docs/m6-2c1a-precision-editing.md).
 
@@ -59,6 +59,8 @@ Mining Sim is a 2D side-view mining game inspired visually by Terraria and mecha
 **This is a learning-driven, incremental project.** The first deliverable is not a game: it is a small interactive materials sandbox that teaches us how to build a deterministic, testable simulation and a replaceable renderer.
 
 ## Design principles
+
+Mining Sim is a game, not a rock engineering simulator. Visual plausibility, predictable gameplay, simplicity and performance take priority over physical accuracy. Prefer simple discrete models for comparable visual and game results; safely address rare edge cases in gameplay rules rather than repeating excessive rigid-body complexity. Mandatory invariants are matter and ore conservation, ownership and identity, atomicity, determinism, bounded work, no irreversible computational gameplay deadlocks, and independence from the graphics backend.
 
 1. **Simulation first.** A world can advance without a window or GPU.
 2. **CPU first.** Java2D is a temporary renderer; do not make the simulation depend on Java2D types.
