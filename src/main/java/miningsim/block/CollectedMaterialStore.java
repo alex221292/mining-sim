@@ -34,6 +34,14 @@ public final class CollectedMaterialStore {
     public record Snapshot(long count, List<StackSnapshot> stacks) {
         public Snapshot { stacks = List.copyOf(stacks); }
     }
+    /** Compact HUD data; does not traverse or copy composition fractions. */
+    public record StackSummary(Material material, long count, Map<OreId, Long> oreTotals) {
+        public StackSummary { oreTotals = Map.copyOf(oreTotals); }
+        public double averagePpm(OreId ore) { return count == 0 ? 0 : (double) oreTotals.getOrDefault(ore, 0L) / count; }
+    }
+    public record Summary(long count, List<StackSummary> stacks) {
+        public Summary { stacks = List.copyOf(stacks); }
+    }
     private final EnumMap<Material, Stack> stacks = new EnumMap<>(Material.class);
     private long count;
 
@@ -46,6 +54,34 @@ public final class CollectedMaterialStore {
     public double averagePpm(Material material, OreId ore) { long n = count(material); return n == 0 ? 0 : (double) oreTotal(material, ore) / n; }
     /** Session reset, not a gameplay disposal operation. */
     public void clear() { stacks.clear(); count = 0; }
+    public Summary summary() {
+        var result = new ArrayList<StackSummary>();
+        for (var entry : stacks.entrySet()) {
+            var totals = new EnumMap<OreId, Long>(OreId.class);
+            for (var ore : OreId.values()) totals.put(ore, entry.getValue().totals[ore.ordinal()]);
+            result.add(new StackSummary(entry.getKey(), entry.getValue().count, totals));
+        }
+        return new Summary(count, result);
+    }
+    /** Restore one exact, previously absent fraction before publishing a loaded session. */
+    public void restoreFraction(Material material, OreComposition ore, long amount) {
+        if (material == null || ore == null || amount <= 0
+                || !(material == Material.SAND || material == Material.GRAVEL || material == Material.SOIL || material.isGrit())
+                || !material.isGrit() && !ore.components().isEmpty()) throw new IllegalArgumentException("Invalid fraction");
+        var s = stacks.get(material);
+        if (s != null && s.fractions.containsKey(ore)) throw new IllegalArgumentException("Duplicate fraction");
+        long newCount = Math.addExact(count, amount);
+        long newStackCount = Math.addExact(s == null ? 0 : s.count, amount);
+        var totals = new long[OreId.values().length];
+        for (var c : ore.components()) {
+            int index = c.ore().ordinal();
+            totals[index] = Math.addExact(s == null ? 0 : s.totals[index], Math.multiplyExact(amount, (long)c.ppm()));
+        }
+        if (s == null) { s = new Stack(); stacks.put(material, s); }
+        s.fractions.put(ore, amount);
+        s.count = newStackCount; count = newCount;
+        for (var c : ore.components()) s.totals[c.ore().ordinal()] = totals[c.ore().ordinal()];
+    }
     public Snapshot snapshot() {
         var result = new ArrayList<StackSnapshot>();
         for (var entry : stacks.entrySet()) {

@@ -299,4 +299,92 @@ class SandboxInputTest {
             }
         });
     }
+
+    @Test void collectionInputModesPauseAndLifecycle() throws Exception {
+        onEdt(()-> {
+            var s=sandbox(); var session=s.fixedSession(); var world=session.world();
+            for(int y=27;y<=33;y++) for(int x=17;x<=23;x++) world.set(x,y,Material.SAND);
+            key(s,KeyEvent.VK_SPACE,0);
+            key(s,KeyEvent.VK_B,0); // remember PEN
+            key(s,KeyEvent.VK_G,0); assertEquals("COLLECT",s.toolLabel());
+            key(s,KeyEvent.VK_B,0); assertEquals("COLLECT",s.toolLabel());
+            at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON3);
+            key(s,KeyEvent.VK_N,0); assertEquals(0,session.collectedMaterials().count());
+            at(s,MouseEvent.MOUSE_RELEASED,20,30,MouseEvent.BUTTON3);
+            at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1);
+            assertEquals(0,session.collectedMaterials().count());
+            session.applyCommandsAtSaveBarrier(); assertEquals(0,session.collectedMaterials().count());
+            key(s,KeyEvent.VK_N,0); assertEquals(4,session.collectedMaterials().count());
+            key(s,KeyEvent.VK_M,0); assertEquals("PEN",s.toolLabel());
+            key(s,KeyEvent.VK_G,0); assertEquals("COLLECT",s.toolLabel());
+            key(s,KeyEvent.VK_N,0); assertEquals(4,session.collectedMaterials().count());
+            at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1);
+            at(s,MouseEvent.MOUSE_RELEASED,20,30,MouseEvent.BUTTON1);
+            key(s,KeyEvent.VK_N,0); assertEquals(4,session.collectedMaterials().count());
+            at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1);
+            for(var listener:s.getFocusListeners()) listener.focusLost(new FocusEvent(s,FocusEvent.FOCUS_LOST));
+            for(var listener:s.getFocusListeners()) listener.focusGained(new FocusEvent(s,FocusEvent.FOCUS_GAINED));
+            key(s,KeyEvent.VK_N,0); assertEquals(4,session.collectedMaterials().count());
+            at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1);
+            mouse(s,MouseEvent.MOUSE_EXITED,801,240,MouseEvent.NOBUTTON);
+            assertTrue(empty(preview(s)));
+            key(s,KeyEvent.VK_N,0); assertEquals(4,session.collectedMaterials().count());
+            key(s,KeyEvent.VK_G,0); assertEquals("PEN (B)",s.toolLabel());
+        });
+    }
+
+    @Test void collectionPreviewUsesTheSameDiscreteBoundary() throws Exception {
+        onEdt(()-> {
+            var s=sandbox(); key(s,KeyEvent.VK_G,0);
+            at(s,MouseEvent.MOUSE_MOVED,20,30,MouseEvent.NOBUTTON);
+            var image=preview(s);
+            for(int dy=-3;dy<=3;dy++) for(int dx=-3;dx<=3;dx++) {
+                if(!miningsim.app.ToolGeometry.contains(dx,dy,3)) continue;
+                if(!miningsim.app.ToolGeometry.contains(dx-1,dy,3)) {
+                    int pixel=image.getRGB((20+dx)*8,(30+dy)*8+4);
+                    assertTrue(((pixel>>8)&255)>((pixel>>16)&255),"collect edge "+dx+","+dy);
+                }
+            }
+        });
+    }
+
+    @Test void allModeTransitionsAreExplicit() {
+        var edit=miningsim.app.InteractionMode.EDIT;
+        var mine=miningsim.app.InteractionMode.MINING;
+        var collect=miningsim.app.InteractionMode.COLLECT;
+        assertEquals(mine,edit.toggleMining()); assertEquals(edit,mine.toggleMining()); assertEquals(mine,collect.toggleMining());
+        assertEquals(collect,edit.toggleCollection(true)); assertEquals(edit,collect.toggleCollection(true)); assertEquals(collect,mine.toggleCollection(true));
+        assertEquals(edit,edit.toggleCollection(false)); assertEquals(mine,mine.toggleCollection(false));
+    }
+
+    @Test void canceledAndConfirmedReplacementsStopAndIsolateCollection() throws Exception {
+        onEdt(()-> {
+            var accept=new boolean[]{false}; var messages=new java.util.ArrayList<String>();
+            var s=new Main.Sandbox(false,4,(message,title)-> { messages.add(message); return accept[0]; });
+            s.setSize(800,600); s.camera().zoomAt(8,0,0);
+            var original=s.fixedSession();
+            original.collectedMaterials().restoreFraction(Material.SAND,miningsim.resource.OreComposition.EMPTY,7);
+            original.world().set(20,30,Material.WOOD);
+            key(s,KeyEvent.VK_G,0);
+            for(int code:new int[]{KeyEvent.VK_C,KeyEvent.VK_F7,KeyEvent.VK_F8,KeyEvent.VK_F4}) {
+                at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1);
+                original.applyCommandsAtSaveBarrier(); assertTrue(original.collectionController().active());
+                key(s,code,0);
+                assertSame(original,s.fixedSession()); assertFalse(original.collectionController().active());
+                assertEquals(7,original.collectedMaterials().count()); assertEquals(Material.WOOD,original.world().get(20,30));
+            }
+            assertEquals(4,messages.size());
+            assertTrue(messages.stream().allMatch(m->m.toLowerCase(java.util.Locale.ROOT).contains("collected material")));
+            accept[0]=true;
+            at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1);
+            original.applyCommandsAtSaveBarrier();
+            key(s,KeyEvent.VK_F7,0);
+            assertNotSame(original,s.fixedSession()); assertFalse(original.collectionController().active());
+            assertEquals(0,s.fixedSession().collectedMaterials().count());
+            assertEquals(8,s.fixedSession().blocks().rockBlockSizeCells());
+            s.fixedSession().collectedMaterials().restoreFraction(Material.GRAVEL,miningsim.resource.OreComposition.EMPTY,2);
+            var second=s.fixedSession(); key(s,KeyEvent.VK_C,0);
+            assertNotSame(second,s.fixedSession()); assertEquals(0,s.fixedSession().collectedMaterials().count());
+        });
+    }
 }

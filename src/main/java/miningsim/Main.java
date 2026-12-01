@@ -83,6 +83,7 @@ public final class Main {
         private final BlockDamageMasks damageMasks = new BlockDamageMasks();
         private final Camera2D camera = new Camera2D();
         private final Timer timer;
+        private final java.util.function.BiPredicate<String,String> replacementConfirmation;
         private Material brush = Material.SAND;
         private CellTool cellTool=CellTool.BRUSH;
         private int pointerX,pointerY;
@@ -96,7 +97,7 @@ public final class Main {
         private boolean panLeft, panRight, panUp, panDown;
         private StructuralSimulationController structural;
         private boolean diagnostics;
-        private boolean miningMode;
+        private miningsim.app.InteractionMode interactionMode=miningsim.app.InteractionMode.EDIT;
         private int oreOverlay;
         private int sceneIndex = -1;
         private String sceneName = "";
@@ -109,14 +110,30 @@ public final class Main {
             var target=fixed;
             if(target!=null) target.enqueue(()->target.mining().select(active,x,y));
         }
-        private void stopMining() {
+        private void selectCollection(boolean active,int x,int y) {
             var target=fixed;
-            if(target!=null) target.enqueue(()->target.mining().stop());
+            if(target!=null) target.enqueue(()->target.collectionController().select(active,x,y));
+        }
+        private void endInteraction() {
+            left=right=strokeStarted=false;
+            var target=fixed;
+            if(target!=null) target.enqueue(()-> { target.mining().stop(); target.collectionController().stop(); target.blocks().releaseStroke(); });
+        }
+        private void endInteractionForDialog() {
+            endInteraction();
+            var target=fixed;
+            if(target!=null) fixedTickOwner.tick(target::applyCommandsAtSaveBarrier);
+        }
+        private void changeMode(miningsim.app.InteractionMode next) {
+            if(next==interactionMode) return;
+            endInteraction(); interactionMode=next; repaint();
         }
 
         Sandbox() { this(true, miningsim.block.FixedBlockWorld.DEFAULT_BLOCK_SIZE); }
         Sandbox(boolean startTimer) { this(startTimer, miningsim.block.FixedBlockWorld.DEFAULT_BLOCK_SIZE); }
-        Sandbox(boolean startTimer,int blockSize) {
+        Sandbox(boolean startTimer,int blockSize) { this(startTimer,blockSize,null); }
+        Sandbox(boolean startTimer,int blockSize,java.util.function.BiPredicate<String,String> confirmation) {
+            replacementConfirmation=confirmation;
             rockBlockSizeCells=blockSize;
             fixed=new FixedBlockSession(world,12345,blockSize);
             control=fixedControl(fixed);
@@ -141,15 +158,18 @@ public final class Main {
                 @Override public void mouseReleased(MouseEvent e) {
                     if (SwingUtilities.isLeftMouseButton(e)) left = false;
                     if (SwingUtilities.isRightMouseButton(e)) right = false;
-                    if(fixed!=null && miningMode) selectMining(left,hoverX,hoverY);
+                    if(fixed!=null && interactionMode==miningsim.app.InteractionMode.MINING) selectMining(left,hoverX,hoverY);
+                    if(fixed!=null && interactionMode==miningsim.app.InteractionMode.COLLECT && SwingUtilities.isLeftMouseButton(e)) selectCollection(false,hoverX,hoverY);
                     if(fixed!=null) { var target=fixed; target.enqueue(()->target.blocks().releaseStroke()); strokeStarted=false; }
                 }
                 @Override public void mouseDragged(MouseEvent e) { paintAt(e); }
-                @Override public void mouseMoved(MouseEvent e) { pointer(e); if(fixed!=null && miningMode) selectMining(left,hoverX,hoverY); }
-                @Override public void mouseExited(MouseEvent e) { pointerVisible=false; hoverX=hoverY=-1; strokeStarted=false; if(fixed!=null && miningMode) stopMining(); }
+                @Override public void mouseMoved(MouseEvent e) { pointer(e); if(fixed!=null && interactionMode==miningsim.app.InteractionMode.MINING) selectMining(left,hoverX,hoverY); }
+                @Override public void mouseExited(MouseEvent e) { pointerVisible=false; hoverX=hoverY=-1; endInteraction(); repaint(); }
                 @Override public void mouseWheelMoved(MouseWheelEvent e) {
                     requestFocusInWindow();
                     camera.zoomAt(camera.zoom() * Math.pow(1.2, -e.getPreciseWheelRotation()), e.getX(), e.getY());
+                    pointer(e);
+                    if(left && pointerVisible && interactionMode==miningsim.app.InteractionMode.COLLECT) selectCollection(true,hoverX,hoverY);
                 }
             };
             addMouseListener(mouse);
@@ -159,8 +179,7 @@ public final class Main {
                 @Override public void focusLost(FocusEvent e) {
                     panLeft = panRight = panUp = panDown = left = right = false;
                     pointerSuppressed=true; pointerVisible=false; hoverX=hoverY=-1; strokeStarted=false;
-                    if(fixed!=null) stopMining();
-                    if(fixed!=null) { var target=fixed; target.enqueue(()->target.blocks().releaseStroke()); strokeStarted=false; }
+                    endInteraction(); repaint();
                 }
                 @Override public void focusGained(FocusEvent e) { pointerSuppressed=false; }
             });
@@ -179,8 +198,9 @@ public final class Main {
                     switch (e.getKeyCode()) {
                         case KeyEvent.VK_SPACE -> { control.togglePause(); accumulator = 0; }
                         case KeyEvent.VK_N -> { if (control.singleStep()) ticks++; }
-                        case KeyEvent.VK_M -> { miningMode=!miningMode; left=right=false; if(fixed!=null) stopMining(); }
-                        case KeyEvent.VK_B -> { if(!miningMode) cellTool=cellTool.toggle(); }
+                        case KeyEvent.VK_M -> changeMode(interactionMode.toggleMining());
+                        case KeyEvent.VK_G -> changeMode(interactionMode.toggleCollection(fixed!=null));
+                        case KeyEvent.VK_B -> { if(interactionMode==miningsim.app.InteractionMode.EDIT) cellTool=cellTool.toggle(); }
                         case KeyEvent.VK_F3 -> { diagnostics = !diagnostics; var target=session; boolean enabled=diagnostics; if(target!=null) target.enqueue(()->target.enableProfiling(enabled)); }
                         case KeyEvent.VK_F4 -> chooseReferenceScene();
                         case KeyEvent.VK_F5 -> { if (session!=null && session.isCoupled()) { var target=session; session.enqueue(()-> { if(target.extractSelected()!=miningsim.fragment.ExtractionCommit.Status.COMMITTED) java.awt.Toolkit.getDefaultToolkit().beep(); }); } }
@@ -215,8 +235,9 @@ public final class Main {
         private void chooseFile(boolean save) {
             // Modal dialogs run a nested event loop; stopping the timer freezes the world.
             timer.stop();
+            endInteractionForDialog();
             try {
-                var snapshot=save && fixed!=null ? FixedSessionIO.capture(fixed) : null;
+                var snapshot=save && fixed!=null ? captureFixedSession(fixed) : null;
                 JFileChooser chooser = new JFileChooser();
                 chooser.setFileFilter(new FileNameExtensionFilter("Mining Sim world (*.msim)", "msim"));
                 int result = save ? chooser.showSaveDialog(this) : chooser.showOpenDialog(this);
@@ -233,15 +254,15 @@ public final class Main {
                     if(snapshot!=null) snapshot.write(path);
                     else WorldIO.write(world, path);
                 } else {
-                    if ((fixed!=null && fixed.blocks().size()>0 || session!=null && SandboxSessionFactory.losesLifecycleState(session)) && JOptionPane.showConfirmDialog(this,
-                            "Loading replaces the current rigid bodies and settled-rock state. Continue?",
-                            "Replace current session",JOptionPane.YES_NO_OPTION,JOptionPane.WARNING_MESSAGE)!=JOptionPane.YES_OPTION) return;
+                    if ((fixed!=null && (fixed.blocks().size()>0 || fixed.collectedMaterials().count()>0) || session!=null && SandboxSessionFactory.losesLifecycleState(session)) && !confirmReplacement(
+                            "Loading replaces the current session, including any collected material. Continue?", "Replace current session")) return;
                     var prepared=FixedSessionIO.read(path); World loaded=prepared.world(); var nextFixed=prepared.fixed();
                     InteractiveSession nextSession=prepared.legacy()?new InteractiveSession(loaded,null,diagnostics,false):null;
                     SimulationControl nextControl = nextFixed!=null?fixedControl(nextFixed):new SimulationControl(nextSession::tick);
                     if (control.paused()) nextControl.togglePause();
                     Renderer nextRenderer = new Java2DRenderer(loaded.width(), loaded.height());
                     if(session!=null) session.retire(); world = loaded; session=nextSession; fixed=nextFixed; control = nextControl; renderer = nextRenderer;
+                    if(nextFixed==null && interactionMode==miningsim.app.InteractionMode.COLLECT) interactionMode=miningsim.app.InteractionMode.EDIT;
                     if(nextFixed!=null) rockBlockSizeCells=nextFixed.blocks().rockBlockSizeCells();
                     structural = null; sceneIndex = -1; sceneName = ""; generationSeed=null; left=right=strokeStarted=false;
                     camera.reset();
@@ -254,7 +275,25 @@ public final class Main {
             }
         }
 
+        private FixedSessionIO.Snapshot captureFixedSession(FixedBlockSession target) throws IOException {
+            var snapshot=new FixedSessionIO.Snapshot[1];
+            var failure=new IOException[1];
+            fixedTickOwner.tick(()-> { try { snapshot[0]=FixedSessionIO.capture(target); } catch(IOException ex) { failure[0]=ex; } });
+            if(failure[0]!=null) throw failure[0];
+            return snapshot[0];
+        }
+        private boolean confirmReplacement(String message,String title) {
+            return replacementConfirmation!=null?replacementConfirmation.test(message,title):JOptionPane.showConfirmDialog(this,message,title,JOptionPane.YES_NO_OPTION,JOptionPane.WARNING_MESSAGE)==JOptionPane.YES_OPTION;
+        }
         private void resetWorld() {
+            boolean running=timer.isRunning(); timer.stop(); endInteractionForDialog();
+            try {
+                if(fixed!=null && fixed.collectedMaterials().count()>0 && !confirmReplacement(
+                        "Clear the world and discard collected material?", "Clear world")) return;
+                replaceWithEmptyWorld();
+            } finally { previous=System.nanoTime(); accumulator=0; if(running) timer.start(); requestFocusInWindow(); repaint(); }
+        }
+        private void replaceWithEmptyWorld() {
             boolean paused=control.paused();
             var nextWorld=new World(world.width(),world.height(),World.Mode.BEDROCK_ENABLED);
             var nextFixed=new FixedBlockSession(nextWorld,12345,rockBlockSizeCells); var nextControl=fixedControl(nextFixed);
@@ -265,9 +304,10 @@ public final class Main {
         }
 
         private void generateWorld() {
-            timer.stop();
+            boolean running=timer.isRunning(); timer.stop();
+            endInteractionForDialog();
             try {
-                if(JOptionPane.showConfirmDialog(this,"Replace the current scene with a generated world?", "Generate world",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION) return;
+                if(!confirmReplacement("Replace the current scene with a generated world? Collected material will be lost.", "Generate world")) return;
                 String text=JOptionPane.showInputDialog(this,"Seed (leave blank for random):", "Generate world",JOptionPane.QUESTION_MESSAGE);
                 Long seed=text==null?null:text.isBlank()?java.util.concurrent.ThreadLocalRandom.current().nextLong():Long.parseLong(text.trim());
                 var generated=WorldGenerator.prepare(seed==null?null:WorldGenerationConfig.preset(seed,rockBlockSizeCells));
@@ -281,24 +321,24 @@ public final class Main {
                 camera.reset(); camera.pan(0,Math.max(0,generated.config().baseSurfaceHeight()-getHeight()/(4.0*camera.zoom())));
             } catch(IllegalArgumentException | IllegalStateException e) {
                 JOptionPane.showMessageDialog(this,e.getMessage(),"Generation failed",JOptionPane.ERROR_MESSAGE);
-            } finally { previous=System.nanoTime(); accumulator=0; timer.start(); requestFocusInWindow(); repaint(); }
+            } finally { previous=System.nanoTime(); accumulator=0; if(running) timer.start(); requestFocusInWindow(); repaint(); }
         }
 
         private void switchRockBlockSize() {
-            timer.stop();
+            boolean running=timer.isRunning(); timer.stop();
+            endInteractionForDialog();
             try {
                 int next=rockBlockSizeCells==8?4:8;
-                if(JOptionPane.showConfirmDialog(this,"Switch to "+next+"x"+next+" blocks? The current scene will be erased.",
-                        "Replace scene",JOptionPane.YES_NO_OPTION,JOptionPane.WARNING_MESSAGE)!=JOptionPane.YES_OPTION) return;
-                rockBlockSizeCells=next; resetWorld();
-            } finally { previous=System.nanoTime(); accumulator=0; timer.start(); requestFocusInWindow(); repaint(); }
+                if(!confirmReplacement("Switch to "+next+"x"+next+" blocks? The current scene and collected material will be erased.", "Replace scene")) return;
+                rockBlockSizeCells=next; replaceWithEmptyWorld();
+            } finally { previous=System.nanoTime(); accumulator=0; if(running) timer.start(); requestFocusInWindow(); repaint(); }
         }
 
         private void chooseReferenceScene() {
-            timer.stop();
+            boolean running=timer.isRunning(); timer.stop();
+            endInteractionForDialog();
             try {
-                if (JOptionPane.showConfirmDialog(this, "Replace current world with a reference scene? Unsaved work will be lost.",
-                        "Reference scene", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.YES_OPTION) return;
+                if (!confirmReplacement("Replace current world with a reference scene? Unsaved work and collected material will be lost.", "Reference scene")) return;
                 int next = (sceneIndex + 1) % 15;
                 if(next==0 || next==12 || next==13 || next==14) {
                     var nextFixed=next==0?miningsim.block.OreReferenceScene.create(rockBlockSizeCells):next==12?miningsim.block.GritReferenceScene.create(rockBlockSizeCells):next==13?miningsim.block.ExtractionReferenceScene.create(rockBlockSizeCells):miningsim.block.GranularReferenceScene.create(rockBlockSizeCells);
@@ -330,11 +370,12 @@ public final class Main {
                 var nextControl=new SimulationControl(nextSession::tick); if(paused) nextControl.togglePause();
                 var nextRenderer=new Java2DRenderer(nextWorld.width(),nextWorld.height());
                 if(session!=null) session.retire(); world=nextWorld; structural=nextStructural; session=nextSession; fixed=null; control=nextControl; renderer=nextRenderer;
+                if(interactionMode==miningsim.app.InteractionMode.COLLECT) interactionMode=miningsim.app.InteractionMode.EDIT;
                 sceneIndex = next; sceneName = scene.name(); generationSeed=null;
                 camera.reset(); camera.zoomAt(Camera2D.MAX_ZOOM,0,0);
                 camera.pan(-Math.max(0,(getWidth()/camera.zoom()-world.width())/2), -Math.max(0,(getHeight()/camera.zoom()-world.height())/2));
                 if(legacy==10) camera.pan(0,Math.max(0,world.height()-getHeight()/camera.zoom()));
-            } finally { previous=System.nanoTime(); accumulator=0; timer.start(); requestFocusInWindow(); repaint(); }
+            } finally { previous=System.nanoTime(); accumulator=0; if(running) timer.start(); requestFocusInWindow(); repaint(); }
         }
 
         private void pointer(MouseEvent e) {
@@ -347,7 +388,8 @@ public final class Main {
             if (!pointerVisible || getWidth() <= 0 || getHeight() <= 0 || (!left && !right)) { strokeStarted=false; return; }
             double x=camera.screenToWorldX(e.getX()),y=camera.screenToWorldY(e.getY());
             hoverX=(int)Math.floor(x); hoverY=(int)Math.floor(y);
-            if(miningMode) { if(fixed!=null) selectMining(left,hoverX,hoverY); return; }
+            if(interactionMode==miningsim.app.InteractionMode.MINING) { if(fixed!=null) selectMining(left,hoverX,hoverY); return; }
+            if(interactionMode==miningsim.app.InteractionMode.COLLECT) { if(fixed!=null && left) selectCollection(true,hoverX,hoverY); return; }
             if(fixed!=null) {
                 int ix=(int)Math.floor(x),iy=(int)Math.floor(y); if(!world.contains(ix,iy)) { strokeStarted=false; return; }
                 var target=fixed; var material=right?Material.AIR:brush;
@@ -377,7 +419,11 @@ public final class Main {
             double panDistance = 400 * secondsElapsed / camera.zoom();
             camera.pan(((panRight ? 1 : 0) - (panLeft ? 1 : 0)) * panDistance,
                     ((panDown ? 1 : 0) - (panUp ? 1 : 0)) * panDistance);
-            if(pointerVisible) { hoverX=(int)Math.floor(camera.screenToWorldX(pointerX)); hoverY=(int)Math.floor(camera.screenToWorldY(pointerY)); }
+            if(pointerVisible) {
+                int oldX=hoverX,oldY=hoverY;
+                hoverX=(int)Math.floor(camera.screenToWorldX(pointerX)); hoverY=(int)Math.floor(camera.screenToWorldY(pointerY));
+                if(left && (oldX!=hoverX || oldY!=hoverY) && interactionMode==miningsim.app.InteractionMode.COLLECT) selectCollection(true,hoverX,hoverY);
+            }
             accumulator = Math.min(accumulator + now - previous, TICK * 5);
             previous = now;
             if (control.paused()) accumulator = 0;
@@ -444,7 +490,7 @@ public final class Main {
             g.drawString("2 Water 3 Stone block 4 Wood 7/8/9 rock blocks | Shift+1/3/5/6/7/8/9 granular", 8, 16);
             String runState=session!=null && session.blocked()?"BLOCKED":control.paused()?"PAUSED":session!=null && session.failure()!=null?"RETRYING":"RUNNING";
             String tool=toolLabel();
-            g.drawString("Mode: "+(miningMode?"MINING":"EDIT")+" (M) | Tool: "+tool+" | Material: " + brush + " | " + runState + " | FPS: " + fps + " | TPS: " + tps, 8, 33);
+            g.drawString("Mode: "+interactionMode+" (M/G) | Tool: "+tool+" | Material: " + brush + " | " + runState + " | FPS: " + fps + " | TPS: " + tps, 8, 33);
             var metrics = control.metrics();
             g.drawString(String.format(Locale.ROOT, "Tick ms: last %.3f | avg %.3f | max %.3f (120 ticks)",
                     metrics.lastMillis(), metrics.averageMillis(), metrics.maxMillis()), 8, 50);
@@ -506,7 +552,7 @@ public final class Main {
                 }
                 }
             }
-            if(miningMode && fixed!=null) {
+            if(interactionMode==miningsim.app.InteractionMode.MINING && fixed!=null) {
                 var progress=fixed.mining().progressAt(hoverX,hoverY);
                 if(progress!=null) {
                     int barY=Math.max(110,getHeight()-24);
@@ -514,8 +560,34 @@ public final class Main {
                     g.setColor(Color.YELLOW); g.fillRect(10,barY+2,200*progress.accumulatedWork()/progress.requiredWork(),10);
                 }
             }
+            if(interactionMode==miningsim.app.InteractionMode.COLLECT && fixed!=null) drawCollectionHud(g);
             g.dispose();
             frames++;
+        }
+
+        private void drawCollectionHud(Graphics2D g) {
+            var summary=fixed.collectedMaterials().summary();
+            int width=Math.min(780,getWidth()), x=getWidth()-width;
+            int height=25+summary.stacks().size()*16;
+            int y=Math.max(diagnostics?445:110,getHeight()-height-10);
+            g.setColor(new Color(0,0,0,220)); g.fillRect(x,y,width,height);
+            g.setColor(Color.WHITE);
+            g.drawString("COLLECT | radius 3 | 4 cells/tick | total "+summary.count(),x+6,y+16);
+            int lineY=y+32;
+            for(var stack:summary.stacks()) {
+                var text=new StringBuilder().append(stack.material()).append(": ").append(stack.count()).append(" cells | ");
+                boolean anyOre=false;
+                for(var ore:miningsim.resource.OreId.values()) {
+                    double ppm=stack.averagePpm(ore);
+                    if(ppm>0) { if(anyOre) text.append("  "); text.append(ore).append(' ').append(String.format(Locale.ROOT,"%.4g ppm",ppm)); anyOre=true; }
+                }
+                if(!anyOre) text.append("No ore");
+                var oldFont=g.getFont();
+                while(g.getFontMetrics().stringWidth(text.toString())>width-12 && g.getFont().getSize2D()>8)
+                    g.setFont(g.getFont().deriveFont(g.getFont().getSize2D()-1));
+                g.drawString(text.toString(),x+6,lineY); g.setFont(oldFont);
+                lineY+=16;
+            }
         }
 
         private void outline(Graphics2D g,int x,int y,int width,int height,Color color) {
@@ -525,13 +597,13 @@ public final class Main {
             g.setStroke(CURSOR_INNER); g.setColor(color); g.drawRect(sx,sy,ex-sx,ey-sy);
         }
         void drawToolPreview(Graphics2D g) {
-            if(!pointerVisible || !world.contains(hoverX,hoverY)) return;
-            if(!miningMode && fixed!=null && brush.isFixedRock() && !right) {
+            if(!pointerVisible || (interactionMode!=miningsim.app.InteractionMode.COLLECT && !world.contains(hoverX,hoverY))) return;
+            if(interactionMode==miningsim.app.InteractionMode.EDIT && fixed!=null && brush.isFixedRock() && !right) {
                 var b=fixed.blocks(); int size=b.rockBlockSizeCells();
                 outline(g,b.snapX(hoverX),b.snapY(hoverY),size,size,b.canPlace(hoverX,hoverY)?Color.GREEN:Color.RED);
                 return;
             }
-            int radius=effectiveCellTool()==CellTool.PEN?0:3;
+            int radius=interactionMode==miningsim.app.InteractionMode.COLLECT?miningsim.block.CollectionController.RADIUS:effectiveCellTool()==CellTool.PEN?0:3;
             for(int dy=-radius;dy<=radius;dy++) for(int dx=-radius;dx<=radius;dx++) {
                 if(!ToolGeometry.contains(dx,dy,radius) || !world.contains(hoverX+dx,hoverY+dy)) continue;
                 // Draw only exposed edges of the discrete raster, clipped to the world.
@@ -539,21 +611,22 @@ public final class Main {
                 int sx=(int)Math.round(camera.worldToScreenX(x)),sy=(int)Math.round(camera.worldToScreenY(y));
                 int ex=(int)Math.round(camera.worldToScreenX(x+1)),ey=(int)Math.round(camera.worldToScreenY(y+1));
                 for(int pass=0;pass<2;pass++) {
-                    g.setStroke(pass==0?CURSOR_OUTER:CURSOR_INNER); g.setColor(pass==0?Color.BLACK:Color.WHITE);
+                    g.setStroke(pass==0?CURSOR_OUTER:CURSOR_INNER); g.setColor(pass==0?Color.BLACK:interactionMode==miningsim.app.InteractionMode.COLLECT?new Color(40,220,170,210):Color.WHITE);
                     if(!ToolGeometry.contains(dx-1,dy,radius) || !world.contains(x-1,y)) g.drawLine(sx,sy,sx,ey);
                     if(!ToolGeometry.contains(dx+1,dy,radius) || !world.contains(x+1,y)) g.drawLine(ex,sy,ex,ey);
                     if(!ToolGeometry.contains(dx,dy-1,radius) || !world.contains(x,y-1)) g.drawLine(sx,sy,ex,sy);
                     if(!ToolGeometry.contains(dx,dy+1,radius) || !world.contains(x,y+1)) g.drawLine(sx,ey,ex,ey);
                 }
             }
-            if(!miningMode && !left && fixed!=null) {
+            if(interactionMode==miningsim.app.InteractionMode.EDIT && !left && fixed!=null) {
                 var b=fixed.blocks().blockAt(hoverX,hoverY);
                 if(b!=null) outline(g,b.x(),b.y(),rockBlockSizeCells,rockBlockSizeCells,Color.ORANGE);
             }
         }
-        private CellTool effectiveCellTool() { return miningMode?CellTool.PEN:cellTool; }
+        private CellTool effectiveCellTool() { return interactionMode==miningsim.app.InteractionMode.MINING?CellTool.PEN:cellTool; }
         String toolLabel() {
-            if(miningMode) return effectiveCellTool().toString();
+            if(interactionMode==miningsim.app.InteractionMode.MINING) return effectiveCellTool().toString();
+            if(interactionMode==miningsim.app.InteractionMode.COLLECT) return "COLLECT";
             return fixed!=null && brush.isFixedRock()?"BLOCK "+rockBlockSizeCells+"x"+rockBlockSizeCells:effectiveCellTool()+" (B)";
         }
         FixedBlockSession fixedSession() { return fixed; }

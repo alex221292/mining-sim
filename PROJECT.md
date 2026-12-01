@@ -259,7 +259,9 @@ Progression, equipment, hazards, water management, material-specific mining, inv
 
 **M6.3a — Material Collection Foundation:** accepted after independent static GitHub code review, without blocking defects or a test rerun in that review. Session-local heterogeneous storage and owner-thread atomic collection API; no collection UI or storage persistence. See [M6.3a](docs/m6-3a-material-collection-foundation.md).
 
-Preliminary roadmap: **M6.3b** collection interaction, rate, HUD and storage serialization; **M6.3c** unloading exact fractions into world particles and recollection; **M6.3d** storage interface and full-cycle acceptance; **M6.4** inventory, slots, capacity, mass and carrying rules. Later: containers, transport, ore sorting, beneficiation and processing. The player character and underground visibility, fog of war and geological prospecting directions remain planned; milestone boundaries may change.
+**M6.3b — Collection Interaction & HUD:** fixed-session collection controls, a bounded per-tick cursor, compact storage HUD and MSIM v6 exact storage persistence. Manual GUI acceptance is pending. See [M6.3b](docs/m6-3b-collection-interaction.md).
+
+Preliminary roadmap: **M6.3c** unloading exact fractions into world particles and recollection; **M6.3d** storage interface and full-cycle acceptance; **M6.4** inventory, slots, capacity, mass and carrying rules. Later: containers, transport, ore sorting, beneficiation and processing. The player character and underground visibility, fog of war and geological prospecting directions remain planned; milestone boundaries may change.
 
 **M6.1a: Block Damage Visualization** implements ten cumulative, backend-independent crack stages with cached Java2D masks; the user accepted the visual result for both block sizes. See [M6.1a](docs/m6-1a-block-damage-visualization.md). M6.2b adds physical extraction; M6.2c is accepted.
 
