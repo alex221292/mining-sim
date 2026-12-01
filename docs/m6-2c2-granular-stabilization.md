@@ -1,6 +1,6 @@
 # M6.2c.2 — Granular displacement and block stabilization
 
-Status: experimental; user manual acceptance was partial (16/20), with narrow shafts and mining some stationary blocks failing for both sizes. Open-space layers 1–6 passed for both. See [M6.2c.2a](m6-2c2a-granular-contact.md) for the correction and pending reacceptance. Fixed blocks remain aligned 4×4 or 8×8 squares, with stable ID, rock and ore composition. This is a discrete game model, not a mass, pressure or momentum solver. The block phase precedes mining and cellular simulation.
+Historical M6.2c.2 acceptance was partial (16/20). Follow-ups M6.2c.2a and [M6.2c.2b](m6-2c2b-stalled-block-mining.md) were followed by final M6.2c acceptance (16/16). Rules below describe this historical stage where superseded. Fixed blocks remain aligned 4×4 or 8×8 squares, with stable ID, rock and ore composition. This is a discrete game model, not a mass, pressure or momentum solver. The block phase precedes mining and cellular simulation.
 
 ## Rule
 

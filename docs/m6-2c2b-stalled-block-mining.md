@@ -1,6 +1,6 @@
 # M6.2c.2b — Stalled block mining
 
-Status: implemented; manual acceptance pending. The user confirmed M6.2c.2a's open shafts, full target, open layers 1–6, and excavation collapse for both block sizes. The closed shaft was not separately checked. A dense spoil pile still left blocks visually stationary, including `FALLING`, `Support NONE`, `GRANULAR_RADIUS_LIMIT (cached)`, and mining disabled.
+Status: **accepted by the user**. Previously, a dense spoil pile left visually stationary blocks including `FALLING`, `Support NONE`, `GRANULAR_RADIUS_LIMIT (cached)`, with mining disabled. The user had confirmed M6.2c.2a's open shafts, full target, open layers 1–6, and excavation collapse for both sizes; the closed shaft was not separately checked.
 
 ## Rule
 
@@ -16,6 +16,8 @@ On Windows, Corretto 25.0.5+10 and Gradle wrapper 9.2.1, the focused suite `grad
 
 Sequential `gradlew.bat worldGenerationBenchmark`, 800×401 seed 12345, 20 tick warmups and 100 steady ticks, Windows / Ryzen 9 5900X / Corretto 25.0.5+10: mean/p95/max ms for 4×4 **4.206/4.436/5.628**, for 8×8 **2.000/2.045/2.348**. M6.2c.2a's respective single runs were 4.948/8.088/9.210 and 2.060/2.137/2.555 ms. Granular planner work was zero in both measured windows. Single-run JIT/GC/OS variation prevents causal claims or frame-time guarantees; counter updates occur in the existing block pass without new per-block allocations or world searches.
 
-## Manual acceptance
+## User manual acceptance
 
-Repeat for 4×4 and 8×8: mine a normally supported block; drop several blocks on a large sand pile (or use the far-right F4 scene), wait 30 physical ticks and mine lower and upper stationary blocks while inspecting F3. Remove material or support to resume falling, verify work stops on movement and resumes after settling. Check open shaft and layers 1–6, then excavate in a generated world. Verify matter and ore, pause/N and save/load. GUI was not run by the agent.
+All eight scenarios passed for **both 4×4 and 8×8** (16/16): ordinary mining; mining stalled blocks on a spoil pile; sequential rubble clearance; resumed falling; narrow open shaft; open layers; save/load; and generated-world excavation. The user is fully satisfied with the gameplay. The agent did not run the GUI.
+
+Final M6.2c acceptance also covers atomic displacement, conservation of matter and individual GRIT ore compositions, BRUSH and PEN, brush and block-tool outlines, the one-cell MINING cursor, narrow open shafts, and unsupported-block mining after 30 stationary physical ticks. Accepted Pre-Alpha limitations include air gaps in complex arrangements, stationary blocks remaining FALLING, conservative mixed WATER/granular handling, and discrete game physics rather than a complete mechanical model. Simplicity, predictability, performance and gameplay value take priority over physical realism. The next functional milestone will be agreed separately.

@@ -40,11 +40,13 @@ M6.2a rock GRIT, moving ore compositions and MSIM v5 were manually accepted by t
 
 **M6.2c.1 — Atomic Granular Displacement** introduced bounded experimental displacement. Its original budget and support behavior are superseded by M6.2c.2; historical details and measurements: [M6.2c.1](docs/m6-2c1-atomic-granular-displacement.md). Joint water/granular displacement remains future work.
 
-**M6.2c.2 — Granular Displacement & Block Stabilization** introduces bounded chain displacement, conservative founded granular support, stabilization and renewed falling when support changes. Mixed water/granular targets remain blocked. Measurements, limitations and pending manual acceptance: [M6.2c.2](docs/m6-2c2-granular-stabilization.md).
+**M6.2c.2 — Granular Displacement & Block Stabilization** introduces bounded chain displacement, conservative founded granular support, stabilization and renewed falling when support changes. Mixed water/granular targets remain blocked. Historical measurements and limitations: [M6.2c.2](docs/m6-2c2-granular-stabilization.md).
 
-M6.2c.2 manual acceptance: 16/20 checks passed. **M6.2c.2a** was subsequently accepted for open narrow shafts, full targets, open layers 1–6 and excavation collapse for both sizes; stationary rubble mining still failed. The closed shaft was not separately checked. [M6.2c.2a](docs/m6-2c2a-granular-contact.md). **M6.2c.2b** adds a gameplay clearance rule for stalled blocks; its manual acceptance is pending: [M6.2c.2b](docs/m6-2c2b-stalled-block-mining.md).
+**M6.2c is accepted by the user.** All eight final scenarios passed for both 4×4 and 8×8: ordinary mining, stalled blocks on spoil, sequential rubble clearance, resumed falling, narrow open shafts, open granular layers, save/load, and generated-world excavation (16/16). This includes atomic granular displacement with matter and individual GRIT ore compositions preserved, and mining unsupported blocks after 30 consecutive stationary physical ticks. Details: [M6.2c.2b](docs/m6-2c2b-stalled-block-mining.md). The closed shaft was not separately checked during M6.2c.2a acceptance: [M6.2c.2a](docs/m6-2c2a-granular-contact.md).
 
-**M6.2c.1a — Brush Preview & Precision Editing** is an intermediate sandbox tooling step. The user accepted the main functionality and requested a smaller MINING cursor; the subsequent cursor polish awaits visual acceptance. Controls and limitations: [M6.2c.1a](docs/m6-2c1a-precision-editing.md).
+**M6.2c.1a — Brush Preview & Precision Editing** includes BRUSH and PEN, brush and block-tool outlines, and a one-cell MINING cursor; these are accepted as part of M6.2c. Controls: [M6.2c.1a](docs/m6-2c1a-precision-editing.md).
+
+Accepted Pre-Alpha limitations: complex configurations can leave air gaps; stationary blocks can remain FALLING; mixed WATER/granular targets are handled conservatively. Physics is a discrete game approximation, not a complete mechanical model. Simplicity, predictability, performance and gameplay value take priority over physical realism; the next functional milestone will be agreed separately.
 
 ## Pre-Alpha save compatibility policy
 

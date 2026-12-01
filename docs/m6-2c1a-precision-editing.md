@@ -1,6 +1,6 @@
 # M6.2c.1a — Precision editing
 
-Intermediate tooling only. The user accepted the main functionality and reported an oversized MINING cursor; final visual acceptance of the cursor polish remains pending. This does not address M6.2c.1's insufficient multilayer granular displacement. M6.2c.2 is next.
+The user accepted BRUSH and PEN, brush and block-tool outlines, and the one-cell MINING cursor as part of final M6.2c acceptance. M6.2c.2 and its follow-ups supersede the historical granular limitations described below.
 
 The user subsequently reported unavailable mining in a granular-supported construction and working mining without granular material. A headless reproduction confirms a matching M6.2c.1 limitation: an already FALLING block stopped by an over-budget granular target remains FALLING and unsupported, so mining rejects it; an upper STATIC block can also remain unsupported with `BLOCKED_BY_STONE` and be rejected. A STATIC block over the same dense granular target is instead classified supported and can be mined. Both sizes and both drawing tools were exercised through the Swing input listeners; the cursor does not route mining input. The exact target state in the user's scene was not supplied, so the reproduction does not prove which eligibility condition applied to that particular block. No physics or mining rule was changed; see the mandatory M6.2c.2 criteria in [M6.2c.1](m6-2c1-atomic-granular-displacement.md).
 
