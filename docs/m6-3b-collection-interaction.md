@@ -1,6 +1,6 @@
 # M6.3b — Collection Interaction & HUD
 
-Status: implementation for independent review; manual GUI acceptance is pending and must be performed by the user. No unloading is implemented. M6.3c is the next stage.
+Status: independent static code review passed; the user completed manual GUI acceptance with **20/20 PASS** across both block sizes. No unloading is implemented. M6.3c is the next stage.
 
 ## Interaction
 
@@ -14,15 +14,17 @@ The owner-thread order is queued commands, fixed-block support/movement, mining,
 
 MSIM v6 stores material IDs, exact per-composition counts as `long`, and all ore components for each fraction. Aggregate counts and cell·ppm sums are reconstructed with checked arithmetic; they are not independent serialized state. Duplicate or unsupported entries, invalid compositions, overflow, truncation, CRC errors and trailing data are rejected. Fraction records are streamed individually without allocating an array from an untrusted fraction count. Save capture applies the owner-thread barrier without a physics tick and snapshots world and store at the same boundary. Loading validates an unpublished session before replacement; active mouse, mining and collection requests are not restored. Readers for v1–v5 remain; older fixed sessions load with an empty store. The existing atomic replacement and CRC policy applies.
 
-The store has no capacity limit, unloading, inventory, mass or player interaction distance. HUD values are averages, not separate fractions. GUI rendering and dialog acceptance have not been verified by the agent. No comparative timing benchmark was run; no performance regression claim is made. Collection examines at most 29 local candidates per tick, and HUD summary does not traverse fractions.
+The store has no capacity limit, unloading, full gameplay inventory, mass or player interaction distance. The technical HUD uses scientific notation for concentrations, displays averages rather than separate fractions, and its elements may overlap. MINING/COLLECT mutual exclusion is enforced by the user interaction controller. Collection examines at most 29 local candidates per tick, and HUD summary does not traverse fractions. The agent did not launch the GUI; the acceptance result is the user's report.
+
+During the procedural-world scenario the user observed 116 FPS, 59 TPS, mean tick time 5.380 ms and maximum 8.704 ms over a 120-tick window. This is a user observation, not a controlled benchmark; it does not establish the absence of a performance regression.
 
 ## Headless verification
 
 Focused tests include `SandboxInputTest`, `CollectionControllerTest`, `CollectionPersistenceTest`, `FixedSessionIOTest` and `MaterialCollectionTest`. They exercise input listeners without a window, command barriers, rate and disk ordering, material and ore conservation, both block sizes, deterministic replay, dense sustained collection, save round-trips and malformed records. Run on Windows with the configured JDK 25: `gradlew.bat test --tests miningsim.SandboxInputTest --tests miningsim.block.CollectionControllerTest --tests miningsim.block.CollectionPersistenceTest --tests miningsim.block.FixedSessionIOTest --tests miningsim.block.MaterialCollectionTest`, then `gradlew.bat test build`.
 
-## Manual acceptance — user only
+## Manual acceptance — user report
 
-Repeat each case for 4×4 and 8×8 (F7):
+The user reported PASS for each case for both 4×4 and 8×8 (F7), 20/20 in total:
 
 1. Collect ordinary sand and soil; inspect counts.
 2. Mine a rock block with M and collect its grit with G.
@@ -35,4 +37,4 @@ Repeat each case for 4×4 and 8×8 (F7):
 9. Cancel and confirm world replacement with collected matter for C, F7, F8, F4 and Ctrl+O; check warnings and preservation on cancel.
 10. Generate a procedural world, mine and collect material.
 
-These are instructions, not a claim that the scenarios were passed.
+The independent review was static. The user performed the GUI acceptance; it was not run by the agent.
