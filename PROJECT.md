@@ -1,5 +1,7 @@
 # Mining Sim — Project Specification
 
+M6.4a physical material properties and the prospective inventory/equipment roadmap: [M6.4a](docs/m6-4a-physical-material-properties.md). Manual acceptance remains pending.
+
 Headless settled-rock lifecycle integration and limitations: [M4.5b.4a](docs/m4-5b4a-headless-lifecycle.md).
 Swing lifecycle integration and pending manual acceptance: [M4.5b.4b](docs/m4-5b4b-swing-lifecycle.md).
 Prospective settled-rock assembly support: [M4.5b.4c](docs/m4-5b4c-prospective-support.md).

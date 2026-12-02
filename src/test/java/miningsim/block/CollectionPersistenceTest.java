@@ -48,6 +48,11 @@ class CollectionPersistenceTest {
             try {
                 snapshot.write(path); var loaded=FixedSessionIO.read(path).fixed();
                 assertEquals(s.collectedMaterials().snapshot(),loaded.collectedMaterials().snapshot());
+                var beforePhysical = s.collectedMaterials().summary();
+                var afterPhysical = loaded.collectedMaterials().summary();
+                assertEquals(beforePhysical.massMg(), afterPhysical.massMg());
+                assertEquals(beforePhysical.volumeMm3(), afterPhysical.volumeMm3());
+                for (var ore : OreId.values()) assertEquals(beforePhysical.componentMassMg(ore), afterPhysical.componentMassMg(ore));
                 assertEquals(mixed,loaded.world().gritOre(1,1)); assertFalse(loaded.collectionController().active());
                 loaded.tick(); assertEquals(s.collectedMaterials().count(),loaded.collectedMaterials().count());
             } finally { java.nio.file.Files.deleteIfExists(path); }

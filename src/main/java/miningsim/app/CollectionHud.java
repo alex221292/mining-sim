@@ -32,9 +32,12 @@ public final class CollectionHud {
 
     public static List<String> lines(CollectedMaterialStore.Summary summary) {
         List<String> lines = new ArrayList<>();
-        lines.add("COLLECT | radius 3 | 4 cells/tick | total " + summary.count());
+        lines.add("COLLECT | radius 3 | 4 cells/tick | total " + summary.count() + " cells | "
+                + PhysicalFormat.massOrOverflow(summary::massMg) + " | " + PhysicalFormat.volumeOrOverflow(summary::volumeMm3));
         for (var stack : summary.stacks()) {
-            StringBuilder text = new StringBuilder(materialName(stack.material())).append(": ").append(stack.count()).append(" cells | ");
+            StringBuilder text = new StringBuilder(materialName(stack.material())).append(": ").append(stack.count()).append(" cells | ")
+                    .append(PhysicalFormat.massOrOverflow(stack::massMg)).append(" | ")
+                    .append(PhysicalFormat.volumeOrOverflow(stack::volumeMm3)).append(" | ");
             boolean any = false;
             for (var ore : OreId.values()) {
                 double ppm = stack.averagePpm(ore);

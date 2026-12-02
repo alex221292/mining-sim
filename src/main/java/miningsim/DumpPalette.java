@@ -9,6 +9,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import miningsim.app.CollectionHud;
+import miningsim.app.PhysicalFormat;
 import miningsim.block.CollectedMaterialStore;
 import miningsim.resource.OreId;
 import miningsim.world.Material;
@@ -19,9 +20,11 @@ final class DumpPalette extends JPanel {
             Material.GRANITE_GRIT, Material.LIMESTONE_GRIT, Material.MARBLE_GRIT };
     private final EnumMap<Material, JToggleButton> buttons = new EnumMap<>(Material.class);
     private final JLabel empty = new JLabel("No collected materials");
+    private final JLabel total = new JLabel();
     DumpPalette(Consumer<Material> select, Runnable focus) {
         super(new FlowLayout(FlowLayout.LEFT, 5, 5)); setBackground(new Color(19,24,31));
         empty.setForeground(new Color(190,195,200)); add(empty);
+        total.setForeground(new Color(220,226,232)); add(total);
         for (var material : MATERIALS) {
             var button = new JToggleButton() {
                 @Override protected void paintComponent(java.awt.Graphics graphics) {
@@ -37,6 +40,9 @@ final class DumpPalette extends JPanel {
     }
     void showState(CollectedMaterialStore.Summary summary, Material selected) {
         empty.setVisible(summary.count()==0);
+        total.setVisible(summary.count()!=0);
+        total.setText("Collected materials: " + PhysicalFormat.massOrOverflow(summary::massMg) + " · "
+                + PhysicalFormat.volumeOrOverflow(summary::volumeMm3));
         for (var material : MATERIALS) {
             var stack = summary.stacks().stream().filter(s -> s.material()==material).findFirst().orElse(null);
             long count = stack == null ? 0 : stack.count();
@@ -47,7 +53,8 @@ final class DumpPalette extends JPanel {
             }
             if (ores.isEmpty()) ores.append("No ore");
             var button = buttons.get(material); boolean active = material == selected;
-            String text = "<html>"+CollectionHud.materialName(material)+"<br>"+count+" cells<br>"+ores+"</html>";
+            String physical = stack == null ? "" : PhysicalFormat.massOrOverflow(stack::massMg) + " · " + PhysicalFormat.volumeOrOverflow(stack::volumeMm3);
+            String text = "<html>"+CollectionHud.materialName(material)+"<br>"+physical+"<br>"+ores+"</html>";
             if (!text.equals(button.getText())) button.setText(text);
             button.setVisible(count>0); button.setEnabled(count>0); button.setSelected(active);
             button.setBackground(active?new Color(46,83,67):new Color(34,41,50));

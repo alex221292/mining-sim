@@ -3,6 +3,7 @@ package miningsim.block;
 import static org.junit.jupiter.api.Assertions.*;
 import miningsim.resource.OreComposition;
 import miningsim.resource.OreId;
+import miningsim.resource.PhysicalMaterials;
 import miningsim.world.Material;
 import miningsim.world.World;
 import org.junit.jupiter.api.Test;
@@ -18,11 +19,13 @@ class MaterialDumpTest {
         s.collectedMaterials().restoreFraction(Material.GRANITE_GRIT, a, 2);
         s.collectedMaterials().restoreFraction(Material.GRANITE_GRIT, b, 3);
         var before = s.collectedMaterials().snapshot();
+        var physicalBefore = s.collectedMaterials().summary();
         assertEquals(MaterialDump.Result.OUT_OF_BOUNDS, s.dump().dump(-1, 0, Material.GRANITE_GRIT));
         assertEquals(MaterialDump.Result.UNSUPPORTED, s.dump().dump(0, 0, Material.WATER));
         s.world().set(0, 0, Material.WATER);
         assertEquals(MaterialDump.Result.OCCUPIED, s.dump().dump(0, 0, Material.GRANITE_GRIT));
         assertEquals(before, s.collectedMaterials().snapshot());
+        assertEquals(physicalBefore, s.collectedMaterials().summary());
         int ac = 0, bc = 0;
         for (int x = 1; x <= 5; x++) {
             assertEquals(MaterialDump.Result.DUMPED, s.dump().dump(x, 0, Material.GRANITE_GRIT));
@@ -52,7 +55,11 @@ class MaterialDumpTest {
             s.world().set(1,1,material); if(material.isGrit()) s.world().setGritOre(1,1,ore);
             for(int cycle=0;cycle<5;cycle++) {
                 assertEquals(MaterialCollection.Result.COLLECTED,s.collection().collect(1,1));
+                assertEquals(PhysicalMaterials.cellMassMg(material), s.collectedMaterials().summary().massMg());
+                assertEquals(PhysicalMaterials.CELL_VOLUME_MM3, s.collectedMaterials().summary().volumeMm3());
                 assertEquals(MaterialDump.Result.DUMPED,s.dump().dump(1,1,material));
+                assertEquals(0, s.collectedMaterials().summary().massMg());
+                assertEquals(0, s.collectedMaterials().summary().volumeMm3());
                 assertEquals(ore,s.world().gritOre(1,1)); assertEquals(0,s.collectedMaterials().count());
             }
         }
@@ -141,9 +148,35 @@ class MaterialDumpTest {
             var before=s.collectedMaterials().snapshot();
             assertEquals(size*size,s.collectedMaterials().count(Material.GRANITE_GRIT,a));
             assertEquals(size*size,s.collectedMaterials().count(Material.GRANITE_GRIT,b));
-            for(int i=0;i<2*size*size;i++) assertEquals(MaterialDump.Result.DUMPED,s.dump().dump(i%32,i/32,Material.GRANITE_GRIT));
-            for(int i=0;i<2*size*size;i++) assertEquals(MaterialCollection.Result.COLLECTED,s.collection().collect(i%32,i/32));
-            assertEquals(before,s.collectedMaterials().snapshot());
+            long mass = s.collectedMaterials().summary().massMg(), volume = s.collectedMaterials().summary().volumeMm3();
+            for (int cycle = 0; cycle < 3; cycle++) {
+                for(int i=0;i<2*size*size;i++) assertEquals(MaterialDump.Result.DUMPED,s.dump().dump(i%32,i/32,Material.GRANITE_GRIT));
+                assertEquals(0, s.collectedMaterials().summary().massMg());
+                for(int i=0;i<2*size*size;i++) assertEquals(MaterialCollection.Result.COLLECTED,s.collection().collect(i%32,i/32));
+                assertEquals(before,s.collectedMaterials().snapshot());
+                assertEquals(mass, s.collectedMaterials().summary().massMg());
+                assertEquals(volume, s.collectedMaterials().summary().volumeMm3());
+            }
+        }
+    }
+    @Test void allRockMassAndOreSurviveMiningAtBothSizes() {
+        var rocks = new Material[]{Material.STONE, Material.GRANITE, Material.LIMESTONE, Material.MARBLE};
+        var grit = new Material[]{Material.STONE_GRIT, Material.GRANITE_GRIT, Material.LIMESTONE_GRIT, Material.MARBLE_GRIT};
+        var ore = OreComposition.of(new OreComposition.Component(OreId.IRON, 12345));
+        for (int size : new int[]{4, 8}) for (int i = 0; i < rocks.length; i++) {
+            var s = new FixedBlockSession(new World(32, 33, World.Mode.BEDROCK_ENABLED), 1, size);
+            int y = 32-size;
+            assertTrue(s.blocks().place(0, y, false, rocks[i], ore));
+            s.blocks().step();
+            s.mining().select(true, 0, y);
+            for (int t = 0; t < Mining.requiredWork(rocks[i], size) / Mining.WORK_PER_TICK; t++) s.mining().tick();
+            for (int dy = 0; dy < size; dy++) for (int dx = 0; dx < size; dx++) {
+                assertEquals(grit[i], s.world().get(dx, y+dy));
+                assertEquals(ore, s.world().gritOre(dx, y+dy));
+                assertEquals(MaterialCollection.Result.COLLECTED, s.collection().collect(dx, y+dy));
+            }
+            assertEquals(PhysicalMaterials.massMg(rocks[i], size*size), s.collectedMaterials().summary().massMg());
+            assertEquals(PhysicalMaterials.volumeMm3(size*size), s.collectedMaterials().summary().volumeMm3());
         }
     }
     @Test void fullAndPartialDiskAndNoAccumulatedBudget() {

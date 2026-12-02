@@ -6,6 +6,9 @@ import java.util.EnumMap;
 import java.util.TreeMap;
 import java.util.List;
 import java.util.Map;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import miningsim.resource.PhysicalMaterials;
 import miningsim.resource.OreComposition;
 import miningsim.resource.OreId;
 import miningsim.world.Material;
@@ -45,9 +48,27 @@ public final class CollectedMaterialStore {
     public record StackSummary(Material material, long count, Map<OreId, Long> oreTotals) {
         public StackSummary { oreTotals = Map.copyOf(oreTotals); }
         public double averagePpm(OreId ore) { return count == 0 ? 0 : (double) oreTotals.getOrDefault(ore, 0L) / count; }
+        public long massMg() { return PhysicalMaterials.massMg(material, count); }
+        public long volumeMm3() { return PhysicalMaterials.volumeMm3(count); }
+        public BigDecimal componentMassMg(OreId ore) {
+            BigInteger numerator = BigInteger.valueOf(PhysicalMaterials.cellMassMg(material))
+                    .multiply(BigInteger.valueOf(oreTotals.getOrDefault(ore, 0L)));
+            return new BigDecimal(numerator, 6);
+        }
     }
     public record Summary(long count, List<StackSummary> stacks) {
         public Summary { stacks = List.copyOf(stacks); }
+        public long massMg() {
+            long total = 0;
+            for (var stack : stacks) total = Math.addExact(total, stack.massMg());
+            return total;
+        }
+        public long volumeMm3() { return PhysicalMaterials.volumeMm3(count); }
+        public BigDecimal componentMassMg(OreId ore) {
+            BigDecimal total = BigDecimal.ZERO;
+            for (var stack : stacks) total = total.add(stack.componentMassMg(ore));
+            return total;
+        }
     }
     private final EnumMap<Material, Stack> stacks = new EnumMap<>(Material.class);
     private long count;

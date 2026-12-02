@@ -27,6 +27,13 @@ tasks.register('dumpBenchmark', JavaExec) {
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
 }
 
+tasks.register('physicalSummaryBenchmark', JavaExec) {
+    group = 'verification'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'miningsim.block.PhysicalSummaryBenchmark'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+
 tasks.register('atomicGranularBenchmark', JavaExec) {
     group = 'verification'
     classpath = sourceSets.main.runtimeClasspath
