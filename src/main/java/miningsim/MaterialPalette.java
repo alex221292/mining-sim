@@ -65,6 +65,14 @@ final class MaterialPalette extends JPanel implements Scrollable {
     }
     private static JToggleButton button(String text,Icon icon) {
         JToggleButton b=new JToggleButton(text,icon) {
+            @Override public Dimension getPreferredSize() {
+                Dimension size=super.getPreferredSize();
+                if(!(getIcon() instanceof Swatch) || getFont()==null) return size;
+                Insets insets=getInsets(); FontMetrics metrics=getFontMetrics(getFont());
+                int width=insets.left+insets.right+getIcon().getIconWidth()+getIconTextGap()+metrics.stringWidth(getText())+4;
+                int height=insets.top+insets.bottom+Math.max(getIcon().getIconHeight(),metrics.getHeight())+4;
+                return new Dimension(Math.max(size.width,width),Math.max(size.height,height));
+            }
             @Override protected void paintComponent(Graphics graphics) {
                 graphics.setColor(getBackground()); graphics.fillRect(0,0,getWidth(),getHeight());
                 super.paintComponent(graphics);

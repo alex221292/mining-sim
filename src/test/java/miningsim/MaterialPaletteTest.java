@@ -10,6 +10,29 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MaterialPaletteTest {
+    @Test void materialLabelsFitAtPreferredSizeInBothStates() throws Exception {
+        SwingUtilities.invokeAndWait(()-> {
+            var p=new MaterialPalette(m->{},t->{},()->{});
+            for(var material:Material.values()) {
+                var button=p.materialButton(material); if(button==null) continue;
+                java.awt.Dimension previous=null;
+                for(boolean selected:new boolean[]{false,true}) {
+                    p.showState(selected?material:Material.AIR,CellTool.BRUSH,true);
+                    var size=button.getPreferredSize(); var insets=button.getInsets();
+                    int requiredWidth=insets.left+insets.right+button.getIcon().getIconWidth()+button.getIconTextGap()+button.getFontMetrics(button.getFont()).stringWidth(button.getText())+4;
+                    assertTrue(size.width>=requiredWidth,material+" selected="+selected+" width="+size.width+" required="+requiredWidth);
+                    assertTrue(size.height>=insets.top+insets.bottom+Math.max(button.getIcon().getIconHeight(),button.getFontMetrics(button.getFont()).getHeight())+4,material.toString());
+                    var view=new java.awt.Rectangle(insets.left,insets.top,size.width-insets.left-insets.right,size.height-insets.top-insets.bottom);
+                    String shown=SwingUtilities.layoutCompoundLabel(button,button.getFontMetrics(button.getFont()),button.getText(),button.getIcon(),
+                            button.getVerticalAlignment(),button.getHorizontalAlignment(),button.getVerticalTextPosition(),button.getHorizontalTextPosition(),
+                            view,new java.awt.Rectangle(),new java.awt.Rectangle(),button.getIconTextGap());
+                    assertEquals(button.getText(),shown,material+" selected="+selected+" size="+size);
+                    if(previous!=null) assertEquals(previous,size,material.toString());
+                    previous=size;
+                }
+            }
+        });
+    }
     private static void key(Main.Sandbox s,int code,int modifiers) {
         var e=new KeyEvent(s,KeyEvent.KEY_PRESSED,0,modifiers,code,KeyEvent.CHAR_UNDEFINED);
         for(var l:s.getKeyListeners()) l.keyPressed(e);

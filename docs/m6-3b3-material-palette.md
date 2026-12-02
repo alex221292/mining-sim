@@ -20,4 +20,4 @@ Repeat for both 4×4 and 8×8 blocks:
 8. Replace sessions, visit historical reference scenes and check disabled rock choices.
 9. Regress drawing, mining, collection and save/load.
 
-Manual GUI acceptance has not been performed by the agent.
+The user reported 13/13 PASS: the 12 main scenarios used 8×8 blocks, with additional 4×4 drawing and grid alignment. The general appearance and icons were accepted for Pre-Alpha. Wood and Water labels were nevertheless observed clipped; the subsequent button sizing correction awaits a final visual check by the user. The agent did not run the GUI.
