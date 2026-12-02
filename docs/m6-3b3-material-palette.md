@@ -20,4 +20,6 @@ Repeat for both 4×4 and 8×8 blocks:
 8. Replace sessions, visit historical reference scenes and check disabled rock choices.
 9. Regress drawing, mining, collection and save/load.
 
-The user reported 13/13 PASS: the 12 main scenarios used 8×8 blocks, with additional 4×4 drawing and grid alignment. The general appearance and icons were accepted for Pre-Alpha. Wood and Water labels were nevertheless observed clipped; the subsequent button sizing correction awaits a final visual check by the user. The agent did not run the GUI.
+Independent static code review passed without blocking functional defects. The user reported **13/13 PASS**: the 12 main scenarios used 8×8 blocks, with additional 4×4 drawing and grid alignment. The general appearance and icons were accepted for Pre-Alpha.
+
+Wood and Water labels were initially observed clipped. The button sizing correction in `cff3d2b349aaafa29562b55ff3c354c88a5857fd` accounts for the text, icon, gap, border and insets, with headless checks for all 13 materials in both selection states. The user confirmed **4/4 PASS** in the final visual check: all 13 names are fully visible, including after material selection and window resizing. The agent did not run the GUI.

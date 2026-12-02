@@ -138,6 +138,13 @@ Do not delete, disable, or weaken tests merely to obtain a green build. When cha
 
 A green build does not by itself prove the requested feature works. Check the acceptance criteria and, when relevant, inspect representative runtime scenarios.
 
+### Manual acceptance scope
+
+- The nature of the change determines the scope of manual acceptance. Only the user performs GUI acceptance.
+- For exclusively visual and UI changes, checking one block size is sufficient; briefly check the other size when needed.
+- For physics, mining, collection, unloading and other mechanics that depend on block size, check both 4×4 and 8×8.
+- These rules do not reduce automated test requirements.
+
 ## Performance and diagnostics
 
 - Measure before optimizing. Keep benchmarks reproducible and separate from correctness tests.
