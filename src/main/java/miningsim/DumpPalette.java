@@ -23,9 +23,14 @@ final class DumpPalette extends JPanel {
         super(new FlowLayout(FlowLayout.LEFT, 5, 5)); setBackground(new Color(19,24,31));
         empty.setForeground(new Color(190,195,200)); add(empty);
         for (var material : MATERIALS) {
-            var button = new JToggleButton(); button.setIcon(new MaterialPalette.Swatch(material));
+            var button = new JToggleButton() {
+                @Override protected void paintComponent(java.awt.Graphics graphics) {
+                    graphics.setColor(getBackground()); graphics.fillRect(0,0,getWidth(),getHeight());
+                    super.paintComponent(graphics);
+                }
+            }; button.setIcon(new MaterialPalette.Swatch(material));
             button.setFocusable(false); button.setForeground(new Color(220,226,232));
-            button.setContentAreaFilled(true);
+            button.setContentAreaFilled(false);
             button.addActionListener(e -> { select.accept(material); focus.run(); });
             buttons.put(material,button); add(button);
         }
@@ -44,7 +49,7 @@ final class DumpPalette extends JPanel {
             var button = buttons.get(material); boolean active = material == selected;
             String text = "<html>"+CollectionHud.materialName(material)+"<br>"+count+" cells<br>"+ores+"</html>";
             if (!text.equals(button.getText())) button.setText(text);
-            button.setEnabled(count>0); button.setSelected(active);
+            button.setVisible(count>0); button.setEnabled(count>0); button.setSelected(active);
             button.setBackground(active?new Color(46,83,67):new Color(34,41,50));
             button.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(active?new Color(112,220,159):new Color(65,74,85)),BorderFactory.createEmptyBorder(5,6,5,6)));
         }

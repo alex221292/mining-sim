@@ -391,12 +391,17 @@ class SandboxInputTest {
             key(s,KeyEvent.VK_SPACE,0); key(s,KeyEvent.VK_2,0); key(s,KeyEvent.VK_B,0);
             key(s,KeyEvent.VK_F6,0);
             assertTrue(s.dumpScroll().isVisible()); assertFalse(s.paletteScroll().isVisible());
-            assertTrue(s.dumpPalette().button(Material.GRAVEL).isSelected());
+            assertFalse(s.dumpPalette().button(Material.GRAVEL).isSelected());
+            assertTrue(s.dumpPalette().button(Material.GRAVEL).isVisible());
             assertFalse(s.dumpPalette().button(Material.SAND).isEnabled());
+            assertFalse(s.dumpPalette().button(Material.SAND).isVisible());
             key(s,KeyEvent.VK_1,InputEvent.SHIFT_DOWN_MASK); key(s,KeyEvent.VK_B,0);
             at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON3);
             key(s,KeyEvent.VK_N,0); assertEquals(7,session.collectedMaterials().count());
             at(s,MouseEvent.MOUSE_RELEASED,20,30,MouseEvent.BUTTON3);
+            at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1);
+            key(s,KeyEvent.VK_N,0); assertEquals(7,session.collectedMaterials().count());
+            s.dumpPalette().button(Material.GRAVEL).doClick();
             at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1);
             assertEquals(7,session.collectedMaterials().count());
             key(s,KeyEvent.VK_N,0); assertEquals(3,session.collectedMaterials().count());
@@ -414,6 +419,7 @@ class SandboxInputTest {
             session.collectedMaterials().restoreFraction(Material.SAND,miningsim.resource.OreComposition.EMPTY,10);
             session.collectedMaterials().restoreFraction(Material.SOIL,miningsim.resource.OreComposition.EMPTY,10);
             key(s,KeyEvent.VK_SPACE,0); key(s,KeyEvent.VK_F6,0);
+            s.dumpPalette().button(Material.SAND).doClick();
             at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1);
             session.applyCommandsAtSaveBarrier(); assertTrue(session.dumpController().active());
             s.dumpPalette().button(Material.SOIL).doClick();
@@ -424,6 +430,36 @@ class SandboxInputTest {
             key(s,KeyEvent.VK_F7,0);
             assertNotSame(session,s.fixedSession()); assertFalse(session.dumpController().active());
             key(s,KeyEvent.VK_N,0); assertEquals(0,s.fixedSession().collectedMaterials().count());
+            s.fixedSession().collectedMaterials().restoreFraction(Material.SOIL,miningsim.resource.OreComposition.EMPTY,2);
+            key(s,KeyEvent.VK_N,0);
+            assertTrue(s.dumpPalette().button(Material.SOIL).isVisible());
+            assertFalse(s.dumpPalette().button(Material.SOIL).isSelected());
+            at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1); key(s,KeyEvent.VK_N,0);
+            assertEquals(2,s.fixedSession().collectedMaterials().count(Material.SOIL));
+        });
+    }
+
+    @Test void dumpPaletteTracksStacksAndRequiresNewSelection() throws Exception {
+        onEdt(()-> {
+            var s=sandbox(); var session=s.fixedSession();
+            key(s,KeyEvent.VK_SPACE,0); key(s,KeyEvent.VK_F6,0);
+            for(var material:DumpPalette.MATERIALS) assertFalse(s.dumpPalette().button(material).isVisible());
+            assertTrue(s.dumpPalette().getComponent(0).isVisible());
+            key(s,KeyEvent.VK_F1,0);
+            session.collectedMaterials().restoreFraction(Material.SAND,miningsim.resource.OreComposition.EMPTY,4);
+            session.collectedMaterials().restoreFraction(Material.SOIL,miningsim.resource.OreComposition.EMPTY,8);
+            key(s,KeyEvent.VK_F6,0);
+            var sand=s.dumpPalette().button(Material.SAND); var soil=s.dumpPalette().button(Material.SOIL);
+            assertTrue(sand.isVisible()); assertTrue(soil.isVisible()); assertFalse(sand.isSelected()); assertFalse(soil.isSelected());
+            sand.doClick(); assertTrue(sand.isSelected());
+            assertFalse(sand.isContentAreaFilled()); assertEquals(new Color(46,83,67),sand.getBackground());
+            at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1); key(s,KeyEvent.VK_N,0);
+            assertFalse(sand.isVisible()); assertFalse(sand.isSelected()); assertTrue(soil.isVisible()); assertFalse(soil.isSelected());
+            key(s,KeyEvent.VK_N,0); assertEquals(8,session.collectedMaterials().count(Material.SOIL));
+            key(s,KeyEvent.VK_F1,0);
+            session.world().set(1,1,Material.SAND); assertEquals(miningsim.block.MaterialCollection.Result.COLLECTED,session.collection().collect(1,1));
+            key(s,KeyEvent.VK_F6,0); assertTrue(sand.isVisible()); assertFalse(sand.isSelected()); assertFalse(soil.isSelected());
+            soil.doClick(); key(s,KeyEvent.VK_F1,0); key(s,KeyEvent.VK_F6,0); assertFalse(soil.isSelected());
         });
     }
 

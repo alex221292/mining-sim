@@ -108,6 +108,7 @@ public final class Main {
         private final DumpPalette dumpPalette;
         private final javax.swing.JScrollPane dumpScroll;
         private Material dumpMaterial;
+        private FixedBlockSession dumpSummarySession;
         private miningsim.block.CollectedMaterialStore.Summary dumpSummary = new miningsim.block.CollectedMaterialStore.Summary(0,java.util.List.of());
         private final javax.swing.JScrollPane paletteScroll;
         private final JPanel controlsPanel;
@@ -142,12 +143,13 @@ public final class Main {
         }
         private void publishDumpSummary() {
             var target=fixed;
+            if(target!=dumpSummarySession) { dumpMaterial=null; dumpSummarySession=target; }
             var holder=new miningsim.block.CollectedMaterialStore.Summary[1];
             if(target!=null) fixedTickOwner.tick(()->holder[0]=target.collectedMaterials().summary());
             else holder[0]=new miningsim.block.CollectedMaterialStore.Summary(0,java.util.List.of());
             if(!holder[0].equals(dumpSummary)) {
                 dumpSummary=holder[0];
-                if(interactionMode==miningsim.app.InteractionMode.DUMP && left && dumpCount(dumpMaterial)==0) endInteraction();
+                if(dumpMaterial!=null && dumpCount(dumpMaterial)==0) { endInteraction(); dumpMaterial=null; }
                 dumpPalette.showState(dumpSummary,dumpMaterial);
             }
         }
@@ -168,9 +170,9 @@ public final class Main {
         void changeMode(miningsim.app.InteractionMode next) {
             if((next==miningsim.app.InteractionMode.COLLECT || next==miningsim.app.InteractionMode.DUMP) && fixed==null) return;
             if(next==interactionMode) return;
+            dumpMaterial=null;
             if(next==miningsim.app.InteractionMode.DUMP) {
                 publishDumpSummary();
-                if(dumpCount(dumpMaterial)==0) for(var m:DumpPalette.MATERIALS) if(dumpCount(m)>0) { dumpMaterial=m; break; }
             }
             endInteraction(); interactionMode=next; syncModeToolbar(); repaint();
         }
