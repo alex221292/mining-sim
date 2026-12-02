@@ -24,6 +24,6 @@ Exploratory `gradlew.bat dumpBenchmark`: Ryzen 9 5900X, Corretto 25.0.5, 128×97
 
 For **both 4×4 and 8×8**, check: (1) dump granular materials; (2) mine, collect and dump rock; (3) natural pile formation; (4) distinct ore compositions; (5) recollect dumped material; (6) occupied cells and water; (7) pause, N and cancellation; (8) save/load after partial dumping; (9) procedural world.
 
-The user reported **25/25 PASS** for M6.3c functional acceptance. Independent static review found no blocking functional defects. Two UI issues remained: selected-button contrast under the user's Look and Feel and the palette showing empty materials with automatic selection. This correction addresses them; its final visual check remains pending.
+M6.3c is **accepted by the user**: functional acceptance **25/25 PASS** and final visual acceptance after the UI correction **8/8 PASS**. Independent static review of the main implementation found no blocking functional defects. Both reported UI issues were resolved: the dynamic palette shows only nonempty stacks, selection uses a contrasting dark-green highlight, explicit material selection is required, and depletion never switches automatically to another material. Exact ore fractions remain preserved. The user reported all concerns addressed.
 
-Check **once** for UI only: selected dark-green background and readable text, only nonempty materials, explicit selection on each entry, exhaustion and reappearance, counts and concentrations, mode switching, focus, resize/maximize and narrow-window scrolling. The agent did not run the GUI.
+The final UI-only check covered the corrected palette and was performed by the user, not the agent. Existing limitations and the exploratory benchmark caveats above remain applicable.
