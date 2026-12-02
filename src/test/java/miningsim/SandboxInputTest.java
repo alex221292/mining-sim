@@ -45,6 +45,24 @@ class SandboxInputTest {
     }
     private static void onEdt(Runnable test) throws Exception { SwingUtilities.invokeAndWait(test); }
 
+    @Test void cursorGeometryTracksResizedViewportInAllModes() throws Exception {
+        onEdt(()-> {
+            var s=sandbox();
+            for(var l:s.getComponentListeners()) l.componentResized(new java.awt.event.ComponentEvent(s,java.awt.event.ComponentEvent.COMPONENT_RESIZED));
+            s.setSize(1000,700);
+            for(var l:s.getComponentListeners()) l.componentResized(new java.awt.event.ComponentEvent(s,java.awt.event.ComponentEvent.COMPONENT_RESIZED));
+            for(int mode=0;mode<3;mode++) {
+                if(mode==1) key(s,KeyEvent.VK_M,0);
+                if(mode==2) key(s,KeyEvent.VK_G,0);
+                mouse(s,MouseEvent.MOUSE_MOVED,500,350,MouseEvent.NOBUTTON);
+                var image=preview(s);
+                assertFalse(empty(image));
+                assertEquals(50,s.camera().screenToWorldX(500),1e-9);
+                assertEquals(37.5,s.camera().screenToWorldY(350),1e-9);
+            }
+        });
+    }
+
     @Test void realKeyHandlerKeepsCellToolAcrossMaterialsAndDoesNotConflict() throws Exception {
         onEdt(()-> {
             var s=sandbox(); var session=s.fixedSession(); var w=session.world();

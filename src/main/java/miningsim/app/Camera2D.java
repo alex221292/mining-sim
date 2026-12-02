@@ -17,6 +17,12 @@ public final class Camera2D {
     public void pan(double dx, double dy) { x += dx; y += dy; }
     public void reset() { x = 0; y = 0; zoom = DEFAULT_ZOOM; }
 
+    /** Preserve the world point at the viewport center when both sizes are known. */
+    public void resizeViewport(int oldWidth, int oldHeight, int width, int height) {
+        if (oldWidth > 0 && oldHeight > 0 && width > 0 && height > 0)
+            pan((oldWidth - width) / (2.0 * zoom), (oldHeight - height) / (2.0 * zoom));
+    }
+
     public void zoomAt(double requestedZoom, double screenX, double screenY) {
         if (!Double.isFinite(requestedZoom) || requestedZoom <= 0) throw new IllegalArgumentException("zoom must be positive and finite");
         double anchorX = screenToWorldX(screenX), anchorY = screenToWorldY(screenY);

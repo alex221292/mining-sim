@@ -10,6 +10,17 @@ import miningsim.world.Material;
 import miningsim.world.World;
 
 class CameraTest {
+    @Test void resizePreservesCenterAndZoomAnchor() {
+        Camera2D c = new Camera2D(); c.pan(30, 40);
+        double x=c.screenToWorldX(400), y=c.screenToWorldY(300);
+        c.resizeViewport(800,600,1200,900);
+        assertEquals(x,c.screenToWorldX(600),1e-9);
+        assertEquals(y,c.screenToWorldY(450),1e-9);
+        double anchor=c.screenToWorldX(250);
+        c.zoomAt(5,250,100);
+        assertEquals(anchor,c.screenToWorldX(250),1e-9);
+        assertEquals(250,c.worldToScreenX(anchor),1e-9);
+    }
     @Test void conversionsAndPanAreInverse() {
         Camera2D c = new Camera2D(); c.pan(-3.5, 7.25);
         assertEquals(-1.5, c.screenToWorldX(4), 1e-9);

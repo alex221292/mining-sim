@@ -13,6 +13,8 @@ import java.awt.event.MouseWheelEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.InputEvent;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -60,6 +62,7 @@ public final class Main {
             frame.add(new Sandbox());
             frame.pack();
             frame.setLocationRelativeTo(null);
+            frame.setExtendedState(frame.getExtendedState() | JFrame.MAXIMIZED_BOTH);
             frame.setVisible(true);
         });
     }
@@ -102,6 +105,11 @@ public final class Main {
         private int sceneIndex = -1;
         private String sceneName = "";
         private Long generationSeed;
+        private int viewportWidth, viewportHeight;
+        private miningsim.block.CollectedMaterialStore.Summary hudSummary;
+        private java.util.List<String> hudLines = java.util.List.of();
+        private java.util.List<String> wrappedHudLines = java.util.List.of();
+        private int hudWrapWidth = -1;
 
         private SimulationControl fixedControl(FixedBlockSession target) {
             return new SimulationControl(()->fixedTickOwner.tick(target::tick));
@@ -139,6 +147,20 @@ public final class Main {
             control=fixedControl(fixed);
             setPreferredSize(new Dimension(800, 600));
             setFocusable(true);
+            addComponentListener(new ComponentAdapter() {
+                @Override public void componentResized(ComponentEvent e) {
+                    int width=getWidth(), height=getHeight();
+                    camera.resizeViewport(viewportWidth,viewportHeight,width,height);
+                    viewportWidth=width; viewportHeight=height;
+                    if(pointerVisible) {
+                        hoverX=(int)Math.floor(camera.screenToWorldX(pointerX));
+                        hoverY=(int)Math.floor(camera.screenToWorldY(pointerY));
+                        if(left && interactionMode==miningsim.app.InteractionMode.COLLECT) selectCollection(true,hoverX,hoverY);
+                        if(left && interactionMode==miningsim.app.InteractionMode.MINING) selectMining(true,hoverX,hoverY);
+                    }
+                    repaint();
+                }
+            });
             MouseAdapter mouse = new MouseAdapter() {
                 @Override public void mousePressed(MouseEvent e) {
                     requestFocusInWindow();
@@ -490,7 +512,7 @@ public final class Main {
             g.drawString("2 Water 3 Stone block 4 Wood 7/8/9 rock blocks | Shift+1/3/5/6/7/8/9 granular", 8, 16);
             String runState=session!=null && session.blocked()?"BLOCKED":control.paused()?"PAUSED":session!=null && session.failure()!=null?"RETRYING":"RUNNING";
             String tool=toolLabel();
-            g.drawString("Mode: "+interactionMode+" (M/G) | Tool: "+tool+" | Material: " + brush + " | " + runState + " | FPS: " + fps + " | TPS: " + tps, 8, 33);
+            g.drawString("Mode: "+interactionMode+" (M/G) | Tool: "+tool+" | Material: " + miningsim.app.CollectionHud.materialName(brush) + " | " + runState + " | FPS: " + fps + " | TPS: " + tps, 8, 33);
             var metrics = control.metrics();
             g.drawString(String.format(Locale.ROOT, "Tick ms: last %.3f | avg %.3f | max %.3f (120 ticks)",
                     metrics.lastMillis(), metrics.averageMillis(), metrics.maxMillis()), 8, 50);
@@ -567,27 +589,25 @@ public final class Main {
 
         private void drawCollectionHud(Graphics2D g) {
             var summary=fixed.collectedMaterials().summary();
-            int width=Math.min(780,getWidth()), x=getWidth()-width;
-            int height=25+summary.stacks().size()*16;
-            int y=Math.max(diagnostics?445:110,getHeight()-height-10);
+            int width=Math.max(1,Math.min(780,getWidth()-16)), x=getWidth()-width-8;
+            if(!summary.equals(hudSummary)) {
+                hudSummary=summary; hudLines=miningsim.app.CollectionHud.lines(summary); hudWrapWidth=-1;
+            }
+            if(hudWrapWidth!=width) {
+                hudWrapWidth=width;
+                wrappedHudLines=miningsim.app.CollectionHud.wrap(hudLines,Math.max(1,width-16),g.getFontMetrics()::stringWidth);
+            }
+            int lineHeight=g.getFontMetrics().getHeight();
+            int bottom=getHeight()-28, top=diagnostics?(fixed!=null?350:445):110;
+            int available=Math.max(0,bottom-top-8);
+            int shown=Math.min(wrappedHudLines.size(),Math.max(0,(available-16)/lineHeight));
+            int height=16+shown*lineHeight;
+            int y=bottom-height;
+            if(shown==0) return;
             g.setColor(new Color(0,0,0,220)); g.fillRect(x,y,width,height);
             g.setColor(Color.WHITE);
-            g.drawString("COLLECT | radius 3 | 4 cells/tick | total "+summary.count(),x+6,y+16);
-            int lineY=y+32;
-            for(var stack:summary.stacks()) {
-                var text=new StringBuilder().append(stack.material()).append(": ").append(stack.count()).append(" cells | ");
-                boolean anyOre=false;
-                for(var ore:miningsim.resource.OreId.values()) {
-                    double ppm=stack.averagePpm(ore);
-                    if(ppm>0) { if(anyOre) text.append("  "); text.append(ore).append(' ').append(String.format(Locale.ROOT,"%.4g ppm",ppm)); anyOre=true; }
-                }
-                if(!anyOre) text.append("No ore");
-                var oldFont=g.getFont();
-                while(g.getFontMetrics().stringWidth(text.toString())>width-12 && g.getFont().getSize2D()>8)
-                    g.setFont(g.getFont().deriveFont(g.getFont().getSize2D()-1));
-                g.drawString(text.toString(),x+6,lineY); g.setFont(oldFont);
-                lineY+=16;
-            }
+            int baseline=y+8+g.getFontMetrics().getAscent();
+            for(int i=0;i<shown;i++) g.drawString(wrappedHudLines.get(i),x+8,baseline+i*lineHeight);
         }
 
         private void outline(Graphics2D g,int x,int y,int width,int height,Color color) {
