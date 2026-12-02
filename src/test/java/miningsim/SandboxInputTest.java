@@ -372,15 +372,58 @@ class SandboxInputTest {
             var edit=miningsim.app.InteractionMode.EDIT;
             var mine=miningsim.app.InteractionMode.MINING;
             var collect=miningsim.app.InteractionMode.COLLECT;
-            assertTrue(bar.button(edit).isSelected()); assertFalse(bar.dumpButton().isEnabled());
+            assertTrue(bar.button(edit).isSelected()); assertTrue(bar.dumpButton().isEnabled());
             key(s,KeyEvent.VK_M,0); key(s,KeyEvent.VK_M,0); assertTrue(bar.button(mine).isSelected());
             bar.button(collect).doClick(); assertTrue(bar.button(collect).isSelected());
             key(s,KeyEvent.VK_G,0); assertTrue(bar.button(collect).isSelected());
             bar.button(edit).doClick(); assertTrue(bar.button(edit).isSelected());
             key(s,KeyEvent.VK_F2,0); assertTrue(bar.button(mine).isSelected());
             key(s,KeyEvent.VK_F5,0); assertTrue(bar.button(collect).isSelected());
-            key(s,KeyEvent.VK_F6,0); assertTrue(bar.button(collect).isSelected());
+            key(s,KeyEvent.VK_F6,0); assertTrue(bar.button(miningsim.app.InteractionMode.DUMP).isSelected());
             key(s,KeyEvent.VK_F1,0); assertTrue(bar.button(edit).isSelected());
+        });
+    }
+
+    @Test void dumpSelectionPauseCancellationAndEditIndependence() throws Exception {
+        onEdt(()-> {
+            var s=sandbox(); var session=s.fixedSession();
+            session.collectedMaterials().restoreFraction(Material.GRAVEL,miningsim.resource.OreComposition.EMPTY,7);
+            key(s,KeyEvent.VK_SPACE,0); key(s,KeyEvent.VK_2,0); key(s,KeyEvent.VK_B,0);
+            key(s,KeyEvent.VK_F6,0);
+            assertTrue(s.dumpScroll().isVisible()); assertFalse(s.paletteScroll().isVisible());
+            assertTrue(s.dumpPalette().button(Material.GRAVEL).isSelected());
+            assertFalse(s.dumpPalette().button(Material.SAND).isEnabled());
+            key(s,KeyEvent.VK_1,InputEvent.SHIFT_DOWN_MASK); key(s,KeyEvent.VK_B,0);
+            at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON3);
+            key(s,KeyEvent.VK_N,0); assertEquals(7,session.collectedMaterials().count());
+            at(s,MouseEvent.MOUSE_RELEASED,20,30,MouseEvent.BUTTON3);
+            at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1);
+            assertEquals(7,session.collectedMaterials().count());
+            key(s,KeyEvent.VK_N,0); assertEquals(3,session.collectedMaterials().count());
+            for(var listener:s.getFocusListeners()) listener.focusLost(new FocusEvent(s,FocusEvent.FOCUS_LOST));
+            key(s,KeyEvent.VK_N,0); assertEquals(3,session.collectedMaterials().count());
+            key(s,KeyEvent.VK_F1,0); assertEquals("PEN (B)",s.toolLabel());
+            assertTrue(s.materialPalette().materialButton(Material.WATER).isSelected());
+            assertFalse(s.dumpScroll().isVisible());
+        });
+    }
+    @Test void dumpMaterialSwitchAndSessionReplacementCancelHold() throws Exception {
+        onEdt(()-> {
+            var s=new Main.Sandbox(false,4,(message,title)->true); s.setSize(800,600); s.camera().zoomAt(8,0,0);
+            var session=s.fixedSession();
+            session.collectedMaterials().restoreFraction(Material.SAND,miningsim.resource.OreComposition.EMPTY,10);
+            session.collectedMaterials().restoreFraction(Material.SOIL,miningsim.resource.OreComposition.EMPTY,10);
+            key(s,KeyEvent.VK_SPACE,0); key(s,KeyEvent.VK_F6,0);
+            at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1);
+            session.applyCommandsAtSaveBarrier(); assertTrue(session.dumpController().active());
+            s.dumpPalette().button(Material.SOIL).doClick();
+            key(s,KeyEvent.VK_N,0); assertEquals(20,session.collectedMaterials().count());
+            at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1);
+            key(s,KeyEvent.VK_N,0); assertEquals(6,session.collectedMaterials().count(Material.SOIL));
+            at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1);
+            key(s,KeyEvent.VK_F7,0);
+            assertNotSame(session,s.fixedSession()); assertFalse(session.dumpController().active());
+            key(s,KeyEvent.VK_N,0); assertEquals(0,s.fixedSession().collectedMaterials().count());
         });
     }
 

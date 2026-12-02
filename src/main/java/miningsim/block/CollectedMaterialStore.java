@@ -3,7 +3,7 @@ package miningsim.block;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
-import java.util.HashMap;
+import java.util.TreeMap;
 import java.util.List;
 import java.util.Map;
 import miningsim.resource.OreComposition;
@@ -19,9 +19,16 @@ public final class CollectedMaterialStore {
         }
         return 0;
     };
+    private static int fractionHash(OreComposition ore) {
+        int hash = 1;
+        for (OreId id : OreId.values()) hash = 31 * hash + ore.ppm(id);
+        return hash;
+    }
     private static final class Stack {
         long count;
-        final Map<OreComposition, Long> fractions = new HashMap<>();
+        // Hash-first order is stable across save/load and does not rank ore richness.
+        final TreeMap<OreComposition, Long> fractions = new TreeMap<>(
+                Comparator.comparingInt(CollectedMaterialStore::fractionHash).thenComparing(ORDER));
         final long[] totals = new long[OreId.values().length];
     }
     public record Fraction(OreComposition composition, long count) { }
@@ -105,5 +112,23 @@ public final class CollectedMaterialStore {
         s.fractions.merge(ore, 1L, Long::sum);
         s.count++; count++;
         for (var c : ore.components()) s.totals[c.ore().ordinal()] += c.ppm();
+    }
+    OreComposition firstFraction(Material material) {
+        var s = stacks.get(material);
+        return s == null ? null : s.fractions.firstKey();
+    }
+    boolean canRemove(Material material, OreComposition ore) {
+        var s = stacks.get(material);
+        if (s == null || count <= 0 || s.count <= 0 || s.fractions.getOrDefault(ore, 0L) <= 0) return false;
+        for (var c : ore.components()) if (s.totals[c.ore().ordinal()] < c.ppm()) return false;
+        return true;
+    }
+    void remove(Material material, OreComposition ore) {
+        var s = stacks.get(material);
+        long n = s.fractions.get(ore);
+        if (n == 1) s.fractions.remove(ore); else s.fractions.put(ore, n - 1);
+        s.count--; count--;
+        for (var c : ore.components()) s.totals[c.ore().ordinal()] -= c.ppm();
+        if (s.count == 0) stacks.remove(material);
     }
 }

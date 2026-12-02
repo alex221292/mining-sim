@@ -56,7 +56,7 @@ class MaterialPaletteTest {
             s.changeMode(InteractionMode.EDIT); assertTrue(s.paletteScroll().isVisible());
             assertTrue(p.materialButton(Material.GRANITE_GRIT).isSelected()); assertTrue(p.toolButton(CellTool.BRUSH).isSelected());
             for(var mode:InteractionMode.values()) assertNotNull(s.modeToolbar().button(mode).getIcon());
-            assertNotNull(s.modeToolbar().dumpButton().getIcon()); assertFalse(s.modeToolbar().dumpButton().isEnabled());
+            assertNotNull(s.modeToolbar().dumpButton().getIcon()); assertTrue(s.modeToolbar().dumpButton().isEnabled());
         });
     }
     @Test void groupsAvailabilityAndResponsiveHeight() throws Exception {

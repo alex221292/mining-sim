@@ -114,6 +114,21 @@ public final class World {
     }
     /** Fixed-block owner transaction. Every expected cell and composition is validated before publication. */
     public record MaterialTransfer(int x,int y,Material expected,OreComposition expectedOre,Material replacement,OreComposition replacementOre) { }
+    /** Publish one granular cell into AIR without an observer; ore allocation precedes publication. */
+    public boolean putCollectedGranular(int x, int y, Material material, OreComposition ore) {
+        if (hasChangeSink() || !contains(x,y) || material == null || ore == null
+                || !(material == Material.SAND || material == Material.SOIL || material == Material.GRAVEL || material.isGrit())
+                || !material.isGrit() && !ore.components().isEmpty() || get(x,y) != Material.AIR
+                || !gritOre(x,y).equals(OreComposition.EMPTY) || mutationRevision == Long.MAX_VALUE) return false;
+        Chunk chunk = chunkAt(x,y);
+        int index = ((y & CHUNK_MASK) << CHUNK_SHIFT) | (x & CHUNK_MASK);
+        if (!ore.components().isEmpty() && chunk.ores == null) chunk.ores = new OreComposition[Chunk.SIZE * Chunk.SIZE];
+        chunk.putOre(index,ore);
+        chunk.cells[index] = material.id();
+        mutationRevision++;
+        if (trackActivity) changedTiles[(y / ACTIVITY_TILE_SIZE) * tileColumns + x / ACTIVITY_TILE_SIZE] = true;
+        return true;
+    }
     public boolean commitFixedBlockTransfer(List<MaterialTransfer> transfers) {
         if (hasChangeSink() || transfers.isEmpty()) return false;
         var seen = new java.util.HashSet<Long>();

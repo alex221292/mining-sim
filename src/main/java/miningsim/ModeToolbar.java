@@ -26,11 +26,8 @@ final class ModeToolbar extends JPanel {
         addMode(group, InteractionMode.EDIT, "F1", "F1 — EDIT", select, restoreFocus);
         addMode(group, InteractionMode.MINING, "F2", "F2 or M — MINING", select, restoreFocus);
         addMode(group, InteractionMode.COLLECT, "F5", "F5 or G — COLLECT (fixed-block sessions)", select, restoreFocus);
-        dump = button("DUMP", "F6");
-        dump.setIcon(new ToolIcon(ToolIcon.Shape.DUMP, 24));
-        dump.setToolTipText("DUMP is not implemented yet; planned for M6.3c (F6 reserved)");
-        dump.setEnabled(false);
-        add(dump);
+        addMode(group, InteractionMode.DUMP, "F6", "F6 — DUMP (fixed-block sessions)", select, restoreFocus);
+        dump = buttons.get(InteractionMode.DUMP);
     }
 
     private void addMode(ButtonGroup group, InteractionMode mode, String key, String tooltip,
@@ -40,6 +37,7 @@ final class ModeToolbar extends JPanel {
             case EDIT -> ToolIcon.Shape.BRUSH;
             case MINING -> ToolIcon.Shape.PICK;
             case COLLECT -> ToolIcon.Shape.SHOVEL;
+            case DUMP -> ToolIcon.Shape.DUMP;
         }, 24));
         button.setToolTipText(tooltip);
         button.addActionListener(e -> { select.accept(mode); restoreFocus.run(); });
@@ -75,6 +73,7 @@ final class ModeToolbar extends JPanel {
 
     void showMode(InteractionMode mode, boolean fixedSession) {
         buttons.get(InteractionMode.COLLECT).setEnabled(fixedSession);
+        dump.setEnabled(fixedSession);
         buttons.forEach((value,button)-> {
             button.setSelected(value==mode);
             button.setForeground(value==mode?new Color(143,235,180):new Color(220,226,232));

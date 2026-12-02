@@ -93,7 +93,7 @@ final class MaterialPalette extends JPanel implements Scrollable {
         b.setSelected(selected); b.setBackground(selected?new Color(46,83,67):new Color(34,41,50));
         b.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(selected?new Color(112,220,159):new Color(65,74,85)),BorderFactory.createEmptyBorder(5,6,5,6)));
     }
-    private static final class Swatch implements Icon {
+    static final class Swatch implements Icon {
         private final Material material;
         Swatch(Material material) { this.material=material; }
         public int getIconWidth() { return 25; } public int getIconHeight() { return 25; }
