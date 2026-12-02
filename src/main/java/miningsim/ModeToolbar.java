@@ -27,6 +27,7 @@ final class ModeToolbar extends JPanel {
         addMode(group, InteractionMode.MINING, "F2", "F2 or M — MINING", select, restoreFocus);
         addMode(group, InteractionMode.COLLECT, "F5", "F5 or G — COLLECT (fixed-block sessions)", select, restoreFocus);
         dump = button("DUMP", "F6");
+        dump.setIcon(new ToolIcon(ToolIcon.Shape.DUMP, 24));
         dump.setToolTipText("DUMP is not implemented yet; planned for M6.3c (F6 reserved)");
         dump.setEnabled(false);
         add(dump);
@@ -35,6 +36,11 @@ final class ModeToolbar extends JPanel {
     private void addMode(ButtonGroup group, InteractionMode mode, String key, String tooltip,
                          Consumer<InteractionMode> select, Runnable restoreFocus) {
         JToggleButton button = button(mode.name(), key);
+        button.setIcon(new ToolIcon(switch(mode) {
+            case EDIT -> ToolIcon.Shape.BRUSH;
+            case MINING -> ToolIcon.Shape.PICK;
+            case COLLECT -> ToolIcon.Shape.SHOVEL;
+        }, 24));
         button.setToolTipText(tooltip);
         button.addActionListener(e -> { select.accept(mode); restoreFocus.run(); });
         group.add(button);
@@ -55,7 +61,9 @@ final class ModeToolbar extends JPanel {
                 super.paintComponent(graphics);
             }
         };
-        button.setPreferredSize(new Dimension(120, 60));
+        button.setPreferredSize(new Dimension(120, 82));
+        button.setHorizontalTextPosition(javax.swing.SwingConstants.CENTER);
+        button.setVerticalTextPosition(javax.swing.SwingConstants.BOTTOM);
         button.setFont(button.getFont().deriveFont(Font.PLAIN, 14f));
         button.setForeground(new Color(220, 226, 232));
         button.setContentAreaFilled(false);
@@ -67,7 +75,10 @@ final class ModeToolbar extends JPanel {
 
     void showMode(InteractionMode mode, boolean fixedSession) {
         buttons.get(InteractionMode.COLLECT).setEnabled(fixedSession);
-        buttons.get(mode).setSelected(true);
+        buttons.forEach((value,button)-> {
+            button.setSelected(value==mode);
+            button.setForeground(value==mode?new Color(143,235,180):new Color(220,226,232));
+        });
     }
 
     JToggleButton button(InteractionMode mode) { return buttons.get(mode); }

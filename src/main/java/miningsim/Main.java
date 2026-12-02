@@ -61,7 +61,7 @@ public final class Main {
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             Sandbox sandbox = new Sandbox();
             frame.add(sandbox, java.awt.BorderLayout.CENTER);
-            frame.add(sandbox.modeToolbar(), java.awt.BorderLayout.NORTH);
+            frame.add(sandbox.controlsPanel(), java.awt.BorderLayout.NORTH);
             frame.pack();
             frame.setLocationRelativeTo(null);
             frame.setExtendedState(frame.getExtendedState() | JFrame.MAXIMIZED_BOTH);
@@ -104,6 +104,9 @@ public final class Main {
         private boolean diagnostics;
         private miningsim.app.InteractionMode interactionMode=miningsim.app.InteractionMode.EDIT;
         private final ModeToolbar modeToolbar;
+        private final MaterialPalette materialPalette;
+        private final javax.swing.JScrollPane paletteScroll;
+        private final JPanel controlsPanel;
         private int oreOverlay;
         private int sceneIndex = -1;
         private String sceneName = "";
@@ -140,8 +143,25 @@ public final class Main {
             if(next==interactionMode) return;
             endInteraction(); interactionMode=next; syncModeToolbar(); repaint();
         }
-        private void syncModeToolbar() { modeToolbar.showMode(interactionMode, fixed!=null); }
+        private void syncModeToolbar() {
+            modeToolbar.showMode(interactionMode, fixed!=null);
+            materialPalette.showState(brush,cellTool,fixed!=null);
+            boolean visible=interactionMode==miningsim.app.InteractionMode.EDIT;
+            if(paletteScroll.isVisible()!=visible) { paletteScroll.setVisible(visible); controlsPanel.revalidate(); }
+        }
         ModeToolbar modeToolbar() { return modeToolbar; }
+        JPanel controlsPanel() { return controlsPanel; }
+        MaterialPalette materialPalette() { return materialPalette; }
+        javax.swing.JScrollPane paletteScroll() { return paletteScroll; }
+        private void selectMaterial(Material next) {
+            if(next==null || fixed==null && next!=Material.STONE && next.isFixedRock()) return;
+            if(brush!=next) { endInteraction(); brush=next; }
+            materialPalette.showState(brush,cellTool,fixed!=null); repaint();
+        }
+        private void selectTool(CellTool next) {
+            if(cellTool!=next) { endInteraction(); cellTool=next; }
+            materialPalette.showState(brush,cellTool,fixed!=null); repaint();
+        }
 
         Sandbox() { this(true, miningsim.block.FixedBlockWorld.DEFAULT_BLOCK_SIZE); }
         Sandbox(boolean startTimer) { this(startTimer, miningsim.block.FixedBlockWorld.DEFAULT_BLOCK_SIZE); }
@@ -151,6 +171,24 @@ public final class Main {
             rockBlockSizeCells=blockSize;
             fixed=new FixedBlockSession(world,12345,blockSize);
             modeToolbar=new ModeToolbar(this::changeMode, this::requestFocusInWindow);
+            materialPalette=new MaterialPalette(this::selectMaterial,this::selectTool,this::requestFocusInWindow);
+            paletteScroll=new javax.swing.JScrollPane(materialPalette,javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+            paletteScroll.setBorder(null);
+            paletteScroll.setPreferredSize(new Dimension(800,materialPalette.getPreferredSize().height));
+            paletteScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE,300));
+            paletteScroll.getViewport().addComponentListener(new ComponentAdapter() {
+                private int width=-1;
+                @Override public void componentResized(ComponentEvent e) {
+                    int next=paletteScroll.getViewport().getWidth();
+                    if(next==width || next<=0) return;
+                    width=next; materialPalette.resizeForWidth(next);
+                    int height=Math.min(300,materialPalette.getPreferredSize().height);
+                    paletteScroll.setPreferredSize(new Dimension(800,height));
+                    controlsPanel.revalidate();
+                }
+            });
+            controlsPanel=new JPanel(); controlsPanel.setLayout(new javax.swing.BoxLayout(controlsPanel,javax.swing.BoxLayout.Y_AXIS));
+            controlsPanel.add(modeToolbar); controlsPanel.add(paletteScroll);
             syncModeToolbar();
             control=fixedControl(fixed);
             setPreferredSize(new Dimension(800, 600));
@@ -222,7 +260,7 @@ public final class Main {
                     }
                     if(e.getKeyCode()>=KeyEvent.VK_0 && e.getKeyCode()<=KeyEvent.VK_9) {
                         var selected=miningsim.app.BrushKeys.select(e.getKeyCode(),e.isShiftDown());
-                        if(selected!=null && (fixed!=null || selected==Material.STONE || !selected.isFixedRock())) brush=selected;
+                        selectMaterial(selected);
                         return;
                     }
                     switch (e.getKeyCode()) {
@@ -231,7 +269,7 @@ public final class Main {
                         case KeyEvent.VK_F1 -> changeMode(miningsim.app.InteractionMode.EDIT);
                         case KeyEvent.VK_F2, KeyEvent.VK_M -> changeMode(miningsim.app.InteractionMode.MINING);
                         case KeyEvent.VK_F5, KeyEvent.VK_G -> changeMode(miningsim.app.InteractionMode.COLLECT);
-                        case KeyEvent.VK_B -> { if(interactionMode==miningsim.app.InteractionMode.EDIT) cellTool=cellTool.toggle(); }
+                        case KeyEvent.VK_B -> { if(interactionMode==miningsim.app.InteractionMode.EDIT) selectTool(cellTool.toggle()); }
                         case KeyEvent.VK_F3 -> { diagnostics = !diagnostics; var target=session; boolean enabled=diagnostics; if(target!=null) target.enqueue(()->target.enableProfiling(enabled)); }
                         case KeyEvent.VK_F4 -> chooseReferenceScene();
                         case KeyEvent.VK_F10 -> { if (session!=null && session.isCoupled()) { var target=session; session.enqueue(()-> { if(target.extractSelected()!=miningsim.fragment.ExtractionCommit.Status.COMMITTED) java.awt.Toolkit.getDefaultToolkit().beep(); }); } }
