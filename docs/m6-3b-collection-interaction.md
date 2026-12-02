@@ -4,6 +4,8 @@ Status: independent static code review passed; the user completed manual GUI acc
 
 ## Interaction
 
+Historical controls below were superseded by [M6.3b.2](m6-3b2-mode-toolbar.md): M/G now select rather than toggle.
+
 M toggles EDIT/MINING and changes COLLECT to MINING. G toggles EDIT/COLLECT and changes MINING to COLLECT. COLLECT is available only in fixed-block sessions. B toggles the EDIT brush/pen and is ignored in MINING and COLLECT; the previous EDIT tool is retained. COLLECT's left mouse button collects while held; moving the cursor changes the target. Right mouse does not alter matter. Releasing left, leaving the component, losing focus, switching mode or opening an interrupting dialog stops the interaction; a new press is needed to resume. Camera pan and zoom are respected. World replacement starts with an empty store, loading replaces rather than merges it, and replacement dialogs warn about stored matter. Cancel keeps the current world and store, with the interaction stopped.
 
 The turquoise cursor is the exposed boundary of the actual discrete cell disk `dx² + dy² <= 9` (29 candidates), clipped to the world; it is independent of 4×4/8×8 block alignment. Candidates are ordered by squared distance, then y, then x. Each physical tick collects at most four successful cells, with no accumulation of unused budget (240 cells/s at 60 TPS). Unsupported cells do not consume the success budget. All transfers go through the existing atomic single-cell API; observer-attached worlds still reject collection.

@@ -59,7 +59,9 @@ public final class Main {
         SwingUtilities.invokeLater(() -> {
             JFrame frame = new JFrame("Mining Sim — Falling Sand Sandbox");
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            frame.add(new Sandbox());
+            Sandbox sandbox = new Sandbox();
+            frame.add(sandbox, java.awt.BorderLayout.CENTER);
+            frame.add(sandbox.modeToolbar(), java.awt.BorderLayout.NORTH);
             frame.pack();
             frame.setLocationRelativeTo(null);
             frame.setExtendedState(frame.getExtendedState() | JFrame.MAXIMIZED_BOTH);
@@ -101,6 +103,7 @@ public final class Main {
         private StructuralSimulationController structural;
         private boolean diagnostics;
         private miningsim.app.InteractionMode interactionMode=miningsim.app.InteractionMode.EDIT;
+        private final ModeToolbar modeToolbar;
         private int oreOverlay;
         private int sceneIndex = -1;
         private String sceneName = "";
@@ -132,10 +135,13 @@ public final class Main {
             var target=fixed;
             if(target!=null) fixedTickOwner.tick(target::applyCommandsAtSaveBarrier);
         }
-        private void changeMode(miningsim.app.InteractionMode next) {
+        void changeMode(miningsim.app.InteractionMode next) {
+            if(next==miningsim.app.InteractionMode.COLLECT && fixed==null) return;
             if(next==interactionMode) return;
-            endInteraction(); interactionMode=next; repaint();
+            endInteraction(); interactionMode=next; syncModeToolbar(); repaint();
         }
+        private void syncModeToolbar() { modeToolbar.showMode(interactionMode, fixed!=null); }
+        ModeToolbar modeToolbar() { return modeToolbar; }
 
         Sandbox() { this(true, miningsim.block.FixedBlockWorld.DEFAULT_BLOCK_SIZE); }
         Sandbox(boolean startTimer) { this(startTimer, miningsim.block.FixedBlockWorld.DEFAULT_BLOCK_SIZE); }
@@ -144,6 +150,8 @@ public final class Main {
             replacementConfirmation=confirmation;
             rockBlockSizeCells=blockSize;
             fixed=new FixedBlockSession(world,12345,blockSize);
+            modeToolbar=new ModeToolbar(this::changeMode, this::requestFocusInWindow);
+            syncModeToolbar();
             control=fixedControl(fixed);
             setPreferredSize(new Dimension(800, 600));
             setFocusable(true);
@@ -220,14 +228,15 @@ public final class Main {
                     switch (e.getKeyCode()) {
                         case KeyEvent.VK_SPACE -> { control.togglePause(); accumulator = 0; }
                         case KeyEvent.VK_N -> { if (control.singleStep()) ticks++; }
-                        case KeyEvent.VK_M -> changeMode(interactionMode.toggleMining());
-                        case KeyEvent.VK_G -> changeMode(interactionMode.toggleCollection(fixed!=null));
+                        case KeyEvent.VK_F1 -> changeMode(miningsim.app.InteractionMode.EDIT);
+                        case KeyEvent.VK_F2, KeyEvent.VK_M -> changeMode(miningsim.app.InteractionMode.MINING);
+                        case KeyEvent.VK_F5, KeyEvent.VK_G -> changeMode(miningsim.app.InteractionMode.COLLECT);
                         case KeyEvent.VK_B -> { if(interactionMode==miningsim.app.InteractionMode.EDIT) cellTool=cellTool.toggle(); }
                         case KeyEvent.VK_F3 -> { diagnostics = !diagnostics; var target=session; boolean enabled=diagnostics; if(target!=null) target.enqueue(()->target.enableProfiling(enabled)); }
                         case KeyEvent.VK_F4 -> chooseReferenceScene();
-                        case KeyEvent.VK_F5 -> { if (session!=null && session.isCoupled()) { var target=session; session.enqueue(()-> { if(target.extractSelected()!=miningsim.fragment.ExtractionCommit.Status.COMMITTED) java.awt.Toolkit.getDefaultToolkit().beep(); }); } }
+                        case KeyEvent.VK_F10 -> { if (session!=null && session.isCoupled()) { var target=session; session.enqueue(()-> { if(target.extractSelected()!=miningsim.fragment.ExtractionCommit.Status.COMMITTED) java.awt.Toolkit.getDefaultToolkit().beep(); }); } }
                         case KeyEvent.VK_C -> resetWorld();
-                        case KeyEvent.VK_F6 -> { if(session!=null) session.resume(); }
+                        case KeyEvent.VK_F11 -> { if(session!=null) session.resume(); }
                         case KeyEvent.VK_F7 -> switchRockBlockSize();
                         case KeyEvent.VK_F8 -> generateWorld();
                         case KeyEvent.VK_F9 -> { oreOverlay=(oreOverlay+1)%5; repaint(); }
@@ -284,7 +293,8 @@ public final class Main {
                     if (control.paused()) nextControl.togglePause();
                     Renderer nextRenderer = new Java2DRenderer(loaded.width(), loaded.height());
                     if(session!=null) session.retire(); world = loaded; session=nextSession; fixed=nextFixed; control = nextControl; renderer = nextRenderer;
-                    if(nextFixed==null && interactionMode==miningsim.app.InteractionMode.COLLECT) interactionMode=miningsim.app.InteractionMode.EDIT;
+                    if(nextFixed==null && interactionMode==miningsim.app.InteractionMode.COLLECT) changeMode(miningsim.app.InteractionMode.EDIT);
+                    syncModeToolbar();
                     if(nextFixed!=null) rockBlockSizeCells=nextFixed.blocks().rockBlockSizeCells();
                     structural = null; sceneIndex = -1; sceneName = ""; generationSeed=null; left=right=strokeStarted=false;
                     camera.reset();
@@ -323,6 +333,7 @@ public final class Main {
             if(paused) nextControl.togglePause();
             if(session!=null) session.retire(); world=nextWorld; structural=null; session=null; fixed=nextFixed; control=nextControl; renderer=nextRenderer;
             sceneIndex=-1; sceneName=""; generationSeed=null; left=right=strokeStarted=false;
+            syncModeToolbar();
         }
 
         private void generateWorld() {
@@ -339,6 +350,7 @@ public final class Main {
                 var nextRenderer=new Java2DRenderer(nextWorld.width(),nextWorld.height());
                 if(session!=null) session.retire();
                 world=nextWorld; fixed=nextFixed; session=null; structural=null; control=nextControl; renderer=nextRenderer;
+                syncModeToolbar();
                 generationSeed=seed; sceneIndex=-1; sceneName=""; left=right=strokeStarted=false;
                 camera.reset(); camera.pan(0,Math.max(0,generated.config().baseSurfaceHeight()-getHeight()/(4.0*camera.zoom())));
             } catch(IllegalArgumentException | IllegalStateException e) {
@@ -366,6 +378,7 @@ public final class Main {
                     var nextFixed=next==0?miningsim.block.OreReferenceScene.create(rockBlockSizeCells):next==12?miningsim.block.GritReferenceScene.create(rockBlockSizeCells):next==13?miningsim.block.ExtractionReferenceScene.create(rockBlockSizeCells):miningsim.block.GranularReferenceScene.create(rockBlockSizeCells);
                     var nextWorld=nextFixed.world(); var nextControl=fixedControl(nextFixed); nextControl.togglePause();
                     if(session!=null) session.retire(); world=nextWorld; fixed=nextFixed; session=null; structural=null; control=nextControl;
+                    syncModeToolbar();
                     renderer=new Java2DRenderer(world.width(),world.height()); sceneIndex=next; sceneName=next==0?"Ore content":next==12?"Rock grit":next==13?"Physical extraction":"Atomic granular displacement"; generationSeed=null;
                     left=right=strokeStarted=false; camera.reset(); return;
                 }
@@ -392,7 +405,8 @@ public final class Main {
                 var nextControl=new SimulationControl(nextSession::tick); if(paused) nextControl.togglePause();
                 var nextRenderer=new Java2DRenderer(nextWorld.width(),nextWorld.height());
                 if(session!=null) session.retire(); world=nextWorld; structural=nextStructural; session=nextSession; fixed=null; control=nextControl; renderer=nextRenderer;
-                if(interactionMode==miningsim.app.InteractionMode.COLLECT) interactionMode=miningsim.app.InteractionMode.EDIT;
+                if(interactionMode==miningsim.app.InteractionMode.COLLECT) changeMode(miningsim.app.InteractionMode.EDIT);
+                syncModeToolbar();
                 sceneIndex = next; sceneName = scene.name(); generationSeed=null;
                 camera.reset(); camera.zoomAt(Camera2D.MAX_ZOOM,0,0);
                 camera.pan(-Math.max(0,(getWidth()/camera.zoom()-world.width())/2), -Math.max(0,(getHeight()/camera.zoom()-world.height())/2));
@@ -512,16 +526,16 @@ public final class Main {
             g.drawString("2 Water 3 Stone block 4 Wood 7/8/9 rock blocks | Shift+1/3/5/6/7/8/9 granular", 8, 16);
             String runState=session!=null && session.blocked()?"BLOCKED":control.paused()?"PAUSED":session!=null && session.failure()!=null?"RETRYING":"RUNNING";
             String tool=toolLabel();
-            g.drawString("Mode: "+interactionMode+" (M/G) | Tool: "+tool+" | Material: " + miningsim.app.CollectionHud.materialName(brush) + " | " + runState + " | FPS: " + fps + " | TPS: " + tps, 8, 33);
+            g.drawString("Mode: "+interactionMode+" (F1/F2/F5) | Tool: "+tool+" | Material: " + miningsim.app.CollectionHud.materialName(brush) + " | " + runState + " | FPS: " + fps + " | TPS: " + tps, 8, 33);
             var metrics = control.metrics();
             g.drawString(String.format(Locale.ROOT, "Tick ms: last %.3f | avg %.3f | max %.3f (120 ticks)",
                     metrics.lastMillis(), metrics.averageMillis(), metrics.maxMillis()), 8, 50);
             if(session!=null && session.failure()!=null) {
                 String reason=session.failure(); if(reason.length()>85) reason=reason.substring(0,82)+"...";
-                g.drawString(reason+" | F6 retry",8,67);
+                g.drawString(reason+" | F11 retry",8,67);
             } else g.drawString("Space: pause | N: step | C: clear | Arrows: pan | Wheel: zoom | R: reset camera", 8, 67);
             g.drawString("Ctrl+S: save | Ctrl+O: load", 8, 84);
-            g.drawString(fixed!=null?"F3: diagnostics | F4: scene | F7: size | F8: generate | F9 ore: "+(oreOverlay==0?"OFF":miningsim.resource.OreId.values()[oreOverlay-1]):"F3: diagnostics | F4: scene | F5: extract | F6: retry | F7: size | F8: generate",8,101);
+            g.drawString(fixed!=null?"F3: diagnostics | F4: scene | F7: size | F8: generate | F9 ore: "+(oreOverlay==0?"OFF":miningsim.resource.OreId.values()[oreOverlay-1]):"F3: diagnostics | F4: scene | F10: extract | F11: retry | F7: size | F8: generate",8,101);
             if(generationSeed!=null) g.drawString("Generated seed: "+generationSeed, 8, getHeight()-8);
             else if(fixed!=null && sceneIndex>=0) g.drawString("Scene: "+sceneName,8,getHeight()-8);
             if (diagnostics) {

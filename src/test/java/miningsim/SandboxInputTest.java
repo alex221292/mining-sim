@@ -211,7 +211,7 @@ class SandboxInputTest {
             key(s,KeyEvent.VK_M,0); assertEquals("PEN",s.toolLabel());
             assertEquals(Color.WHITE.getRGB(),preview(s).getRGB(20*8,30*8+4));
             key(s,KeyEvent.VK_B,0); assertEquals("PEN",s.toolLabel());
-            key(s,KeyEvent.VK_M,0); assertFalse(empty(preview(s)));
+            key(s,KeyEvent.VK_F1,0); assertFalse(empty(preview(s)));
             at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1);
             session.applyCommandsAtSaveBarrier();
             assertEquals(Material.SAND,session.world().get(20,30));
@@ -253,7 +253,7 @@ class SandboxInputTest {
                 assertTrue(empty(preview(s)));
                 s.camera().pan(-500,0);
                 at(s,MouseEvent.MOUSE_MOVED,20,30,MouseEvent.NOBUTTON);
-                key(s,KeyEvent.VK_M,0);
+                key(s,KeyEvent.VK_F1,0);
                 assertEquals("BLOCK 8x8",s.toolLabel());
                 key(s,KeyEvent.VK_2,0);
                 assertEquals(pen?"PEN (B)":"BRUSH (B)",s.toolLabel());
@@ -347,7 +347,7 @@ class SandboxInputTest {
             mouse(s,MouseEvent.MOUSE_EXITED,801,240,MouseEvent.NOBUTTON);
             assertTrue(empty(preview(s)));
             key(s,KeyEvent.VK_N,0); assertEquals(4,session.collectedMaterials().count());
-            key(s,KeyEvent.VK_G,0); assertEquals("PEN (B)",s.toolLabel());
+            key(s,KeyEvent.VK_F1,0); assertEquals("PEN (B)",s.toolLabel());
         });
     }
 
@@ -366,13 +366,22 @@ class SandboxInputTest {
         });
     }
 
-    @Test void allModeTransitionsAreExplicit() {
-        var edit=miningsim.app.InteractionMode.EDIT;
-        var mine=miningsim.app.InteractionMode.MINING;
-        var collect=miningsim.app.InteractionMode.COLLECT;
-        assertEquals(mine,edit.toggleMining()); assertEquals(edit,mine.toggleMining()); assertEquals(mine,collect.toggleMining());
-        assertEquals(collect,edit.toggleCollection(true)); assertEquals(edit,collect.toggleCollection(true)); assertEquals(collect,mine.toggleCollection(true));
-        assertEquals(edit,edit.toggleCollection(false)); assertEquals(mine,mine.toggleCollection(false));
+    @Test void allModeTransitionsAreExplicit() throws Exception {
+        onEdt(()-> {
+            var s=sandbox(); var bar=s.modeToolbar();
+            var edit=miningsim.app.InteractionMode.EDIT;
+            var mine=miningsim.app.InteractionMode.MINING;
+            var collect=miningsim.app.InteractionMode.COLLECT;
+            assertTrue(bar.button(edit).isSelected()); assertFalse(bar.dumpButton().isEnabled());
+            key(s,KeyEvent.VK_M,0); key(s,KeyEvent.VK_M,0); assertTrue(bar.button(mine).isSelected());
+            bar.button(collect).doClick(); assertTrue(bar.button(collect).isSelected());
+            key(s,KeyEvent.VK_G,0); assertTrue(bar.button(collect).isSelected());
+            bar.button(edit).doClick(); assertTrue(bar.button(edit).isSelected());
+            key(s,KeyEvent.VK_F2,0); assertTrue(bar.button(mine).isSelected());
+            key(s,KeyEvent.VK_F5,0); assertTrue(bar.button(collect).isSelected());
+            key(s,KeyEvent.VK_F6,0); assertTrue(bar.button(collect).isSelected());
+            key(s,KeyEvent.VK_F1,0); assertTrue(bar.button(edit).isSelected());
+        });
     }
 
     @Test void canceledAndConfirmedReplacementsStopAndIsolateCollection() throws Exception {
@@ -389,6 +398,7 @@ class SandboxInputTest {
                 original.applyCommandsAtSaveBarrier(); assertTrue(original.collectionController().active());
                 key(s,code,0);
                 assertSame(original,s.fixedSession()); assertFalse(original.collectionController().active());
+                assertTrue(s.modeToolbar().button(miningsim.app.InteractionMode.COLLECT).isSelected());
                 assertEquals(7,original.collectedMaterials().count()); assertEquals(Material.WOOD,original.world().get(20,30));
             }
             assertEquals(4,messages.size());
@@ -403,6 +413,13 @@ class SandboxInputTest {
             s.fixedSession().collectedMaterials().restoreFraction(Material.GRAVEL,miningsim.resource.OreComposition.EMPTY,2);
             var second=s.fixedSession(); key(s,KeyEvent.VK_C,0);
             assertNotSame(second,s.fixedSession()); assertEquals(0,s.fixedSession().collectedMaterials().count());
+            key(s,KeyEvent.VK_F4,0); // fixed reference scene
+            assertTrue(s.modeToolbar().button(miningsim.app.InteractionMode.COLLECT).isSelected());
+            key(s,KeyEvent.VK_F4,0); // historical reference scene
+            assertTrue(s.modeToolbar().button(miningsim.app.InteractionMode.EDIT).isSelected());
+            assertFalse(s.modeToolbar().button(miningsim.app.InteractionMode.COLLECT).isEnabled());
+            key(s,KeyEvent.VK_G,0);
+            assertTrue(s.modeToolbar().button(miningsim.app.InteractionMode.EDIT).isSelected());
         });
     }
 }

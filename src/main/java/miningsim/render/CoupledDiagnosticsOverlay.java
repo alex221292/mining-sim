@@ -25,6 +25,6 @@ public final class CoupledDiagnosticsOverlay {
                 c.checks(),session.physics().motionDiagnostics().executedMicrosteps(),c.sleepingBodies(),o.indexedBodies()-c.sleepingBodies()),8,257);
         g.drawString(String.format(Locale.ROOT,"Cellular steps %d | matching failures %d | stalled %d/3 | stage %s",
                 session.cellularSteps(),session.consecutiveFailures(),session.stalledRecoveryAttempts(),session.coupled().lastFailureStage()),8,274);
-        g.drawString("Recovery: "+session.coupled().recoveryOutcome()+" | F6 retry; change obstruction if blocked",8,291);
+        g.drawString("Recovery: "+session.coupled().recoveryOutcome()+" | F11 retry; change obstruction if blocked",8,291);
     }
 }

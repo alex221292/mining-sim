@@ -131,7 +131,7 @@ class MiningInputRegressionTest {
                 var lost=new FocusEvent(s,FocusEvent.FOCUS_LOST);
                 for(var listener:s.getFocusListeners()) listener.focusLost(lost);
                 ticks(s,2); assertEquals(10,session.mining().progressAt(17,y).accumulatedWork());
-                key(s,KeyEvent.VK_M); key(s,KeyEvent.VK_2);
+                key(s,KeyEvent.VK_F1); key(s,KeyEvent.VK_2);
                 assertEquals(pen?"PEN (B)":"BRUSH (B)",s.toolLabel());
             }
         });

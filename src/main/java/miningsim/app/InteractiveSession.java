@@ -150,7 +150,7 @@ public final class InteractiveSession {
                 || message.contains("no reachable destination") || message.contains("swept material obstruction")
                 || message.contains("Displacement batch rejected") || message.contains("Non-finite motion bound"));
     }
-    /** F5 uses the already analyzed selected component; the registry remains structural-owned. */
+    /** Extraction uses the already analyzed selected component; the registry remains structural-owned. */
     public void selectRock(int x,int y) {
         if(retired || !world.contains(x,y) || world.get(x,y)!=Material.STONE) return;
         selectedX=x; selectedY=y; if(structural!=null) structural.select(x,y);

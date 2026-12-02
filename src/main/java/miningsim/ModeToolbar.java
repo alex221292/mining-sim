@@ -1,0 +1,75 @@
+package miningsim;
+
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.util.EnumMap;
+import java.util.function.Consumer;
+import javax.swing.ButtonGroup;
+import javax.swing.JPanel;
+import javax.swing.JToggleButton;
+import miningsim.app.InteractionMode;
+
+/** Swing presentation only; the sandbox owns the selected mode. */
+final class ModeToolbar extends JPanel {
+    private final EnumMap<InteractionMode, JToggleButton> buttons = new EnumMap<>(InteractionMode.class);
+    private final JToggleButton dump;
+
+    ModeToolbar(Consumer<InteractionMode> select, Runnable restoreFocus) {
+        super(new FlowLayout(FlowLayout.CENTER, 8, 6));
+        setBackground(new Color(19, 24, 31));
+        ButtonGroup group = new ButtonGroup();
+        addMode(group, InteractionMode.EDIT, "F1", "F1 — EDIT", select, restoreFocus);
+        addMode(group, InteractionMode.MINING, "F2", "F2 or M — MINING", select, restoreFocus);
+        addMode(group, InteractionMode.COLLECT, "F5", "F5 or G — COLLECT (fixed-block sessions)", select, restoreFocus);
+        dump = button("DUMP", "F6");
+        dump.setToolTipText("DUMP is not implemented yet; planned for M6.3c (F6 reserved)");
+        dump.setEnabled(false);
+        add(dump);
+    }
+
+    private void addMode(ButtonGroup group, InteractionMode mode, String key, String tooltip,
+                         Consumer<InteractionMode> select, Runnable restoreFocus) {
+        JToggleButton button = button(mode.name(), key);
+        button.setToolTipText(tooltip);
+        button.addActionListener(e -> { select.accept(mode); restoreFocus.run(); });
+        group.add(button);
+        buttons.put(mode, button);
+        add(button);
+    }
+
+    private static JToggleButton button(String name, String key) {
+        JToggleButton button = new JToggleButton("<html><center><b>" + name + "</b><br>" + key + "</center></html>") {
+            @Override protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setColor(isSelected() ? new Color(46, 83, 67) : new Color(34, 41, 50));
+                g.fillRoundRect(0, 0, getWidth()-1, getHeight()-1, 12, 12);
+                g.setColor(isSelected() ? new Color(112, 220, 159) : new Color(65, 74, 85));
+                g.drawRoundRect(0, 0, getWidth()-1, getHeight()-1, 12, 12);
+                g.dispose();
+                super.paintComponent(graphics);
+            }
+        };
+        button.setPreferredSize(new Dimension(120, 60));
+        button.setFont(button.getFont().deriveFont(Font.PLAIN, 14f));
+        button.setForeground(new Color(220, 226, 232));
+        button.setContentAreaFilled(false);
+        button.setBorderPainted(false);
+        button.setFocusPainted(false);
+        button.setFocusable(false);
+        return button;
+    }
+
+    void showMode(InteractionMode mode, boolean fixedSession) {
+        buttons.get(InteractionMode.COLLECT).setEnabled(fixedSession);
+        buttons.get(mode).setSelected(true);
+    }
+
+    JToggleButton button(InteractionMode mode) { return buttons.get(mode); }
+    JToggleButton dumpButton() { return dump; }
+}
