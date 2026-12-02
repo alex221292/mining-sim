@@ -261,7 +261,7 @@ Progression, equipment, hazards, water management, material-specific mining, inv
 
 **M6.3b — Collection Interaction & HUD:** passed independent static code review and user manual GUI acceptance, 20/20 checks across both block sizes. Fixed-session collection, a bounded per-tick cursor, compact storage HUD and MSIM v6 exact storage persistence are described in [M6.3b](docs/m6-3b-collection-interaction.md).
 
-**M6.3b.1 — Viewport & HUD Improvements:** [details and pending manual acceptance](docs/m6-3b1-viewport-hud.md).
+**M6.3b.1 — Viewport & HUD Improvements:** independent static code review passed without blocking defects; user manual GUI acceptance passed 20/20 for both block sizes. [Details, observations and limitations](docs/m6-3b1-viewport-hud.md).
 
 Roadmap: **M6.3c — Material Unloading**, **M6.3d — Storage Integration**, **M6.4 — Inventory, Mass & Capacity**, **M6.5 — UI/UX Foundation**, **M7 — Player & Tools**, followed later by **UI/UX Polish**. UI/UX Foundation is intended to provide a main menu, pause menu, display and graphics settings, controls, UI scale, dynamic sandbox mining/collection speeds and tool radii, application settings saved separately from MSIM, a full inventory view, and separation of gameplay information from diagnostics. These are future plans, not implemented. Current COLLECT is a technical sandbox tool, not a realistic hand shovel; future character mining and collection speed should depend on tools and equipment. Later directions include containers, transport, ore sorting, beneficiation and processing.
 
