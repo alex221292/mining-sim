@@ -4,6 +4,8 @@ M6.4a physical material properties were accepted by the user after manual accept
 
 M6.4b Item Foundation is accepted after independent static review of `89b024b8ac787d053f8ec34596830cdb83595f6a` found no blocking defects. The isolated foundation is not connected to the sandbox: [Item Foundation](docs/m6-4b-item-foundation.md). Roadmap: M6.4b Item Foundation → M6.4c Unified Inventory → M6.4d Inventory UI → M6.5 UI/UX Foundation → M7 Player & Tools.
 
+M6.4c.1 adds an isolated headless unified inventory with shared budgets, exact bulk fractions and stable item slots; it does not change runtime collection or MSIM: [foundation](docs/m6-4c1-unified-inventory-foundation.md). Next: M6.4c.2 Runtime Integration & Persistence, M6.4c.3 Capacity Profiles & Minimal HUD, M6.4d Inventory UI, then M6.5 UI/UX Foundation including main menu and settings. Supply a visual reference with future specifications involving visible UI changes.
+
 Headless settled-rock lifecycle integration and limitations: [M4.5b.4a](docs/m4-5b4a-headless-lifecycle.md).
 Swing lifecycle integration and pending manual acceptance: [M4.5b.4b](docs/m4-5b4b-swing-lifecycle.md).
 Prospective settled-rock assembly support: [M4.5b.4c](docs/m4-5b4c-prospective-support.md).

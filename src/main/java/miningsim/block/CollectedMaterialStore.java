@@ -74,6 +74,24 @@ public final class CollectedMaterialStore {
     private long count;
 
     public long count() { return count; }
+    /** Add an exact batch, checking every aggregate before changing the store. */
+    void addBatch(Material material, OreComposition ore, long amount) {
+        if (amount <= 0) throw new IllegalArgumentException("Invalid amount");
+        var s = stacks.get(material);
+        long newCount = Math.addExact(count, amount);
+        long newStack = Math.addExact(s == null ? 0 : s.count, amount);
+        long newFraction = Math.addExact(s == null ? 0 : s.fractions.getOrDefault(ore, 0L), amount);
+        long[] totals = new long[OreId.values().length];
+        for (var c : ore.components()) {
+            int i = c.ore().ordinal();
+            totals[i] = Math.addExact(s == null ? 0 : s.totals[i], Math.multiplyExact(amount, (long) c.ppm()));
+        }
+        if (s == null) { s = new Stack(); stacks.put(material, s); }
+        s.fractions.put(ore, newFraction);
+        s.count = newStack;
+        count = newCount;
+        for (var c : ore.components()) s.totals[c.ore().ordinal()] = totals[c.ore().ordinal()];
+    }
     public int stackCount() { return stacks.size(); }
     public long count(Material material) { var s = stacks.get(material); return s == null ? 0 : s.count; }
     public long count(Material material, OreComposition ore) { var s = stacks.get(material); return s == null ? 0 : s.fractions.getOrDefault(ore, 0L); }
@@ -137,6 +155,19 @@ public final class CollectedMaterialStore {
     OreComposition firstFraction(Material material) {
         var s = stacks.get(material);
         return s == null ? null : s.fractions.firstKey();
+    }
+    long firstFractionCount(Material material) {
+        var s = stacks.get(material);
+        return s == null ? 0 : s.fractions.firstEntry().getValue();
+    }
+    void removeBatch(Material material, OreComposition ore, long amount) {
+        var s = stacks.get(material);
+        long n = s.fractions.get(ore);
+        if (amount <= 0 || amount > n) throw new IllegalArgumentException("Invalid amount");
+        if (amount == n) s.fractions.remove(ore); else s.fractions.put(ore, n - amount);
+        s.count -= amount; count -= amount;
+        for (var c : ore.components()) s.totals[c.ore().ordinal()] -= amount * c.ppm();
+        if (s.count == 0) stacks.remove(material);
     }
     boolean canRemove(Material material, OreComposition ore) {
         var s = stacks.get(material);

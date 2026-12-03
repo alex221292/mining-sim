@@ -4,6 +4,8 @@ M6.4a физические свойства материалов приняты 
 
 M6.4b Item Foundation принят по результатам независимого статического review коммита `89b024b8ac787d053f8ec34596830cdb83595f6a`, не выявившего блокирующих дефектов. Изолированная основа предметов не подключена к песочнице: [Item Foundation](docs/m6-4b-item-foundation_ru.md). Дорожная карта: M6.4b Item Foundation → M6.4c Unified Inventory → M6.4d Inventory UI → M6.5 UI/UX Foundation → M7 Player & Tools.
 
+M6.4c.1 добавляет изолированный headless-инвентарь с общими бюджетами, точными фракциями и стабильными предметными слотами без изменения runtime-сбора и MSIM: [основа](docs/m6-4c1-unified-inventory-foundation_ru.md). Далее: M6.4c.2 Runtime Integration & Persistence, M6.4c.3 Capacity Profiles & Minimal HUD, M6.4d Inventory UI, затем M6.5 UI/UX Foundation с главным меню и настройками. Для будущих ТЗ с видимыми изменениями интерфейса предусматривать визуальный референс.
+
 **M6.2c.1a — Brush Preview & Precision Editing** включает BRUSH и PEN, визуальный контур кисти и блочного инструмента и одноклеточный курсор MINING; инструменты приняты в составе M6.2c. Управление: [M6.2c.1a](docs/m6-2c1a-precision-editing_ru.md).
 
 **M6.2c.2 — Granular Displacement & Block Stabilization** добавляет ограниченное проталкивание цепочек, консервативный критерий гранулярной опоры, стабилизацию и повторное падение при изменении опоры. Смешанная область воды и гранул остаётся заблокированной. Исторические измерения и ограничения: [M6.2c.2](docs/m6-2c2-granular-stabilization_ru.md).

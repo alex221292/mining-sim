@@ -18,6 +18,7 @@ public final class ItemStack {
         this.quantity = quantity;
     }
     public ItemId itemId() { return definition.id(); }
+    public ItemDefinition definition() { return definition; }
     public int quantity() { return quantity; }
     @Override public boolean equals(Object other) {
         return other instanceof ItemStack stack && definition.equals(stack.definition) && quantity == stack.quantity;

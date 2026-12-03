@@ -19,9 +19,15 @@ public final class ItemInstance {
     }
     public long instanceId() { return instanceId; }
     public ItemId itemId() { return definition.id(); }
+    public ItemDefinition definition() { return definition; }
     public ItemState state() { return state; }
     public long baseMassMilligrams() { return definition.baseMassMilligrams(); }
     public long massMilligrams() { return definition.baseMassMilligrams(); }
     public long volumeMm3() { return definition.volumeMm3(); }
     public ItemInstance withState(ItemState newState) { return new ItemInstance(definition, instanceId, newState); }
+    @Override public boolean equals(Object other) {
+        return other instanceof ItemInstance item && instanceId == item.instanceId
+                && definition.equals(item.definition) && state.equals(item.state);
+    }
+    @Override public int hashCode() { return Objects.hash(instanceId, definition, state); }
 }
