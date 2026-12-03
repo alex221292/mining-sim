@@ -6,6 +6,23 @@ Batch insertion accepts the maximum integer quantity permitted by physical and s
 
 Snapshots copy the bulk fractions and ordered occupied slots and carry capacity and usage. Definitions, compositions and item state are immutable. Instance value equality includes ID, definition and state; ID uniqueness within one inventory is checked separately by ID alone. The mutable inventory is not thread-safe; its owner must serialize reads and mutations. Cross-inventory ownership and global IDs are not enforced. Runtime COLLECT/DUMP, world behavior and MSIM remain unchanged. No gameplay limits, UI, equipment, nested containers, or serialization are provided.
 
+## Acceptance and known limitations
+
+M6.4c.1 is accepted following independent static review of published implementation `a002bfa899b0ebc7b547803837f6dd7de5110b35`, which found no blocking defects. No functional fixes were required before integration. Manual GUI acceptance is not applicable to this headless milestone. The independent review was static; no test rerun by the reviewer is claimed.
+
+Free item slots are found by linear search, and duplicate instance IDs are checked by a linear scan. Physical and slot limits allow partial acceptance; aggregate overflow in `CollectedMaterialStore` rejects the entire batch. The exploratory microbenchmark below does not establish that the whole engine has no performance regression.
+
+## Requirements for M6.4c.2 (future work)
+
+- Restore exact item slot indices, including gaps; do not restore saved layouts using ordinary automatic stack filling.
+- Expose a compact bulk-material summary through `Inventory` without copying all ore fractions.
+- Transfer matter atomically between World and Inventory, and prevent capacity bypass through direct access to a mutable `CollectedMaterialStore`.
+- Preserve exact ore fractions and deterministic unloading order.
+- Enforce session-wide item identifier uniqueness and ownership, and save and restore allocator state.
+- Verify persistence of the inventory capacity configuration.
+
+These requirements are not implemented by M6.4c.1.
+
 ## Verification
 
 `gradlew.bat test --tests miningsim.block.InventoryTest` covers empty/limited/unlimited usage, shared budgets in both orders, slots, exact fractions, supported materials, stacks, instances, duplicate IDs, removals, stable indices, refused operations, snapshots, replay, boundaries, and scale including 50,000 cells and 10,000 compositions. `gradlew.bat test build` passed, including existing regression tests. GUI acceptance is not applicable and no GUI was launched.
