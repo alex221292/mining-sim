@@ -2,7 +2,7 @@
 
 M6.4a physical material properties were accepted by the user after manual acceptance passed 10/10; independent static review of commit `1f79a2f69b11dfd6b6849d505853c34d93833855` found no blocking defects. Physical properties and the prospective inventory/equipment roadmap: [M6.4a](docs/m6-4a-physical-material-properties.md).
 
-M6.4b introduces an isolated item foundation, not connected to the sandbox: [Item Foundation](docs/m6-4b-item-foundation.md). Roadmap: M6.4b Item Foundation → M6.4c Unified Inventory → M6.4d Inventory UI → M6.5 UI/UX Foundation → M7 Player & Tools.
+M6.4b Item Foundation is accepted after independent static review of `89b024b8ac787d053f8ec34596830cdb83595f6a` found no blocking defects. The isolated foundation is not connected to the sandbox: [Item Foundation](docs/m6-4b-item-foundation.md). Roadmap: M6.4b Item Foundation → M6.4c Unified Inventory → M6.4d Inventory UI → M6.5 UI/UX Foundation → M7 Player & Tools.
 
 Headless settled-rock lifecycle integration and limitations: [M4.5b.4a](docs/m4-5b4a-headless-lifecycle.md).
 Swing lifecycle integration and pending manual acceptance: [M4.5b.4b](docs/m4-5b4b-swing-lifecycle.md).

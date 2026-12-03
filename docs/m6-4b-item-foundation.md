@@ -14,6 +14,20 @@ M6.4c Unified Inventory will combine separate bulk and item sections under share
 
 Each individual must have exactly one logical owner: inventory, equipment, container, another item, world or installed equipment. Transfers must be atomic and preserve identity. Containers distinguish own mass, external volume and internal capacity; nesting must be bounded and forbid cycles, self-containment, double counting and artificial capacity increases. Future equipment includes clothing, protective uniforms, helmets, backpacks, respirators and filters, cylinders, breathing apparatus, headlamps and other protective equipment. Worn items count toward character load but not backpack internal volume. DUMP is bulk-only; dropping, placing, equipping and using ordinary items are separate operations. None of these systems is implemented here.
 
+### Requirements for M6.4c
+
+- `ItemInstance` identity is determined by `instanceId`, not Java object reference equality.
+- Preserve and restore allocator state, including exhaustion, as part of the future integration.
+- Serialize registry entries and state components in a deterministic order.
+- Enforce session-wide ID uniqueness and exactly one logical owner per individual item.
+- The closed set of component types remains an acceptable architectural limitation.
+
+These requirements are not implemented in M6.4b.
+
 ## Verification mapping
 
 `ItemFoundationTest` exercises A–M: IDs, definitions, registry, stack construction and split/merge, instances and allocation, durability, charge, composition, immutability, exact arithmetic and 10,000-item correctness. Existing suite covers N, including M6.4a, COLLECT/DUMP, ore, MSIM v6, cellular, fixed-block and historical M4 contracts. Scaling is a correctness test, not a benchmark. GUI acceptance is not applicable; no runtime, GUI, physics or save integration is introduced.
+
+## Acceptance
+
+M6.4b was accepted after independent static review of published implementation `89b024b8ac787d053f8ec34596830cdb83595f6a`; no blocking defects were found and no functional fixes were required. Manual GUI acceptance and a benchmark were not required for this headless, runtime-independent milestone.

@@ -2,7 +2,7 @@
 
 M6.4a физические свойства материалов приняты пользователем после успешной ручной приёмки 10/10; независимый статический review коммита `1f79a2f69b11dfd6b6849d505853c34d93833855` не выявил блокирующих дефектов. Физические свойства и будущая дорожная карта инвентаря и экипировки: [M6.4a](docs/m6-4a-physical-material-properties_ru.md).
 
-M6.4b добавляет изолированную основу предметов без подключения к песочнице: [Item Foundation](docs/m6-4b-item-foundation_ru.md). Дорожная карта: M6.4b Item Foundation → M6.4c Unified Inventory → M6.4d Inventory UI → M6.5 UI/UX Foundation → M7 Player & Tools.
+M6.4b Item Foundation принят по результатам независимого статического review коммита `89b024b8ac787d053f8ec34596830cdb83595f6a`, не выявившего блокирующих дефектов. Изолированная основа предметов не подключена к песочнице: [Item Foundation](docs/m6-4b-item-foundation_ru.md). Дорожная карта: M6.4b Item Foundation → M6.4c Unified Inventory → M6.4d Inventory UI → M6.5 UI/UX Foundation → M7 Player & Tools.
 
 **M6.2c.1a — Brush Preview & Precision Editing** включает BRUSH и PEN, визуальный контур кисти и блочного инструмента и одноклеточный курсор MINING; инструменты приняты в составе M6.2c. Управление: [M6.2c.1a](docs/m6-2c1a-precision-editing_ru.md).
 
