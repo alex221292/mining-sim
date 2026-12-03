@@ -19,6 +19,45 @@ class InventoryTest {
     static final OreComposition EMPTY = OreComposition.EMPTY;
     static OreComposition ore(int n) { return OreComposition.of(new OreComposition.Component(OreId.IRON, n), new OreComposition.Component(OreId.COPPER, 1)); }
 
+    @Test void compactViewPreservesSparseSlotsAndAggregatesWithoutFractions() {
+        var inv = new Inventory(InventoryCapacity.unlimitedCapacity(), REG);
+        inv.addStack(STACK, 1);
+        var lamp = new ItemInstance(REG, 10, LAMP.id(), new ItemState(List.of(new DurabilityState(4), new ChargeState(7))));
+        inv.addInstance(lamp);
+        inv.removeStack(0, 1);
+        for (int i = 1; i <= 10_000; i++) inv.addBulk(Material.STONE_GRIT, ore(i), 5);
+        var view = inv.view();
+        assertEquals(1, view.slots().getFirst().index());
+        assertEquals(lamp, view.slots().getFirst().instance());
+        var details = miningsim.app.InventoryPresentation.itemDetails(view.slots().getFirst());
+        assertTrue(details.contains("Durability: 4 / 10"));
+        assertTrue(details.contains("Charge: 7 / 20 mJ"));
+        assertEquals(1, view.bulk().stacks().size());
+        assertEquals(50_000, view.bulk().count());
+        assertEquals(inv.oreTotal(Material.STONE_GRIT, OreId.IRON), view.bulk().stacks().getFirst().oreTotals().get(OreId.IRON));
+        var bulkDetails = miningsim.app.InventoryPresentation.bulkDetails(view.bulk().stacks().getFirst());
+        assertTrue(bulkDetails.stream().anyMatch(line -> line.contains("Average Fe") && line.contains("theoretical")));
+        assertTrue(bulkDetails.stream().anyMatch(line -> line.contains("Average Cu")));
+        assertEquals(inv.usage(), view.usage());
+        assertThrows(UnsupportedOperationException.class, () -> view.slots().clear());
+        inv.removeInstance(1);
+        assertEquals(1, view.slots().size());
+    }
+
+    @Test void presentationUsesRealComponentsAndExactOreMass() {
+        var inv = new Inventory(InventoryCapacity.unlimitedCapacity(), REG);
+        var composition=OreComposition.of(new OreComposition.Component(OreId.IRON,100_000),new OreComposition.Component(OreId.GOLD,20));
+        inv.addBulk(Material.STONE_GRIT,composition,2);
+        var stack=inv.view().bulk().stacks().getFirst();
+        var details=miningsim.app.InventoryPresentation.bulkDetails(stack);
+        assertTrue(details.stream().anyMatch(line->line.contains("Average Fe 10%")));
+        assertTrue(details.stream().anyMatch(line->line.contains("Average Au 20 ppm")));
+        assertEquals(0,java.math.BigDecimal.valueOf(PhysicalMaterials.cellMassMg(Material.STONE_GRIT)).multiply(new java.math.BigDecimal("0.2")).compareTo(stack.componentMassMg(OreId.IRON)));
+        inv.addStack(STACK,1);
+        var item=miningsim.app.InventoryPresentation.itemDetails(inv.view().slots().getFirst());
+        assertTrue(item.stream().noneMatch(line->line.startsWith("Durability:") || line.startsWith("Charge:")));
+    }
+
     @Test void limitsSharedSlotsAndAtomicity() {
         var inv = inventory(3_200_000, 2_000_000, 1);
         assertEquals(0, inv.usage().totalMassMg());

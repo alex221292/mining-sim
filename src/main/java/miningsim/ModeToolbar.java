@@ -18,6 +18,7 @@ import miningsim.app.InteractionMode;
 final class ModeToolbar extends JPanel {
     private final EnumMap<InteractionMode, JToggleButton> buttons = new EnumMap<>(InteractionMode.class);
     private final JToggleButton dump;
+    private JToggleButton inventory;
 
     ModeToolbar(Consumer<InteractionMode> select, Runnable restoreFocus) {
         super(new FlowLayout(FlowLayout.CENTER, 8, 6));
@@ -28,6 +29,19 @@ final class ModeToolbar extends JPanel {
         addMode(group, InteractionMode.COLLECT, "F5", "F5 or G — COLLECT (fixed-block sessions)", select, restoreFocus);
         addMode(group, InteractionMode.DUMP, "F6", "F6 — DUMP (fixed-block sessions)", select, restoreFocus);
         dump = buttons.get(InteractionMode.DUMP);
+    }
+
+    void addInventory(Runnable toggle) {
+        inventory = button("INVENTORY", "I");
+        inventory.setIcon(new ToolIcon(ToolIcon.Shape.BACKPACK, 24));
+        inventory.setToolTipText("I — Inventory");
+        inventory.addActionListener(e -> toggle.run());
+        add(inventory);
+    }
+    void inventoryState(boolean open, boolean available) {
+        inventory.setSelected(open); inventory.setEnabled(available);
+        buttons.values().forEach(b -> b.setEnabled(!open));
+        if (!open) { buttons.get(InteractionMode.COLLECT).setEnabled(available); dump.setEnabled(available); }
     }
 
     private void addMode(ButtonGroup group, InteractionMode mode, String key, String tooltip,

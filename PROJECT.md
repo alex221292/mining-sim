@@ -1,12 +1,14 @@
 # Mining Sim — Project Specification
 
+M6.4c.3 introduces a read-only Inventory overlay using compact owner-thread snapshots; see [Inventory UI](docs/m6-4c3-inventory-ui.md). GUI acceptance remains pending.
+
 M6.4a physical material properties were accepted by the user after manual acceptance passed 10/10; independent static review of commit `1f79a2f69b11dfd6b6849d505853c34d93833855` found no blocking defects. Physical properties and the prospective inventory/equipment roadmap: [M6.4a](docs/m6-4a-physical-material-properties.md).
 
 M6.4b Item Foundation is accepted after independent static review of `89b024b8ac787d053f8ec34596830cdb83595f6a` found no blocking defects. Its isolated foundation was not connected to the sandbox at that milestone: [Item Foundation](docs/m6-4b-item-foundation.md).
 
 M6.4c.1 is accepted after independent static review of `a002bfa899b0ebc7b547803837f6dd7de5110b35` found no blocking defects. Its isolated headless unified inventory has shared budgets, exact bulk fractions and stable item slots; it did not itself change runtime collection or MSIM: [foundation and M6.4c.2 requirements](docs/m6-4c1-unified-inventory-foundation.md). Supply a visual reference with future specifications involving visible UI changes.
 
-**M6.4c.2 is ACCEPTED.** Independent static review of runtime, Inventory, MSIM v7 and relevant tests found no blocking defects; user manual acceptance passed **13/13**, with no visible UI changes observed. Functional coverage, measurements and limitations are documented in [M6.4c.2](docs/m6-4c2-inventory-runtime-persistence.md). Next: **M6.4c.3 — Inventory UI**.
+**M6.4c.2 is ACCEPTED.** Independent static review of runtime, Inventory, MSIM v7 and relevant tests found no blocking defects; user manual acceptance passed **13/13**, with no visible UI changes observed. Functional coverage, measurements and limitations are documented in [M6.4c.2](docs/m6-4c2-inventory-runtime-persistence.md).
 
 Headless settled-rock lifecycle integration and limitations: [M4.5b.4a](docs/m4-5b4a-headless-lifecycle.md).
 Swing lifecycle integration and pending manual acceptance: [M4.5b.4b](docs/m4-5b4b-swing-lifecycle.md).

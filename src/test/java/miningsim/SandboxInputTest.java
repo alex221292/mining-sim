@@ -13,6 +13,73 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Exercises the installed Swing listeners without opening a window or starting the timer. */
 class SandboxInputTest {
+    @Test void inventoryBarrierStopsInputAndRestoresPauseWithoutTicks() throws Exception {
+        onEdt(() -> {
+            for (boolean initiallyPaused : new boolean[]{false,true}) {
+                var s=sandbox(); var session=s.fixedSession();
+                if(initiallyPaused) key(s,KeyEvent.VK_SPACE,0);
+                key(s,KeyEvent.VK_G,0);
+                at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1);
+                key(s,KeyEvent.VK_I,0);
+                assertEquals(0,session.cellularTicks());
+                assertFalse(session.collectionController().active());
+                assertFalse(session.hasPendingCommands());
+                long revision=session.world().mutationRevision();
+                key(s,KeyEvent.VK_SPACE,0); key(s,KeyEvent.VK_N,0); key(s,KeyEvent.VK_2,0);
+                key(s,KeyEvent.VK_F1,0); key(s,KeyEvent.VK_C,0); key(s,KeyEvent.VK_F8,0);
+                at(s,MouseEvent.MOUSE_PRESSED,40,30,MouseEvent.BUTTON1);
+                at(s,MouseEvent.MOUSE_DRAGGED,41,30,MouseEvent.NOBUTTON);
+                assertEquals(revision,session.world().mutationRevision());
+                assertFalse(session.hasPendingCommands());
+                assertEquals(0,session.cellularTicks());
+                key(s,KeyEvent.VK_ESCAPE,0);
+                at(s,MouseEvent.MOUSE_DRAGGED,42,30,MouseEvent.NOBUTTON);
+                assertFalse(session.hasPendingCommands());
+                key(s,KeyEvent.VK_N,0);
+                assertEquals(initiallyPaused?1:0,session.cellularTicks());
+                key(s,KeyEvent.VK_SPACE,0);
+                key(s,KeyEvent.VK_N,0);
+                assertEquals(1,session.cellularTicks());
+            }
+        });
+    }
+    @Test void inventoryInterruptsEachModeAndBlocksToolbar() throws Exception {
+        onEdt(()-> {
+            for(var mode:miningsim.app.InteractionMode.values()) {
+                var s=sandbox(); var session=s.fixedSession();
+                session.inventory().addBulk(Material.SAND,miningsim.resource.OreComposition.EMPTY,10);
+                s.changeMode(mode);
+                if(mode==miningsim.app.InteractionMode.DUMP) s.dumpPalette().button(Material.SAND).doClick();
+                at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1);
+                key(s,KeyEvent.VK_I,0);
+                assertFalse(session.collectionController().active()); assertFalse(session.dumpController().active());
+                assertFalse(session.hasPendingCommands()); assertEquals(0,session.cellularTicks());
+                assertFalse(s.modeToolbar().button(miningsim.app.InteractionMode.EDIT).isEnabled());
+                s.modeToolbar().button(miningsim.app.InteractionMode.EDIT).doClick();
+                key(s,KeyEvent.VK_I,0);
+                assertTrue(s.modeToolbar().button(miningsim.app.InteractionMode.EDIT).isEnabled());
+                assertTrue(s.modeToolbar().button(mode).isSelected());
+                at(s,MouseEvent.MOUSE_DRAGGED,25,30,MouseEvent.NOBUTTON);
+                assertFalse(session.hasPendingCommands());
+            }
+        });
+    }
+    @Test void inventoryToolbarAndCloseButtonOperateWithoutTicks() throws Exception {
+        onEdt(()-> {
+            var s=sandbox(); var session=s.fixedSession();
+            var inventoryButton=java.util.Arrays.stream(s.modeToolbar().getComponents())
+                    .filter(c->c instanceof javax.swing.JToggleButton b && b.getToolTipText()!=null && b.getToolTipText().contains("Inventory"))
+                    .map(c->(javax.swing.JToggleButton)c).findFirst().orElseThrow();
+            inventoryButton.doClick(); assertTrue(inventoryButton.isSelected());
+            var overlay=(javax.swing.JPanel)s.getComponent(0);
+            var panel=(InventoryPanel)overlay.getComponent(0);
+            var header=(javax.swing.JPanel)panel.getComponent(0);
+            var close=java.util.Arrays.stream(header.getComponents()).filter(javax.swing.JButton.class::isInstance)
+                    .map(javax.swing.JButton.class::cast).findFirst().orElseThrow();
+            close.doClick(); assertFalse(inventoryButton.isSelected()); assertEquals(0,session.cellularTicks());
+            assertEquals(0,s.getComponentCount());
+        });
+    }
     private static Main.Sandbox sandbox() {
         return sandbox(8);
     }

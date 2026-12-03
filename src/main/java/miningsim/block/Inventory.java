@@ -25,6 +25,11 @@ public final class Inventory {
             CollectedMaterialStore.Snapshot bulk, List<Slot> slots) {
         public Snapshot { slots = List.copyOf(slots); }
     }
+    /** Owner-thread view for presentation; deliberately excludes individual ore fractions. */
+    public record View(InventoryCapacity capacity, InventoryUsage usage,
+            CollectedMaterialStore.Summary bulk, List<Slot> slots) {
+        public View { slots = List.copyOf(slots); }
+    }
     private final InventoryCapacity capacity;
     private final ItemRegistry registry;
     private final CollectedMaterialStore bulk = new CollectedMaterialStore();
@@ -43,6 +48,7 @@ public final class Inventory {
                 capacity.unlimited() ? OptionalLong.empty() : OptionalLong.of((long) capacity.itemSlots() - slots.size()));
     }
     public Snapshot snapshot() { return new Snapshot(capacity, usage(), bulk.snapshot(), new ArrayList<>(slots.values())); }
+    public View view() { return new View(capacity, usage(), bulk.summary(), new ArrayList<>(slots.values())); }
     /** Compact bulk totals without traversing or copying fractions. Owner thread only. */
     public CollectedMaterialStore.Summary bulkSummary() { return bulk.summary(); }
     public InventoryCapacity capacity() { return capacity; }
