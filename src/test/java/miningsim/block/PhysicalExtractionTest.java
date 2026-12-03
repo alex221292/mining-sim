@@ -155,7 +155,7 @@ class PhysicalExtractionTest {
             assertEquals(cells*120000,iron); assertEquals(cells*25000,copper);
             assertEquals(cells*80,silver); assertEquals(cells*12,gold);
             var out=new ByteArrayOutputStream(); FixedSessionIO.write(a,out);
-            assertEquals(6,java.nio.ByteBuffer.wrap(out.toByteArray()).getInt(4));
+            assertEquals(7,java.nio.ByteBuffer.wrap(out.toByteArray()).getInt(4));
             var loaded=FixedSessionIO.read(new ByteArrayInputStream(out.toByteArray())).fixed();
             equalWorlds(a,loaded);
             assertNotNull(loaded.blocks().blockAt(32,48-size));

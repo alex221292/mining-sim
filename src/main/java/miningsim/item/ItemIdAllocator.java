@@ -8,6 +8,14 @@ public final class ItemIdAllocator {
         if (first <= 0) throw new IllegalArgumentException("Nonpositive first ID");
         next = first;
     }
+    /** Zero represents exhaustion; a positive value is the next ID to issue. */
+    public long state() { return next; }
+    public static ItemIdAllocator restore(long state) {
+        if (state < 0) throw new IllegalArgumentException("Invalid allocator state");
+        var result = new ItemIdAllocator();
+        result.next = state;
+        return result;
+    }
     public long allocate() {
         if (next == 0) throw new ArithmeticException("Item IDs exhausted");
         long result = next;

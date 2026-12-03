@@ -119,7 +119,7 @@ class MaterialDumpTest {
             for(int i=0;i<50000;i++) {
                 var material=variant==2 && (i&1)==0?Material.MARBLE_GRIT:Material.GRANITE_GRIT;
                 var ore=variant==0?OreComposition.EMPTY:OreComposition.of(new OreComposition.Component(OreId.IRON,1+i%64));
-                s.collectedMaterials().add(material,ore);
+                assertEquals(Inventory.Status.SUCCESS,s.collectedMaterials().addBulk(material,ore,1).status());
             }
             var before=s.collectedMaterials().snapshot();
             for(int i=0;i<50000;i++) {

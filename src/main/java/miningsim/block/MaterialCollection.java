@@ -6,11 +6,11 @@ import miningsim.world.World;
 
 /** Atomic single-cell transfer, called only on the fixed session's owner thread. */
 public final class MaterialCollection {
-    public enum Result { COLLECTED, OUT_OF_BOUNDS, UNSUPPORTED, OWNED, OVERFLOW, OBSERVER_ATTACHED }
+    public enum Result { COLLECTED, OUT_OF_BOUNDS, UNSUPPORTED, OWNED, OVERFLOW, OBSERVER_ATTACHED, NO_MASS, NO_VOLUME }
     private final World world;
     private final FixedBlockWorld blocks;
-    private final CollectedMaterialStore store;
-    MaterialCollection(World world, FixedBlockWorld blocks, CollectedMaterialStore store) {
+    private final Inventory store;
+    MaterialCollection(World world, FixedBlockWorld blocks, Inventory store) {
         this.world = Objects.requireNonNull(world); this.blocks = Objects.requireNonNull(blocks); this.store = Objects.requireNonNull(store);
     }
     public Result collect(int x, int y) {
@@ -20,9 +20,12 @@ public final class MaterialCollection {
         if (blocks.blockAt(x, y) != null) return Result.OWNED;
         if (world.hasChangeSink()) return Result.OBSERVER_ATTACHED;
         var ore = world.gritOre(x, y);
-        if (world.mutationRevision() == Long.MAX_VALUE || !store.canAdd(material, ore)) return Result.OVERFLOW;
+        if (world.mutationRevision() == Long.MAX_VALUE) return Result.OVERFLOW;
         // No callback can run between these publications; JVM-fatal failures are not recoverable.
-        store.add(material, ore);
+        var result = store.addBulk(material, ore, 1);
+        if (result.status() != Inventory.Status.SUCCESS) return switch (result.status()) {
+            case NO_MASS -> Result.NO_MASS; case NO_VOLUME -> Result.NO_VOLUME; default -> Result.OVERFLOW;
+        };
         world.set(x, y, Material.AIR);
         return Result.COLLECTED;
     }

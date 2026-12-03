@@ -41,6 +41,13 @@ tasks.register('inventoryBenchmark', JavaExec) {
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
 }
 
+tasks.register('inventoryPersistenceBenchmark', JavaExec) {
+    group = 'verification'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'miningsim.block.InventoryPersistenceBenchmark'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+
 tasks.register('atomicGranularBenchmark', JavaExec) {
     group = 'verification'
     classpath = sourceSets.main.runtimeClasspath

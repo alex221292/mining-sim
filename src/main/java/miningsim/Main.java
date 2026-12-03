@@ -368,7 +368,7 @@ public final class Main {
                     if(snapshot!=null) snapshot.write(path);
                     else WorldIO.write(world, path);
                 } else {
-                    if ((fixed!=null && (fixed.blocks().size()>0 || fixed.collectedMaterials().count()>0) || session!=null && SandboxSessionFactory.losesLifecycleState(session)) && !confirmReplacement(
+                    if ((fixed!=null && fixedHasPersistentContent(fixed) || session!=null && SandboxSessionFactory.losesLifecycleState(session)) && !confirmReplacement(
                             "Loading replaces the current session, including any collected material. Continue?", "Replace current session")) return;
                     var prepared=FixedSessionIO.read(path); World loaded=prepared.world(); var nextFixed=prepared.fixed();
                     InteractiveSession nextSession=prepared.legacy()?new InteractiveSession(loaded,null,diagnostics,false):null;
@@ -400,13 +400,23 @@ public final class Main {
         private boolean confirmReplacement(String message,String title) {
             return replacementConfirmation!=null?replacementConfirmation.test(message,title):JOptionPane.showConfirmDialog(this,message,title,JOptionPane.YES_NO_OPTION,JOptionPane.WARNING_MESSAGE)==JOptionPane.YES_OPTION;
         }
+        private boolean fixedHasPersistentContent(FixedBlockSession target) {
+            boolean[] hasContent = new boolean[1];
+            fixedTickOwner.tick(() -> hasContent[0] = target.blocks().size()>0 || target.inventory().count()>0 || target.inventory().usage().occupiedSlots()>0);
+            return hasContent[0];
+        }
         private void resetWorld() {
             boolean running=timer.isRunning(); timer.stop(); endInteractionForDialog();
             try {
-                if(fixed!=null && fixed.collectedMaterials().count()>0 && !confirmReplacement(
+                if(fixed!=null && fixedHasInventoryContent(fixed) && !confirmReplacement(
                         "Clear the world and discard collected material?", "Clear world")) return;
                 replaceWithEmptyWorld();
             } finally { previous=System.nanoTime(); accumulator=0; if(running) timer.start(); requestFocusInWindow(); repaint(); }
+        }
+        private boolean fixedHasInventoryContent(FixedBlockSession target) {
+            boolean[] hasContent = new boolean[1];
+            fixedTickOwner.tick(() -> hasContent[0] = target.inventory().count()>0 || target.inventory().usage().occupiedSlots()>0);
+            return hasContent[0];
         }
         private void replaceWithEmptyWorld() {
             boolean paused=control.paused();

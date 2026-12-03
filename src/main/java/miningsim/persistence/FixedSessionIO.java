@@ -12,10 +12,13 @@ import miningsim.world.Material;
 import miningsim.world.World;
 import miningsim.resource.OreComposition;
 import miningsim.resource.OreId;
+import miningsim.item.*;
+import miningsim.block.Inventory;
+import miningsim.block.InventoryCapacity;
 
-/** MSIM v6 fixed-block sessions; reads v2–v5 and delegates v1 to WorldIO. Streams remain caller-owned. */
+/** MSIM v7 fixed-block sessions; historical readers remain available. Streams remain caller-owned. */
 public final class FixedSessionIO {
-    private static final int MAGIC=0x4d53494d, VERSION=6;
+    private static final int MAGIC=0x4d53494d, VERSION=7;
     private static int rockCode(Material m) {
         return switch(m) { case STONE -> 0; case GRANITE -> 1; case LIMESTONE -> 2; case MARBLE -> 3; default -> throw new IllegalArgumentException("Invalid rock material"); };
     }
@@ -69,7 +72,10 @@ public final class FixedSessionIO {
             var ore=w.gritOre(x,y);
             if(!ore.components().isEmpty()) { out.writeInt(y*w.width()+x); out.writeInt(palette.get(ore)); }
         }
-        var storage=session.collectedMaterials().snapshot();
+        var inv=session.inventory().snapshot();
+        var cap=inv.capacity();
+        out.writeByte(cap.unlimited()?0:1); out.writeLong(cap.massMg()); out.writeLong(cap.volumeMm3()); out.writeInt(cap.itemSlots());
+        var storage=inv.bulk();
         out.writeInt(storage.stacks().size());
         for(var stack:storage.stacks()) {
             out.writeByte(stack.material().id()); out.writeInt(stack.fractions().size());
@@ -77,6 +83,20 @@ public final class FixedSessionIO {
                 out.writeByte(fraction.composition().components().size());
                 for(var component:fraction.composition().components()) { out.writeByte(component.ore().id()); out.writeInt(component.ppm()); }
                 out.writeLong(fraction.count());
+            }
+        }
+        out.writeLong(session.itemAllocatorState());
+        out.writeInt(inv.slots().size());
+        for(var slot:inv.slots()) {
+            out.writeInt(slot.index());
+            if(slot.stack()!=null) {
+                out.writeByte(1); out.writeUTF(slot.stack().itemId().value()); out.writeInt(slot.stack().quantity());
+            } else {
+                var item=slot.instance(); out.writeByte(2); out.writeUTF(item.itemId().value()); out.writeLong(item.instanceId());
+                var durability=item.state().get(DurabilityState.class); var charge=item.state().get(ChargeState.class);
+                out.writeByte((durability.isPresent()?1:0)+(charge.isPresent()?1:0));
+                if(durability.isPresent()) { out.writeByte(1); out.writeInt(durability.get().remaining()); }
+                if(charge.isPresent()) { out.writeByte(2); out.writeLong(charge.get().millijoules()); }
             }
         }
         out.flush(); var raw=new DataOutputStream(output); raw.writeInt((int)crc.getValue()); raw.flush();
@@ -93,14 +113,15 @@ public final class FixedSessionIO {
         private Snapshot(byte[] bytes) { this.bytes=bytes; }
         public void write(Path path) throws IOException { writeAtomically(path,out->out.write(bytes)); }
     }
-    public static Loaded read(InputStream source) throws IOException {
+    public static Loaded read(InputStream source) throws IOException { return read(source,new ItemRegistry(java.util.List.of())); }
+    public static Loaded read(InputStream source, ItemRegistry registry) throws IOException {
         var input=source instanceof BufferedInputStream b?b:new BufferedInputStream(source);
         input.mark(8); var header=new DataInputStream(input);
         try {
             if(header.readInt()!=MAGIC) throw new IOException("Invalid MSIM magic");
             int version=header.readInt(); input.reset();
             if(version==1) { var world=WorldIO.read(input); return new Loaded(world,null); }
-            if(version!=2 && version!=3 && version!=4 && version!=5 && version!=VERSION) throw new IOException("Unsupported MSIM version: "+version);
+            if(version!=2 && version!=3 && version!=4 && version!=5 && version!=6 && version!=VERSION) throw new IOException("Unsupported MSIM version: "+version);
             var crc=new CRC32(); var in=new DataInputStream(new CheckedInputStream(input,crc));
             in.readInt(); in.readInt(); int width=in.readInt(),height=in.readInt(),mode=in.readInt(),size=in.readInt(),count=in.readInt(); long nextId=in.readLong();
             dimensions(width,height);
@@ -171,7 +192,13 @@ public final class FixedSessionIO {
                 for(boolean value:used) if(!value) throw new IOException("Unused grit palette entry");
             }
             // This session remains private until every record and the CRC have been validated.
-            var session=new FixedBlockSession(world,12345,size);
+            InventoryCapacity capacity=InventoryCapacity.unlimitedCapacity();
+            if(version>=7) {
+                int profile=in.readUnsignedByte(); long mass=in.readLong(),volume=in.readLong(); int slots=in.readInt();
+                try { if(profile>1) throw new IllegalArgumentException("Invalid profile"); capacity=new InventoryCapacity(profile==0,mass,volume,slots); }
+                catch(IllegalArgumentException ex) { throw new IOException("Invalid inventory capacity",ex); }
+            }
+            var inventory=new Inventory(capacity,registry);
             if(version>=6) {
                 int stacks=in.readInt();
                 if(stacks<0 || stacks>7) throw new IOException("Invalid collected stack count");
@@ -189,14 +216,42 @@ public final class FixedSessionIO {
                         var components=new OreComposition.Component[n];
                         try {
                             for(int k=0;k<n;k++) components[k]=new OreComposition.Component(OreId.fromId(in.readUnsignedByte()),in.readInt());
-                            session.collectedMaterials().restoreFraction(material,OreComposition.of(components),in.readLong());
+                            inventory.restoreFraction(material,OreComposition.of(components),in.readLong());
                         } catch(IllegalArgumentException | ArithmeticException | NullPointerException ex) { throw new IOException("Invalid collected fraction",ex); }
                     }
                 }
             }
+            long allocator=1;
+            if(version>=7) {
+                allocator=in.readLong(); int slotCount=in.readInt();
+                if(allocator<0 || slotCount<0 || (!capacity.unlimited() && slotCount>capacity.itemSlots())) throw new IOException("Invalid item section size or allocator");
+                var slots=new ArrayList<Inventory.Slot>();
+                try {
+                    for(int i=0;i<slotCount;i++) {
+                        int index=in.readInt(),type=in.readUnsignedByte(); var id=new ItemId(in.readUTF());
+                        if(type==1) slots.add(new Inventory.Slot(index,new ItemStack(registry,id,in.readInt()),null));
+                        else if(type==2) {
+                            long instance=in.readLong(); int components=in.readUnsignedByte();
+                            if(components>2) throw new IllegalArgumentException("Invalid components");
+                            var states=new ArrayList<ItemStateComponent>();
+                            for(int j=0;j<components;j++) {
+                                int kind=in.readUnsignedByte();
+                                if(kind==1) states.add(new DurabilityState(in.readInt()));
+                                else if(kind==2) states.add(new ChargeState(in.readLong()));
+                                else throw new IllegalArgumentException("Unknown component");
+                            }
+                            slots.add(new Inventory.Slot(index,null,new ItemInstance(registry,instance,id,new ItemState(states))));
+                        } else throw new IllegalArgumentException("Invalid item type");
+                    }
+                    inventory.restoreSlots(slots);
+                } catch(IllegalArgumentException | ArithmeticException | NullPointerException ex) { throw new IOException("Invalid inventory",ex); }
+            }
             long actual=crc.getValue(); var raw=new DataInputStream(input); long expected=Integer.toUnsignedLong(raw.readInt());
             if(actual!=expected) throw new IOException("MSIM checksum mismatch");
             if(raw.read()!=-1) throw new IOException("Unexpected trailing data after MSIM checksum");
+            FixedBlockSession session;
+            try { session=FixedBlockSession.restore(world,12345,size,inventory,allocator); }
+            catch(IllegalArgumentException | IllegalStateException ex) { throw new IOException("Invalid inventory allocator",ex); }
             try { session.blocks().restoreState(new FixedBlockWorld.SavedState(nextId,records)); }
             catch(IllegalArgumentException | IllegalStateException ex) { throw new IOException("Invalid fixed-block state: "+ex.getMessage(),ex); }
             // Mouse strokes do not survive session replacement; release their temporary pins.
@@ -205,6 +260,9 @@ public final class FixedSessionIO {
         } catch(EOFException ex) { throw new IOException("Truncated MSIM file",ex); }
     }
     public static Loaded read(Path path) throws IOException { try(var in=Files.newInputStream(path)) { return read(in); } }
+    public static Loaded read(Path path, ItemRegistry registry) throws IOException {
+        try (var in=Files.newInputStream(path)) { return read(in,registry); }
+    }
     /** An unsupported atomic replacement fails rather than risking an existing save. */
     public static void write(FixedBlockSession session,Path path) throws IOException {
         writeAtomically(path,out->write(session,out));

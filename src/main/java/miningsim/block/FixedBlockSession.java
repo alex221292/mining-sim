@@ -11,7 +11,8 @@ public final class FixedBlockSession {
     private final FixedBlockWorld blocks;
     private final Simulation simulation;
     private final Mining mining;
-    private final CollectedMaterialStore collected = new CollectedMaterialStore();
+    private final Inventory inventory;
+    private miningsim.item.ItemIdAllocator itemIds = new miningsim.item.ItemIdAllocator();
     private final MaterialCollection collection;
     private final CollectionController collectionController;
     private final MaterialDump dump;
@@ -19,11 +20,28 @@ public final class FixedBlockSession {
     private final ArrayDeque<Runnable> commands=new ArrayDeque<>();
     private long cellularTicks;
     public FixedBlockSession(World world,long seed) { this(world,seed,FixedBlockWorld.DEFAULT_BLOCK_SIZE); }
-    public FixedBlockSession(World world,long seed,int rockBlockSizeCells) { this.world=world; blocks=new FixedBlockWorld(world,rockBlockSizeCells); simulation=new Simulation(world,seed); mining=new Mining(blocks,world); collection=new MaterialCollection(world,blocks,collected); collectionController=new CollectionController(collection); dump=new MaterialDump(world,blocks,collected); dumpController=new DumpController(dump); }
+    public FixedBlockSession(World world,long seed,int rockBlockSizeCells) { this(world,seed,rockBlockSizeCells,new Inventory(InventoryCapacity.unlimitedCapacity(),new miningsim.item.ItemRegistry(java.util.List.of()))); }
+    public FixedBlockSession(World world,long seed,int rockBlockSizeCells,Inventory inventory) { this(world,seed,rockBlockSizeCells,inventory,1); }
+    private FixedBlockSession(World world,long seed,int rockBlockSizeCells,Inventory inventory,long allocatorState) {
+        this.world=java.util.Objects.requireNonNull(world); this.inventory=java.util.Objects.requireNonNull(inventory);
+        itemIds=miningsim.item.ItemIdAllocator.restore(allocatorState);
+        blocks=new FixedBlockWorld(world,rockBlockSizeCells); simulation=new Simulation(world,seed); mining=new Mining(blocks,world);
+        collection=new MaterialCollection(world,blocks,inventory); collectionController=new CollectionController(collection);
+        dump=new MaterialDump(world,blocks,inventory); dumpController=new DumpController(dump);
+        inventory.bindInstanceAdmission(id -> itemIds.state()==0 || id<itemIds.state());
+    }
     public World world() { return world; }
     public FixedBlockWorld blocks() { return blocks; }
     public Mining mining() { return mining; }
-    public CollectedMaterialStore collectedMaterials() { return collected; }
+    public Inventory inventory() { return inventory; }
+    public long itemAllocatorState() { return itemIds.state(); }
+    public long allocateItemId() { return itemIds.allocate(); }
+    /** Construct a new session from validated inventory data and an allocator checkpoint. */
+    public static FixedBlockSession restore(World world, long seed, int blockSize, Inventory inventory, long state) {
+        if (!inventory.allocatedInstanceIdsFit(state)) throw new IllegalArgumentException("Allocator precedes an owned ID");
+        return new FixedBlockSession(world, seed, blockSize, inventory, state);
+    }
+    public Inventory collectedMaterials() { return inventory; }
     public MaterialCollection collection() { return collection; }
     public CollectionController collectionController() { return collectionController; }
     public MaterialDump dump() { return dump; }

@@ -158,4 +158,42 @@ class InventoryTest {
         assertEquals(before, inv.snapshot());
         assertThrows(UnsupportedOperationException.class, () -> before.bulk().stacks().getFirst().fractions().clear());
     }
+    @Test void restorationPreservesSparseUnmergedSlotsAndRejectsInvalidData() {
+        var empty = new Inventory(InventoryCapacity.unlimitedCapacity(), REG).snapshot().bulk();
+        var stack = new miningsim.item.ItemStack(REG, STACK.id(), 1);
+        var instance = new ItemInstance(REG, 10, LAMP.id(), LAMP.initialState());
+        var slots = List.of(new Inventory.Slot(2, stack, null), new Inventory.Slot(4, stack, null),
+                new Inventory.Slot(5, null, instance));
+        var inv = Inventory.restore(InventoryCapacity.limited(10_000, 10_000, 6), REG, empty, slots);
+        assertEquals(slots, inv.snapshot().slots());
+        assertEquals(700, inv.usage().itemMassMg());
+        assertThrows(IllegalArgumentException.class, () -> Inventory.restore(InventoryCapacity.limited(10_000, 10_000, 5), REG, empty, slots));
+        assertThrows(IllegalArgumentException.class, () -> Inventory.restore(InventoryCapacity.unlimitedCapacity(), REG, empty,
+                List.of(new Inventory.Slot(1, null, instance), new Inventory.Slot(2, null, instance))));
+        assertThrows(IllegalArgumentException.class, () -> Inventory.restore(InventoryCapacity.unlimitedCapacity(), REG, empty,
+                List.of(new Inventory.Slot(1, stack, null), new Inventory.Slot(1, stack, null))));
+        var source = new Inventory(InventoryCapacity.unlimitedCapacity(), REG);
+        source.addBulk(Material.GRANITE_GRIT, ore(3), 5);
+        source.addBulk(Material.GRANITE_GRIT, ore(4), 7);
+        var original = source.snapshot().bulk();
+        var restored = Inventory.restore(InventoryCapacity.unlimitedCapacity(), REG, original, slots);
+        assertEquals(original, restored.snapshot().bulk());
+        assertEquals(12, restored.bulkSummary().count());
+        assertThrows(IllegalArgumentException.class, () -> Inventory.restore(InventoryCapacity.limited(1, 1, 10), REG, original, slots));
+        var fraction = original.stacks().getFirst().fractions().getFirst();
+        var duplicate = new CollectedMaterialStore.StackSnapshot(Material.GRANITE_GRIT, 10,
+                List.of(fraction, fraction), java.util.Map.of());
+        assertThrows(IllegalArgumentException.class, () -> Inventory.restore(InventoryCapacity.unlimitedCapacity(), REG,
+                new CollectedMaterialStore.Snapshot(10, List.of(duplicate)), List.of()));
+    }
+    @Test void allocatorStatePersistsIssuedAndExhaustedValues() {
+        var allocator = new ItemIdAllocator();
+        assertEquals(1, allocator.allocate());
+        assertEquals(2, ItemIdAllocator.restore(allocator.state()).allocate());
+        var last = new ItemIdAllocator(Long.MAX_VALUE);
+        assertEquals(Long.MAX_VALUE, last.allocate());
+        assertEquals(0, last.state());
+        assertThrows(ArithmeticException.class, () -> ItemIdAllocator.restore(last.state()).allocate());
+        assertThrows(IllegalArgumentException.class, () -> ItemIdAllocator.restore(-1));
+    }
 }

@@ -45,12 +45,12 @@ class MaterialCollectionTest {
         for(int i=0;i<4;i++) assertEquals(n[i],store.count(Material.GRANITE_GRIT,ore(ppm[i])));
         assertEquals(4992000,store.oreTotal(Material.GRANITE_GRIT,OreId.IRON));
         assertEquals(15600,store.averagePpm(Material.GRANITE_GRIT,OreId.IRON));
-        assertThrows(UnsupportedOperationException.class,()->snapshot.stacks().clear());
+        assertThrows(UnsupportedOperationException.class,()->snapshot.bulk().stacks().clear());
         collect(s,0,0,Material.GRANITE_GRIT,OreComposition.EMPTY);
-        assertEquals(320,snapshot.count()); assertEquals(4,snapshot.stacks().getFirst().fractions().size());
+        assertEquals(320,snapshot.bulk().count()); assertEquals(4,snapshot.bulk().stacks().getFirst().fractions().size());
         assertEquals(4992000.0/321,store.averagePpm(Material.GRANITE_GRIT,OreId.IRON));
         assertEquals(0,store.averagePpm(Material.SAND,OreId.IRON));
-        store.clear(); assertEquals(0,store.count()); assertEquals(320,snapshot.count());
+        store.clearBulk(); assertEquals(0,store.count()); assertEquals(320,snapshot.bulk().count());
     }
     @Test void miningAllRocks() {
         var rocks=new Material[]{Material.STONE,Material.GRANITE,Material.LIMESTONE,Material.MARBLE};
@@ -104,7 +104,8 @@ class MaterialCollectionTest {
     }
     @Test void overflowDoesNotMutateWorldOrStore() throws Exception {
         var s=session(8,9); var store=s.collectedMaterials();
-        var field=CollectedMaterialStore.class.getDeclaredField("count"); field.setAccessible(true); field.setLong(store,Long.MAX_VALUE);
+        var bf=Inventory.class.getDeclaredField("bulk"); bf.setAccessible(true);
+        var field=CollectedMaterialStore.class.getDeclaredField("count"); field.setAccessible(true); field.setLong(bf.get(store),Long.MAX_VALUE);
         s.world().set(0,0,Material.STONE_GRIT); s.world().setGritOre(0,0,ore(123));
         var before=store.snapshot();
         assertEquals(MaterialCollection.Result.OVERFLOW,s.collection().collect(0,0));
@@ -123,7 +124,7 @@ class MaterialCollectionTest {
         assertEquals(15,a.collectedMaterials().oreTotal(Material.MARBLE_GRIT,OreId.IRON));
         assertEquals(3.75,a.collectedMaterials().averagePpm(Material.MARBLE_GRIT,OreId.IRON));
         assertEquals(4,a.collectedMaterials().oreTotal(Material.MARBLE_GRIT,OreId.GOLD));
-        a.collectedMaterials().clear(); assertEquals(4,b.collectedMaterials().count());
+        a.collectedMaterials().clearBulk(); assertEquals(4,b.collectedMaterials().count());
     }
     @Test void attachedObserverIsRejectedWithoutMutation() {
         var s=session(8,9); s.world().set(0,0,Material.GRANITE_GRIT); s.world().setGritOre(0,0,ore(99));
@@ -138,7 +139,8 @@ class MaterialCollectionTest {
     @Test void componentTotalOverflowIsAtomic() throws Exception {
         var s=session(8,9); collect(s,0,0,Material.STONE_GRIT,ore(1));
         var stacksField=CollectedMaterialStore.class.getDeclaredField("stacks"); stacksField.setAccessible(true);
-        var stacks=(java.util.Map<?,?>)stacksField.get(s.collectedMaterials()); var stack=stacks.get(Material.STONE_GRIT);
+        var bf=Inventory.class.getDeclaredField("bulk"); bf.setAccessible(true);
+        var stacks=(java.util.Map<?,?>)stacksField.get(bf.get(s.collectedMaterials())); var stack=stacks.get(Material.STONE_GRIT);
         var totalsField=stack.getClass().getDeclaredField("totals"); totalsField.setAccessible(true);
         ((long[])totalsField.get(stack))[OreId.IRON.ordinal()]=Long.MAX_VALUE;
         s.world().set(0,0,Material.STONE_GRIT); s.world().setGritOre(0,0,ore(1));
@@ -202,7 +204,7 @@ class MaterialCollectionTest {
                 long expected=0; for(var composition:compositions) expected+=(long)cells*composition.ppm(id);
                 assertEquals(expected,store.oreTotal(Material.GRANITE_GRIT,id));
             }
-            assertEquals(compositions.length,store.snapshot().stacks().getFirst().fractions().size());
+            assertEquals(compositions.length,store.snapshot().bulk().stacks().getFirst().fractions().size());
         }
     }
     private static long worldCount(World world,Material material) {
@@ -276,7 +278,7 @@ class MaterialCollectionTest {
         var s=session(8,9); var low=mixed(5000,100,10,1); var high=mixed(25000,80,5,2);
         collect(s,0,0,Material.GRANITE_GRIT,low); collect(s,0,0,Material.GRANITE_GRIT,high);
         collect(s,0,0,Material.GRANITE_GRIT,high); collect(s,0,0,Material.MARBLE_GRIT,ore(1));
-        var snap=s.collectedMaterials().snapshot(); var stack=snap.stacks().getFirst();
+        var snap=s.collectedMaterials().snapshot(); var stack=snap.bulk().stacks().getFirst();
         assertEquals(2,stack.fractions().stream().filter(f->f.composition().ppm(OreId.IRON)>=20000).mapToLong(CollectedMaterialStore.Fraction::count).sum());
         assertThrows(UnsupportedOperationException.class,()->stack.fractions().clear());
         assertThrows(UnsupportedOperationException.class,()->stack.oreTotals().clear());
@@ -289,7 +291,8 @@ class MaterialCollectionTest {
         for(boolean fraction:new boolean[]{false,true}) {
             var s=session(8,9); collect(s,0,0,Material.STONE_GRIT,ore(1));
             var sf=CollectedMaterialStore.class.getDeclaredField("stacks"); sf.setAccessible(true);
-            var stack=((Map<?,?>)sf.get(s.collectedMaterials())).get(Material.STONE_GRIT);
+            var bf=Inventory.class.getDeclaredField("bulk"); bf.setAccessible(true);
+            var stack=((Map<?,?>)sf.get(bf.get(s.collectedMaterials()))).get(Material.STONE_GRIT);
             var field=stack.getClass().getDeclaredField(fraction?"fractions":"count"); field.setAccessible(true);
             if(fraction) {
                 @SuppressWarnings("unchecked") var fractions=(Map<OreComposition,Long>)field.get(stack);

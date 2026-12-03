@@ -30,6 +30,7 @@ public final class Inventory {
     private final CollectedMaterialStore bulk = new CollectedMaterialStore();
     private final NavigableMap<Integer, Slot> slots = new TreeMap<>();
     private long bulkMass, bulkVolume, itemMass, itemVolume;
+    private java.util.function.LongPredicate instanceAdmission;
 
     public Inventory(InventoryCapacity capacity, ItemRegistry registry) {
         this.capacity = java.util.Objects.requireNonNull(capacity);
@@ -42,6 +43,95 @@ public final class Inventory {
                 capacity.unlimited() ? OptionalLong.empty() : OptionalLong.of((long) capacity.itemSlots() - slots.size()));
     }
     public Snapshot snapshot() { return new Snapshot(capacity, usage(), bulk.snapshot(), new ArrayList<>(slots.values())); }
+    /** Compact bulk totals without traversing or copying fractions. Owner thread only. */
+    public CollectedMaterialStore.Summary bulkSummary() { return bulk.summary(); }
+    public InventoryCapacity capacity() { return capacity; }
+    public ItemRegistry registry() { return registry; }
+    boolean allocatedInstanceIdsFit(long state) {
+        for (var slot : slots.values())
+            if (slot.instance()!=null && state!=0 && slot.instance().instanceId()>=state) return false;
+        return true;
+    }
+    void bindInstanceAdmission(java.util.function.LongPredicate admission) {
+        if (instanceAdmission != null) throw new IllegalStateException("Inventory already belongs to a session");
+        for (var slot : slots.values()) if (slot.instance() != null && !admission.test(slot.instance().instanceId()))
+            throw new IllegalArgumentException("Unallocated instance ID");
+        instanceAdmission = java.util.Objects.requireNonNull(admission);
+    }
+    /** Owner-thread lookup used by single-cell transfers; no fraction snapshot is created. */
+    public long bulkCount(Material material) { return material == null ? 0 : bulk.count(material); }
+    OreComposition firstBulkFraction(Material material) { return bulk.firstFraction(material); }
+    public long count() { return bulk.count(); }
+    public long count(Material material) { return bulk.count(material); }
+    public long count(Material material, OreComposition ore) { return bulk.count(material, ore); }
+    public int stackCount() { return bulk.stackCount(); }
+    public int fractionCount(Material material) { return bulk.fractionCount(material); }
+    public long oreTotal(Material material, miningsim.resource.OreId ore) { return bulk.oreTotal(material, ore); }
+    public double averagePpm(Material material, miningsim.resource.OreId ore) { return bulk.averagePpm(material, ore); }
+    public CollectedMaterialStore.Summary summary() { return bulk.summary(); }
+    /** Compatibility helper for owner-thread bulk population; all capacity checks still apply. */
+    public void restoreFraction(Material material, OreComposition ore, long amount) {
+        if (material == null || ore == null || amount <= 0 || !(material == Material.SAND || material == Material.GRAVEL || material == Material.SOIL || material.isGrit())
+                || !material.isGrit() && !ore.components().isEmpty() || bulk.count(material, ore) != 0
+                || amount > massRoom() / PhysicalMaterials.cellMassMg(material)
+                || amount > volumeRoom() / PhysicalMaterials.CELL_VOLUME_MM3)
+            throw new IllegalArgumentException("Invalid or unrepresentable fraction");
+        if (addBulk(material, ore, amount).status() != Status.SUCCESS) throw new IllegalArgumentException("Invalid or unrepresentable fraction");
+    }
+    public void clearBulk() { bulk.clear(); bulkMass = 0; bulkVolume = 0; }
+    void removeFirstBulkCell(Material material, OreComposition ore) {
+        bulk.remove(material, ore);
+        bulkMass -= PhysicalMaterials.cellMassMg(material);
+        bulkVolume -= PhysicalMaterials.CELL_VOLUME_MM3;
+    }
+    /** Restore into an unpublished inventory; validates every record and ignores derived snapshot totals. */
+    public static Inventory restore(InventoryCapacity capacity, ItemRegistry registry,
+            CollectedMaterialStore.Snapshot savedBulk, List<Slot> savedSlots) {
+        var result = new Inventory(capacity, registry);
+        java.util.Objects.requireNonNull(savedBulk);
+        java.util.Objects.requireNonNull(savedSlots);
+        var materials = new java.util.HashSet<Material>();
+        for (var stack : savedBulk.stacks()) {
+            if (stack == null || stack.material() == null || !materials.add(stack.material()) || stack.fractions().isEmpty())
+                throw new IllegalArgumentException("Invalid bulk stack");
+            var fractions = new java.util.HashSet<OreComposition>();
+            for (var fraction : stack.fractions()) {
+                if (fraction == null || fraction.composition() == null || fraction.count() <= 0 || !fractions.add(fraction.composition()))
+                    throw new IllegalArgumentException("Invalid bulk fraction");
+                var added = result.addBulk(stack.material(), fraction.composition(), fraction.count());
+                if (added.status() != Status.SUCCESS) throw new IllegalArgumentException("Bulk exceeds capacity or overflows");
+            }
+        }
+        result.restoreSlots(savedSlots);
+        return result;
+    }
+    /** Fill slots only on an unpublished inventory; no stack merging occurs. */
+    public void restoreSlots(List<Slot> savedSlots) {
+        java.util.Objects.requireNonNull(savedSlots);
+        if (instanceAdmission != null || !slots.isEmpty()) throw new IllegalStateException("Inventory already published or has slots");
+        var ids = new java.util.HashSet<Long>();
+        var staged = new TreeMap<Integer, Slot>();
+        long stagedMass=0, stagedVolume=0;
+        for (var slot : savedSlots) {
+            if (slot == null || slot.index() < 0 || (!capacity.unlimited() && slot.index() >= capacity.itemSlots())
+                    || staged.containsKey(slot.index()) || (slot.stack() == null) == (slot.instance() == null))
+                throw new IllegalArgumentException("Invalid slot");
+            long mass, volume;
+            if (slot.stack() != null) {
+                if (!compatible(slot.stack().definition())) throw new IllegalArgumentException("Unknown stack definition");
+                mass = slot.stack().massMilligrams(); volume = slot.stack().volumeMm3();
+            } else {
+                if (!compatible(slot.instance().definition()) || !ids.add(slot.instance().instanceId()))
+                    throw new IllegalArgumentException("Invalid instance");
+                mass = slot.instance().massMilligrams(); volume = slot.instance().volumeMm3();
+            }
+            if (mass > massRoom()-stagedMass || volume > volumeRoom()-stagedVolume)
+                throw new IllegalArgumentException("Items exceed capacity or overflow");
+            staged.put(slot.index(), slot);
+            stagedMass += mass; stagedVolume += volume;
+        }
+        slots.putAll(staged); itemMass += stagedMass; itemVolume += stagedVolume;
+    }
     private long massRoom() { return (capacity.unlimited() ? Long.MAX_VALUE : capacity.massMg()) - bulkMass - itemMass; }
     private long volumeRoom() { return (capacity.unlimited() ? Long.MAX_VALUE : capacity.volumeMm3()) - bulkVolume - itemVolume; }
     private AddResult rejected(Status status, long requested) { return new AddResult(status, 0, requested, status); }
@@ -147,6 +237,7 @@ public final class Inventory {
     public AddResult addInstance(ItemInstance instance) {
         if (instance == null) return rejected(Status.INVALID_REQUEST, 1);
         if (!compatible(instance.definition())) return rejected(Status.INCOMPATIBLE_DEFINITION, 1);
+        if (instanceAdmission != null && !instanceAdmission.test(instance.instanceId())) return rejected(Status.INVALID_REQUEST, 1);
         for (var slot : slots.values()) if (slot.instance() != null && slot.instance().instanceId() == instance.instanceId())
             return rejected(Status.ID_CONFLICT, 1);
         int index = freeSlot();

@@ -68,7 +68,7 @@ class OreContentTest {
             assertTrue(s.blocks().place(z,0,false,Material.MARBLE,ORES));
             assertTrue(s.blocks().place(2*z,0,false,Material.STONE));
             for(int i=0;i<3;i++) s.tick();
-            var data=save(s); assertEquals(6,data[7]);
+            var data=save(s); assertEquals(7,data[7]);
             var loaded=FixedSessionIO.read(new ByteArrayInputStream(data)).fixed();
             assertEquals(s.blocks().saveState(),loaded.blocks().saveState());
             assertEquals(ORES,loaded.blocks().blockAt(z,0).ores());
