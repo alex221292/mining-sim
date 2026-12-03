@@ -4,7 +4,7 @@ Fixed-block sessions own one owner-thread `Inventory` for bulk collection and du
 
 MSIM v7 records capacity, exact bulk fractions, indexed item slots with typed state, and the session allocator checkpoint; derived physical totals are recomputed. Loading items requires the matching `ItemRegistry` via the stream or path overload; the UI uses the active fixed session's registry, which is empty by default. Definitions are not saved and no built-in ordinary items are supplied yet. A session binds its inventory to one owner and only admits already allocated instance IDs; duplicate currently owned IDs are rejected. The session allocator retains exhaustion and never reissues an ID. Historical readers currently remain, but MSIM v1–v6 compatibility and migration are not required under the Pre-Alpha policy. CRC, validation, atomic writes and isolated load publication remain mandatory.
 
-Functional verification A–W is covered by the tests below. GUI was not launched and manual acceptance remains pending; independent review is still required.
+**M6.4c.2 ACCEPTED.** Independent static review of runtime, Inventory, MSIM v7 and relevant tests found no blocking defects. User manual acceptance passed **13/13**; the user observed no visible interface changes, as intended. The agent did not perform GUI acceptance. Functional verification A–W is covered by the tests below.
 
 ### A–W coverage checkpoint
 
@@ -48,6 +48,10 @@ For 8×8 in those runs, steady baseline mean/p95/max was 2.038/2.105/2.612, 2.04
 
 The fixed session has one authoritative Inventory, and neither collection nor dumping exposes its mutable internal store. Single-cell transfers use owner-thread preconditions and preserve exact fractions. Fixed-tick ordering and physics are unchanged. Slot and budget checks, stable slot restoration, duplicate IDs, allocator exhaustion, corrupted saves and lifecycle replacement are covered by the tests above. No new UI is introduced. Item definitions must be supplied by the caller on load; there is no production item catalogue yet, and no global cross-session ownership model. Historical MSIM readers are retained as an implementation detail, not a compatibility guarantee.
 
-## Manual acceptance — user only, pending
+## User manual acceptance — 13/13 PASS
 
-On 8×8: collect all seven materials; mine and collect ore-bearing rock; partially and fully dump; recollect; check mass, volume and concentrations; switch modes; pause and single-step; save/load v7 and continue collecting/dumping; create and generate a world; cancel session replacement; inspect a procedural world. On 4×4: briefly check mining, collection, dumping and save/load. Limited capacity, item slots and allocator are headless-test scenarios.
+The user passed all 8×8 checks: (1) collection of all seven bulk materials; (2) mining ore-bearing rock; (3) partial dumping; (4) full dumping; (5) recollection; (6) mode switching; (7) pause and single-step; (8) MSIM v7 save; (9) MSIM v7 load; (10) cancelling world replacement; (11) confirming world replacement; (12) procedural world. (13) A brief 4×4 regression also passed. Limited capacity, item slots and allocator are headless-test scenarios.
+
+## Next stage
+
+**M6.4c.3 — Inventory UI** is the next stage; it is not implemented here.
