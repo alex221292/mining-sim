@@ -25,8 +25,10 @@ class CollectionPersistenceTest {
     @FunctionalInterface interface Section { void write(DataOutputStream out) throws IOException; }
     private static byte[] section(Section section) throws IOException {
         var initial=write(new FixedBlockSession(new World(8,9,World.Mode.BEDROCK_ENABLED),1,4));
-        var bytes=new ByteArrayOutputStream(); bytes.write(initial,0,initial.length-8);
-        var data=new DataOutputStream(bytes); section.write(data); data.writeInt(0); data.flush();
+        // v7: preserve header/world/ore sections and capacity, replace the bulk section.
+        int bulkOffset=36+8*9+12+21;
+        var bytes=new ByteArrayOutputStream(); bytes.write(initial,0,bulkOffset);
+        var data=new DataOutputStream(bytes); section.write(data); data.writeLong(1); data.writeInt(0); data.writeInt(0); data.flush();
         var result=bytes.toByteArray(); crc(result); return result;
     }
     private static void fraction(DataOutputStream out,int ppm,long count) throws IOException {

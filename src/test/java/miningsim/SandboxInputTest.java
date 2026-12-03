@@ -501,4 +501,26 @@ class SandboxInputTest {
             assertTrue(s.modeToolbar().button(miningsim.app.InteractionMode.EDIT).isSelected());
         });
     }
+    @Test void cancelAndConfirmReplacementWithIndividualItems() throws Exception {
+        onEdt(()-> {
+            var accept=new boolean[]{false};
+            var sandbox=new Main.Sandbox(false,4,(message,title)->accept[0]);
+            var id=new miningsim.item.ItemId("test:lamp");
+            var def=new miningsim.item.ItemDefinition(id,"lamp",miningsim.item.ItemCategory.TOOL,1,1,
+                    miningsim.item.StoragePolicy.INDIVIDUAL,1,java.util.OptionalInt.of(10),java.util.OptionalLong.empty());
+            var registry=new miningsim.item.ItemRegistry(java.util.List.of(def));
+            var inventory=new miningsim.block.Inventory(miningsim.block.InventoryCapacity.unlimitedCapacity(),registry);
+            var session=new miningsim.block.FixedBlockSession(new miningsim.world.World(16,17,miningsim.world.World.Mode.BEDROCK_ENABLED),1,4,inventory);
+            long instanceId=session.allocateItemId();
+            assertEquals(miningsim.block.Inventory.Status.SUCCESS,inventory.addInstance(new miningsim.item.ItemInstance(registry,instanceId,id,def.initialState())).status());
+            try { var field=Main.Sandbox.class.getDeclaredField("fixed"); field.setAccessible(true); field.set(sandbox,session); }
+            catch(ReflectiveOperationException ex) { throw new AssertionError(ex); }
+            var before=inventory.snapshot();
+            key(sandbox,KeyEvent.VK_C,0);
+            assertSame(session,sandbox.fixedSession()); assertEquals(before,inventory.snapshot());
+            accept[0]=true; key(sandbox,KeyEvent.VK_C,0);
+            assertNotSame(session,sandbox.fixedSession()); assertTrue(sandbox.fixedSession().inventory().snapshot().slots().isEmpty());
+            assertEquals(before,inventory.snapshot());
+        });
+    }
 }

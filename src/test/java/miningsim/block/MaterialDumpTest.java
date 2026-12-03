@@ -179,6 +179,28 @@ class MaterialDumpTest {
             assertEquals(PhysicalMaterials.volumeMm3(size*size), s.collectedMaterials().summary().volumeMm3());
         }
     }
+    @Test void allRocksAndMulticomponentOresSurviveFullCycle() {
+        var rocks=new Material[]{Material.STONE,Material.GRANITE,Material.LIMESTONE,Material.MARBLE};
+        var grits=new Material[]{Material.STONE_GRIT,Material.GRANITE_GRIT,Material.LIMESTONE_GRIT,Material.MARBLE_GRIT};
+        var ores=new OreComposition[]{
+                OreComposition.of(new OreComposition.Component(OreId.IRON,10000),new OreComposition.Component(OreId.COPPER,20000)),
+                OreComposition.of(new OreComposition.Component(OreId.GOLD,19),new OreComposition.Component(OreId.SILVER,29))};
+        for(int size:new int[]{4,8}) for(int r=0;r<rocks.length;r++) for(var ore:ores) {
+            var s=new FixedBlockSession(new World(32,33,World.Mode.BEDROCK_ENABLED),1,size);
+            int y=32-size; assertTrue(s.blocks().place(0,y,false,rocks[r],ore)); s.blocks().step();
+            s.mining().select(true,0,y);
+            for(int t=0;t<Mining.requiredWork(rocks[r],size)/Mining.WORK_PER_TICK;t++) s.mining().tick();
+            for(int dy=0;dy<size;dy++) for(int dx=0;dx<size;dx++)
+                assertEquals(MaterialCollection.Result.COLLECTED,s.collection().collect(dx,y+dy));
+            var expected=s.inventory().snapshot();
+            for(int i=0;i<size*size;i++) assertEquals(MaterialDump.Result.DUMPED,s.dump().dump(i%32,i/32,grits[r]));
+            for(int i=0;i<size*size;i++) {
+                assertEquals(ore,s.world().gritOre(i%32,i/32));
+                assertEquals(MaterialCollection.Result.COLLECTED,s.collection().collect(i%32,i/32));
+            }
+            assertEquals(expected,s.inventory().snapshot());
+        }
+    }
     @Test void fullAndPartialDiskAndNoAccumulatedBudget() {
         var s=new FixedBlockSession(new World(20,21,World.Mode.BEDROCK_ENABLED),1,4);
         s.collectedMaterials().restoreFraction(Material.SAND,OreComposition.EMPTY,30);
