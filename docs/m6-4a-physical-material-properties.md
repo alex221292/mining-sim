@@ -14,6 +14,8 @@ M6.4b Item Foundation → M6.4c Unified Inventory → M6.4d Inventory UI → M6.
 
 Future extensible equipment may include helmets, protective clothing, boots and gloves, backpacks, headlamps, respirators, breathing apparatus and gas cylinders, gas detectors, batteries, self-rescuers and other protective or life-support equipment. Specialized extensible slots, compatibility, installed components, individual charge, wear, breathing gas and filter life are prospective. Worn mass contributes to character load, independently of backpack contents; equipment can interact with future lighting, atmosphere, dust and ventilation. No definitive slot list is approved.
 
-## User manual acceptance
+## User acceptance and independent review
 
-On 8×8 check collection of all seven materials, granite mining and collection, partial/full dumping, re-collection, save/load, resize/readability, large quantities and procedural worlds. Briefly repeat granite mining and collection on 4×4. GUI acceptance is performed by the user only.
+M6.4a was accepted by the user: **10/10 PASS**. On 8×8, all seven material collection, granite mining, partial dumping, full dumping, re-collection, save/load, interface readability, large quantities and a procedural world passed. Granite mining on 4×4 also passed. GUI acceptance was performed by the user.
+
+Independent static review of commit `1f79a2f69b11dfd6b6849d505853c34d93833855` found no blocking defects. No further functional or visual changes were requested.
