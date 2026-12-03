@@ -1,0 +1,5 @@
+package miningsim.item;
+
+public enum ItemCategory {
+    CONSUMABLE, TOOL, EQUIPMENT, SPECIALIZED_EQUIPMENT, PLACEABLE, INDUSTRIAL_EQUIPMENT
+}
