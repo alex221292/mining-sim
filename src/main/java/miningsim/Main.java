@@ -370,7 +370,8 @@ public final class Main {
                 } else {
                     if ((fixed!=null && fixedHasPersistentContent(fixed) || session!=null && SandboxSessionFactory.losesLifecycleState(session)) && !confirmReplacement(
                             "Loading replaces the current session, including any collected material. Continue?", "Replace current session")) return;
-                    var prepared=FixedSessionIO.read(path); World loaded=prepared.world(); var nextFixed=prepared.fixed();
+                    var prepared=fixed!=null ? FixedSessionIO.read(path,fixed.inventory().registry()) : FixedSessionIO.read(path);
+                    World loaded=prepared.world(); var nextFixed=prepared.fixed();
                     InteractiveSession nextSession=prepared.legacy()?new InteractiveSession(loaded,null,diagnostics,false):null;
                     SimulationControl nextControl = nextFixed!=null?fixedControl(nextFixed):new SimulationControl(nextSession::tick);
                     if (control.paused()) nextControl.togglePause();

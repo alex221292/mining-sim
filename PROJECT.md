@@ -6,7 +6,7 @@ M6.4b Item Foundation is accepted after independent static review of `89b024b8ac
 
 M6.4c.1 is accepted after independent static review of `a002bfa899b0ebc7b547803837f6dd7de5110b35` found no blocking defects. Its isolated headless unified inventory has shared budgets, exact bulk fractions and stable item slots; it does not change runtime collection or MSIM: [foundation and M6.4c.2 requirements](docs/m6-4c1-unified-inventory-foundation.md). Next: M6.4c.2 Runtime Integration & Persistence, M6.4c.3 Capacity Profiles & Minimal HUD, M6.4d Inventory UI, then M6.5 UI/UX Foundation including main menu and settings. Supply a visual reference with future specifications involving visible UI changes.
 
-M6.4c.2 runtime inventory and MSIM v7 are in progress and not yet accepted or fully verified; remaining coverage and measurements are tracked in [M6.4c.2](docs/m6-4c2-inventory-runtime-persistence.md). Manual GUI acceptance is pending.
+M6.4c.2 integrates runtime inventory and MSIM v7; functional coverage, exploratory measurements, limitations and the pending manual acceptance checklist are documented in [M6.4c.2](docs/m6-4c2-inventory-runtime-persistence.md). Independent review and user GUI acceptance remain pending.
 
 Headless settled-rock lifecycle integration and limitations: [M4.5b.4a](docs/m4-5b4a-headless-lifecycle.md).
 Swing lifecycle integration and pending manual acceptance: [M4.5b.4b](docs/m4-5b4b-swing-lifecycle.md).

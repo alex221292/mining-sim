@@ -6,7 +6,7 @@ M6.4b Item Foundation принят по результатам независи�
 
 M6.4c.1 принят по результатам независимого статического review `a002bfa899b0ebc7b547803837f6dd7de5110b35`, не выявившего блокирующих дефектов. Изолированный headless-инвентарь с общими бюджетами, точными фракциями и стабильными предметными слотами не меняет runtime-сбор и MSIM: [основа и требования M6.4c.2](docs/m6-4c1-unified-inventory-foundation_ru.md). Далее: M6.4c.2 Runtime Integration & Persistence, M6.4c.3 Capacity Profiles & Minimal HUD, M6.4d Inventory UI, затем M6.5 UI/UX Foundation с главным меню и настройками. Для будущих ТЗ с видимыми изменениями интерфейса предусматривать визуальный референс.
 
-M6.4c.2 runtime Inventory и MSIM v7 находятся в работе, ещё не приняты и проверены не полностью; оставшиеся проверки и измерения перечислены в [M6.4c.2](docs/m6-4c2-inventory-runtime-persistence_ru.md). Ручная GUI-приёмка ожидается.
+M6.4c.2 интегрирует runtime Inventory и MSIM v7; функциональное покрытие, исследовательские измерения, ограничения и ожидающий ручной чек-лист описаны в [M6.4c.2](docs/m6-4c2-inventory-runtime-persistence_ru.md). Независимый review и ручная GUI-приёмка пользователем ожидаются.
 
 **M6.2c.1a — Brush Preview & Precision Editing** включает BRUSH и PEN, визуальный контур кисти и блочного инструмента и одноклеточный курсор MINING; инструменты приняты в составе M6.2c. Управление: [M6.2c.1a](docs/m6-2c1a-precision-editing_ru.md).
 

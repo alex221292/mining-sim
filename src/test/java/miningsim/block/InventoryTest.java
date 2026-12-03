@@ -196,4 +196,13 @@ class InventoryTest {
         assertThrows(ArithmeticException.class, () -> ItemIdAllocator.restore(last.state()).allocate());
         assertThrows(IllegalArgumentException.class, () -> ItemIdAllocator.restore(-1));
     }
+    @Test void restoreFractionFailureNeverPublishesPartialAggregates() {
+        var inv = inventory(20_000_000,10_000_000,0);
+        inv.restoreFraction(Material.GRANITE_GRIT,ore(1),1);
+        var before=inv.snapshot();
+        assertThrows(IllegalArgumentException.class,()->inv.restoreFraction(Material.GRANITE_GRIT,ore(1),1));
+        assertEquals(before,inv.snapshot());
+        assertThrows(IllegalArgumentException.class,()->inv.restoreFraction(Material.GRANITE_GRIT,ore(2),Long.MAX_VALUE));
+        assertEquals(before,inv.snapshot());
+    }
 }

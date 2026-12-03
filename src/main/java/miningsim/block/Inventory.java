@@ -72,11 +72,15 @@ public final class Inventory {
     /** Compatibility helper for owner-thread bulk population; all capacity checks still apply. */
     public void restoreFraction(Material material, OreComposition ore, long amount) {
         if (material == null || ore == null || amount <= 0 || !(material == Material.SAND || material == Material.GRAVEL || material == Material.SOIL || material.isGrit())
-                || !material.isGrit() && !ore.components().isEmpty() || bulk.count(material, ore) != 0
+                || !material.isGrit() && !ore.components().isEmpty()
                 || amount > massRoom() / PhysicalMaterials.cellMassMg(material)
                 || amount > volumeRoom() / PhysicalMaterials.CELL_VOLUME_MM3)
             throw new IllegalArgumentException("Invalid or unrepresentable fraction");
-        if (addBulk(material, ore, amount).status() != Status.SUCCESS) throw new IllegalArgumentException("Invalid or unrepresentable fraction");
+        // The existing restore path validates duplicates and all ore aggregates before mutation.
+        long mass = PhysicalMaterials.cellMassMg(material) * amount;
+        long volume = PhysicalMaterials.CELL_VOLUME_MM3 * amount;
+        bulk.restoreFraction(material, ore, amount);
+        bulkMass += mass; bulkVolume += volume;
     }
     public void clearBulk() { bulk.clear(); bulkMass = 0; bulkVolume = 0; }
     void removeFirstBulkCell(Material material, OreComposition ore) {
