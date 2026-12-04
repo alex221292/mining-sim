@@ -15,10 +15,64 @@ import miningsim.block.Inventory;
 import miningsim.block.InventoryCapacity;
 import miningsim.item.*;
 import miningsim.resource.OreComposition;
+import miningsim.resource.OreId;
 import miningsim.world.Material;
 import org.junit.jupiter.api.Test;
 
 class InventoryPanelTest {
+    private static void layoutTree(Container root) {
+        root.doLayout();
+        for(var child:root.getComponents()) if(child instanceof Container c) layoutTree(c);
+    }
+    private static void invalidateTree(Container root) {
+        root.invalidate();
+        for(var child:root.getComponents()) if(child instanceof Container c) invalidateTree(c);
+    }
+    @Test void sevenMaterialsWrapWithoutHorizontalScrollingAtWideAndNarrowSizes() throws Exception {
+        SwingUtilities.invokeAndWait(()-> {
+            var inventory=new Inventory(InventoryCapacity.unlimitedCapacity(),new ItemRegistry(List.of()));
+            var ore=OreComposition.of(new OreComposition.Component(OreId.IRON,100000),new OreComposition.Component(OreId.COPPER,50000),
+                    new OreComposition.Component(OreId.SILVER,100),new OreComposition.Component(OreId.GOLD,10));
+            for(var material:DumpPalette.MATERIALS) inventory.addBulk(material,material.isGrit()?ore:OreComposition.EMPTY,7);
+            var panel=new InventoryPanel(inventory.view(),()->{});
+            var scroll=descendants(panel).stream().filter(javax.swing.JScrollPane.class::isInstance).map(javax.swing.JScrollPane.class::cast).findFirst().orElseThrow();
+            var cards=descendants(panel).stream().filter(c->c instanceof JButton b && b.getIcon() instanceof MaterialPalette.Swatch).map(c->(JButton)c).toList();
+            assertEquals(7,cards.size());
+            var longCard=cards.stream().filter(b->b.getText().contains("Au")).findFirst().orElseThrow();
+            longCard.setSize(230,500); int narrowHeight=longCard.getPreferredSize().height;
+            longCard.setSize(900,500); assertTrue(narrowHeight>longCard.getPreferredSize().height);
+            for(int width:new int[]{1000,480,360}) {
+                panel.setSize(width,600);
+                for(var listener:panel.getComponentListeners()) listener.componentResized(new java.awt.event.ComponentEvent(panel,java.awt.event.ComponentEvent.COMPONENT_RESIZED));
+                layoutTree(panel);
+                var viewport=scroll.getViewport();
+                for(var listener:viewport.getComponentListeners()) listener.componentResized(new java.awt.event.ComponentEvent(viewport,java.awt.event.ComponentEvent.COMPONENT_RESIZED));
+                layoutTree(panel); invalidateTree(panel); layoutTree(panel); invalidateTree(panel); layoutTree(panel);
+                assertTrue(viewport.getView().getWidth()<=viewport.getWidth(),"content overflows at "+width);
+                assertFalse(scroll.getHorizontalScrollBar().isVisible(),"horizontal scrollbar at "+width);
+                for(var card:cards) {
+                    assertTrue(card.getX()>=0 && card.getX()+card.getWidth()<=card.getParent().getWidth(),"card clipped at "+width);
+                    assertTrue(card.getHeight()>=card.getPreferredSize().height,"card text clipped at "+width);
+                }
+                var grid=descendants(panel).stream().filter(c->"inventory.slots".equals(c.getName())).findFirst().orElseThrow();
+                assertTrue(grid.getX()>=0 && grid.getX()+grid.getWidth()<=grid.getParent().getWidth(),"slots clipped at "+width);
+                longCard.doClick();
+                layoutTree(panel); invalidateTree(panel); layoutTree(panel); invalidateTree(panel); layoutTree(panel);
+                var oreDetails=descendants(panel).stream().filter(c->c instanceof JLabel l && l.getText().contains("theoretical"))
+                        .map(c->(JLabel)c).toList();
+                assertEquals(4,oreDetails.size());
+                for(var detail:oreDetails) assertTrue(detail.getHeight()>=detail.getPreferredSize().height,"details clipped at "+width);
+                assertFalse(SwingUtilities.isDescendingFrom(descendants(panel).stream().filter(c->c instanceof JLabel l && l.getText().startsWith("Mass:")).findFirst().orElseThrow(),viewport));
+                assertTrue(text(panel,"Volume:")); assertTrue(text(panel,"Slots:"));
+                for(String name:new String[]{"Mass:","Volume:","Slots:"}) {
+                    var value=descendants(panel).stream().filter(c->c instanceof JLabel l && l.getText().startsWith(name)).map(c->(JLabel)c).findFirst().orElseThrow();
+                    assertTrue(value.getWidth()>0 && value.getHeight()>=value.getPreferredSize().height,"capacity clipped at "+width+": "+name);
+                    assertTrue(value.getX()>=0 && value.getX()+value.getWidth()<=value.getParent().getWidth());
+                }
+                assertNotNull(button(panel,"X"));
+            }
+        });
+    }
     @Test void layoutReflowsAndSlotsStayCompact() throws Exception {
         SwingUtilities.invokeAndWait(()-> {
             var inventory=new Inventory(InventoryCapacity.unlimitedCapacity(),new ItemRegistry(List.of()));

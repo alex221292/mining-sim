@@ -73,7 +73,8 @@ class SandboxInputTest {
             inventoryButton.doClick(); assertTrue(inventoryButton.isSelected());
             var overlay=(javax.swing.JPanel)s.getComponent(0);
             var panel=(InventoryPanel)overlay.getComponent(0);
-            var header=(javax.swing.JPanel)panel.getComponent(0);
+            var top=(javax.swing.JPanel)panel.getComponent(0);
+            var header=(javax.swing.JPanel)top.getComponent(0);
             var close=java.util.Arrays.stream(header.getComponents()).filter(javax.swing.JButton.class::isInstance)
                     .map(javax.swing.JButton.class::cast).findFirst().orElseThrow();
             close.doClick(); assertFalse(inventoryButton.isSelected()); assertEquals(0,session.cellularTicks());
