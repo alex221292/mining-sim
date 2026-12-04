@@ -20,6 +20,46 @@ import miningsim.world.Material;
 import org.junit.jupiter.api.Test;
 
 class InventoryPanelTest {
+    @Test void slotNavigationBoundariesSelectionAndErrors() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var r=BuiltInItemCatalog.registry(); var definition=r.require(new ItemId("miningsim:steel_plate"));
+            var inv=new Inventory(InventoryCapacity.limited(1_000_000_000,1_000_000_000,125),r);
+            inv.restoreSlots(List.of(new Inventory.Slot(2,new ItemStack(r,definition.id(),3),null),new Inventory.Slot(121,new ItemStack(r,definition.id(),5),null)));
+            var before=inv.snapshot(); var panel=new InventoryPanel(inv.view(),()->{});
+            var prev=button(panel,"Previous"); var next=button(panel,"Next"); var go=button(panel,"Go to slot");
+            var field=descendants(panel).stream().filter(JTextField.class::isInstance).map(JTextField.class::cast).findFirst().orElseThrow();
+            assertFalse(prev.isEnabled()); assertTrue(next.isEnabled()); assertTrue(text(panel,"Page 1 / 3 · Slots 0–59"));
+            field.setText(" 2 "); field.postActionEvent(); assertTrue(text(panel,"Quantity: 3"));
+            var selected=button(panel,"#2 Steel Plate × 3"); var selectedColor=selected.getBackground();
+            assertNotEquals(button(panel,"#3 Empty").getBackground(),selectedColor);
+            for(String invalid:List.of("", "abc", "-1", "125", "999999999999999999999999")) {
+                field.setText(invalid); go.doClick(); assertTrue(text(panel,"Enter a valid slot index."));
+                assertTrue(text(panel,"Quantity: 3")); assertEquals(selectedColor,button(panel,"#2 Steel Plate × 3").getBackground());
+            }
+            next.doClick(); assertTrue(text(panel,"Page 2 / 3 · Slots 60–119"));
+            next.doClick(); assertTrue(text(panel,"Page 3 / 3 · Slots 120–124")); assertFalse(next.isEnabled());
+            prev.doClick(); prev.doClick(); assertFalse(prev.isEnabled());
+            assertEquals(selectedColor,button(panel,"#2 Steel Plate × 3").getBackground());
+            field.setText("121"); go.doClick(); assertTrue(text(panel,"Quantity: 5")); assertTrue(text(panel,"Page 3 / 3"));
+            field.setText("120"); go.doClick(); assertTrue(text(panel,"Empty slot #120"));
+            assertEquals(selectedColor,button(panel,"#120 Empty").getBackground());
+            assertFalse(text(panel,"Enter a valid slot index."));
+            var combo=descendants(panel).stream().filter(javax.swing.JComboBox.class::isInstance).map(javax.swing.JComboBox.class::cast).findFirst().orElseThrow();
+            combo.setSelectedIndex(1); assertTrue(text(panel,"Quantity: 3")); assertTrue(text(panel,"Page 1 / 3"));
+            combo.setSelectedIndex(1); assertTrue(text(panel,"Quantity: 3"));
+            assertEquals(before,inv.snapshot());
+        });
+    }
+    @Test void emptyAndZeroCapacityHaveDisabledNavigation() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            for(var capacity:List.of(InventoryCapacity.unlimitedCapacity(),InventoryCapacity.limited(0,0,0),InventoryCapacity.limited(1,1,1))) {
+                var panel=new InventoryPanel(new Inventory(capacity,new ItemRegistry(List.of())).view(),()->{});
+                assertFalse(button(panel,"Previous").isEnabled()); assertFalse(button(panel,"Next").isEnabled());
+                assertTrue(text(panel,"Page 1 / 1"));
+                if(!capacity.unlimited() && capacity.itemSlots()==0) assertTrue(text(panel,"No slots"));
+            }
+        });
+    }
     @Test void itemPresentationFormatsStateWithoutChangingIt() throws Exception {
         assertEquals("Tool",miningsim.app.InventoryPresentation.category(ItemCategory.TOOL));
         assertEquals("Placeable",miningsim.app.InventoryPresentation.category(ItemCategory.PLACEABLE));
@@ -168,7 +208,11 @@ class InventoryPanelTest {
             assertTrue(text(panel,"Unlimited")); assertTrue(descendants(panel).size()<200);
             var field=descendants(panel).stream().filter(JTextField.class::isInstance).map(JTextField.class::cast).findFirst().orElseThrow();
             field.setText(Integer.toString(Integer.MAX_VALUE)); button(panel,"Go to slot").doClick();
-            button(panel,"#2147483647 Test stack × 3").doClick();
+            assertTrue(text(panel,"Quantity: 3"));
+            assertFalse(button(panel,"Next").isEnabled());
+            var combo=descendants(panel).stream().filter(javax.swing.JComboBox.class::isInstance).map(javax.swing.JComboBox.class::cast).findFirst().orElseThrow();
+            button(panel,"Previous").doClick(); combo.setSelectedIndex(1);
+            assertTrue(text(panel,"Quantity: 3")); assertFalse(button(panel,"Next").isEnabled());
             assertTrue(text(panel,"Quantity: 3")); assertTrue(descendants(panel).size()<200);
             assertEquals(Integer.MAX_VALUE,inventory.view().slots().getFirst().index());
             var limited=new Inventory(InventoryCapacity.limited(1_000_000,2_000_000,Integer.MAX_VALUE),registry);

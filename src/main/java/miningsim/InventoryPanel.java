@@ -37,6 +37,8 @@ final class InventoryPanel extends JPanel {
     private final JPanel slotGrid = new JPanel(new GridLayout(0, 6, 4, 4));
     private long slotPage;
     private final JLabel pageLabel = label("");
+    private final JLabel navigationError = label(" ");
+    private final JButton previous = button("Previous"), next = button("Next");
     private JButton selected;
     private Object selectedKey;
     private final JPanel capacity;
@@ -131,8 +133,9 @@ final class InventoryPanel extends JPanel {
         var navigation = new JPanel(new FlowLayout(FlowLayout.LEFT,4,3)); navigation.setBackground(BG);
         var jump = new JPanel(new FlowLayout(FlowLayout.LEFT,4,3)); jump.setBackground(BG);
         var occupiedRow = new JPanel(new FlowLayout(FlowLayout.LEFT,4,3)); occupiedRow.setBackground(BG);
-        var previous = button("Previous"); var next = button("Next");
         var index = new javax.swing.JTextField(10); var go = button("Go to slot");
+        index.setBackground(CELL); index.setForeground(FG); index.setCaretColor(FG);
+        index.setSelectionColor(new Color(46,110,75)); index.setSelectedTextColor(Color.WHITE);
         var occupied = new javax.swing.JComboBox<String>();
         occupied.setForeground(FG); occupied.setBackground(CELL);
         occupied.setRenderer(new javax.swing.DefaultListCellRenderer() {
@@ -144,12 +147,40 @@ final class InventoryPanel extends JPanel {
         occupied.addItem("Occupied slots...");
         for(var slot:view.slots()) occupied.addItem("#"+slot.index()+"  "+(slot.stack()!=null?slot.stack().definition().displayName():slot.instance().definition().displayName()));
         occupied.setPreferredSize(new Dimension(200,occupied.getPreferredSize().height));
-        occupied.addActionListener(e -> { int choice=occupied.getSelectedIndex(); if(choice>0) { slotPage=(long)view.slots().get(choice-1).index()/60; renderSlots(); } });
-        previous.addActionListener(e -> { if (slotPage > 0) { slotPage--; renderSlots(); } });
-        next.addActionListener(e -> { if ((slotPage + 1) * 60 < slotCount()) { slotPage++; renderSlots(); } });
-        go.addActionListener(e -> { try { long n = Long.parseLong(index.getText()); if (n >= 0 && n < slotCount()) { slotPage = n / 60; renderSlots(); } } catch (NumberFormatException ignored) { } });
+        occupied.addActionListener(e -> { int choice=occupied.getSelectedIndex(); if(choice>0) {
+            goToSlot(view.slots().get(choice-1).index()); occupied.setSelectedIndex(0);
+        } });
+        previous.addActionListener(e -> { if (slotPage > 0) { slotPage--; renderSlots(); scrollToGridStart(); } });
+        next.addActionListener(e -> { if ((slotPage + 1) * 60 < slotCount()) { slotPage++; renderSlots(); scrollToGridStart(); } });
+        Runnable jumpToIndex=() -> {
+            try {
+                long n=Long.parseLong(index.getText().trim());
+                if(n<0 || n>=slotCount()) throw new NumberFormatException();
+                goToSlot((int)n);
+            } catch(NumberFormatException ex) { navigationError.setText("Enter a valid slot index."); }
+        };
+        go.addActionListener(e -> jumpToIndex.run()); index.addActionListener(e -> jumpToIndex.run());
         navigation.add(previous); navigation.add(next); jump.add(index); jump.add(go); occupiedRow.add(occupied);
-        result.add(navigation); result.add(pageLabel); result.add(jump); result.add(occupiedRow); result.add(slotGrid); renderSlots(); return result;
+        navigationError.setForeground(new Color(255,155,140));
+        result.add(navigation); result.add(pageLabel); result.add(jump); result.add(navigationError); result.add(occupiedRow); result.add(slotGrid); renderSlots(); return result;
+    }
+
+    private void goToSlot(int index) {
+        navigationError.setText(" "); slotPage=(long)index/60; renderSlots();
+        int position=(int)(index-slotPage*60);
+        var target=(JButton)slotGrid.getComponent(position); target.doClick(0);
+        scrollTo(target);
+    }
+    private void scrollToGridStart() {
+        if(slotGrid.getComponentCount()>0) scrollTo((JButton)slotGrid.getComponent(0));
+    }
+    private void scrollTo(JButton target) {
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            if(target.getParent()!=slotGrid) return;
+            var scroll=(JScrollPane)javax.swing.SwingUtilities.getAncestorOfClass(JScrollPane.class,target);
+            if(scroll!=null) scroll.validate();
+            slotGrid.doLayout(); target.scrollRectToVisible(new java.awt.Rectangle(0,0,target.getWidth(),target.getHeight()));
+        });
     }
 
     private long slotCount() {
@@ -159,19 +190,22 @@ final class InventoryPanel extends JPanel {
     }
 
     private void renderSlots() {
-        slotGrid.removeAll();
+        slotGrid.removeAll(); if(selectedKey instanceof Integer) selected=null;
         var byIndex = new HashMap<Integer, Inventory.Slot>();
         for (var slot : view.slots()) byIndex.put(slot.index(), slot);
         long start = slotPage * 60, end = Math.min(slotCount(), start + 60);
-        pageLabel.setText("Slots " + start + "–" + (end == start ? start : end - 1));
+        long pages=Math.max(1,(slotCount()+59)/60);
+        pageLabel.setText("Page " + (slotPage+1) + " / " + pages + (end==start ? " · No slots" : " · Slots " + start + "–" + (end-1)));
+        previous.setEnabled(slotPage>0); next.setEnabled(slotPage+1<pages);
         for (long i = start; i < end; i++) {
             var slot = byIndex.get((int)i); var text = slot == null ? "#" + i + " Empty" : "#" + i + " " + (slot.stack() != null
                     ? slot.stack().definition().displayName() + " × " + slot.stack().quantity() : slot.instance().definition().displayName());
             var b=slotButton(text, i, slot);
             if(slot!=null) b.setIcon(new ItemIcon(slot.stack()!=null ? slot.stack().itemId() : slot.instance().itemId(),36));
-            if(slot!=null && Integer.valueOf(slot.index()).equals(selectedKey)) { selected=b; style(b,true); }
-            b.addActionListener(e -> { select(slot == null ? null : b,slot == null ? null : slot.index());
-                if(slot == null) showDetails(java.util.List.of("Select an item or material."));
+            if(Integer.valueOf((int)i).equals(selectedKey)) { selected=b; style(b,true); }
+            int slotIndex=(int)i;
+            b.addActionListener(e -> { select(b,slotIndex);
+                if(slot == null) showDetails(java.util.List.of("Empty slot #"+slotIndex));
                 else showItemDetails(slot); });
             slotGrid.add(b);
         }
@@ -319,7 +353,7 @@ final class InventoryPanel extends JPanel {
     private static JButton button(String text) {
         var button = new JButton(text) {
             @Override protected void paintComponent(java.awt.Graphics graphics) {
-                graphics.setColor(getBackground()); graphics.fillRect(0,0,getWidth(),getHeight()); super.paintComponent(graphics);
+                graphics.setColor(isEnabled()?getBackground():new Color(27,32,35)); graphics.fillRect(0,0,getWidth(),getHeight()); super.paintComponent(graphics);
             }
         };
         button.setContentAreaFilled(false); button.setForeground(FG); style(button,false);

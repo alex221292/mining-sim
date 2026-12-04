@@ -12,7 +12,7 @@ Headless focused tests: `gradlew.bat test --tests miningsim.block.ItemSpawnTest 
 
 ## M6.4d.2a — Item UI Polish
 
-Quantity is compact and dark; Inventory slots and details reuse the catalog's vector `ItemIcon`, with neutral fallback for unrecognized IDs. Category labels are shared presentation text. Charge is shown as percent and Wh, durability and charge include visual bars; conversion rounds display values only. Neither the domain model nor MSIM v7 changed. The two-column catalog remains scrollable and uses simpler vector art than the reference; category filters are not implemented. No GUI or benchmark was run by the agent. Final visual acceptance is pending.
+Quantity is compact and dark; Inventory slots and details reuse the catalog's vector `ItemIcon`, with neutral fallback for unrecognized IDs. Category labels are shared presentation text. Charge is shown as percent and Wh, durability and charge include visual bars; conversion rounds display values only. Neither the domain model nor MSIM v7 changed. The two-column catalog remains scrollable and uses simpler vector art than the reference; category filters are not implemented. No GUI or benchmark was run by the agent. User visual acceptance passed **9/9**; the user noted navigation buttons had no noticeable response.
 
 Focused headless verification on Corretto 25.0.5: `gradlew.bat test --tests miningsim.InventoryPanelTest --tests miningsim.ItemCatalogPanelTest --tests miningsim.SandboxInputTest --tests miningsim.block.InventoryTest --tests miningsim.block.InventoryPersistenceV7Test` passed. The full `gradlew.bat test build` passed.
 
@@ -24,6 +24,20 @@ Focused headless verification on Corretto 25.0.5: `gradlew.bat test --tests mini
 4. Headlamp charge in percent and Wh; charge and durability bars.
 5. Resize both overlays, check scrolling and capacity summary.
 6. Briefly check adding items, overlay switching and save/load.
+
+## M6.4d.2b — Inventory Navigation Polish
+
+Pages contain 60 slots; Previous and Next are disabled at their boundaries and the page and slot range are displayed. Go to slot and Enter select the requested occupied or empty slot, show its details and scroll it into view. Occupied slots uses the same selection and scroll path. Invalid indices produce an inline message without changing selection. Previous/Next preserve selection and details when changing pages. Unlimited inventories retain the existing visible range rule. Inventory data and MSIM v7 are unchanged. Manual acceptance of this navigation change remains pending.
+
+Headless verification on Corretto 25.0.5: `gradlew.bat test --tests miningsim.InventoryPanelTest --tests miningsim.ItemCatalogPanelTest --tests miningsim.SandboxInputTest` and `gradlew.bat test build` passed. No GUI or benchmark was run by the agent; actual visual scrolling remains for user acceptance.
+
+### Manual acceptance checklist (8×8)
+
+1. Check disabled Previous/Next on first and last pages and the page/range label.
+2. Navigate multiple pages; check that the start of the grid becomes visible.
+3. Use Go and Enter for occupied and empty slots, on the same and another page; check selection, scrolling and details.
+4. Check invalid input and repeated Occupied slots selection.
+5. Resize to a narrow window; check scrolling and return to a previously selected slot.
 
 ## User manual checklist (primarily 8×8)
 
