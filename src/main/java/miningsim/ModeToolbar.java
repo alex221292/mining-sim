@@ -20,6 +20,19 @@ final class ModeToolbar extends JPanel {
     private final JToggleButton dump;
     private JToggleButton inventory;
     private JToggleButton catalog;
+    private JToggleButton spawnPlayer, removePlayer;
+
+    void addPlayerControls(Runnable spawn, Runnable remove) {
+        spawnPlayer=button("SPAWN PLAYER", "LMB / ESC");
+        removePlayer=button("REMOVE PLAYER", "");
+        spawnPlayer.addActionListener(e -> spawn.run());
+        removePlayer.addActionListener(e -> remove.run());
+        add(spawnPlayer); add(removePlayer);
+    }
+    void playerState(boolean spawning, boolean present, boolean available) {
+        spawnPlayer.setSelected(spawning); spawnPlayer.setEnabled(available && !present);
+        removePlayer.setEnabled(available && present);
+    }
 
     ModeToolbar(Consumer<InteractionMode> select, Runnable restoreFocus) {
         super(new FlowLayout(FlowLayout.CENTER, 8, 6));
@@ -111,4 +124,6 @@ final class ModeToolbar extends JPanel {
 
     JToggleButton button(InteractionMode mode) { return buttons.get(mode); }
     JToggleButton dumpButton() { return dump; }
+    JToggleButton spawnPlayerButton() { return spawnPlayer; }
+    JToggleButton removePlayerButton() { return removePlayer; }
 }

@@ -36,6 +36,7 @@ public final class FixedSessionIO {
         writeState(session,output);
     }
     private static void writeState(FixedBlockSession session,OutputStream output) throws IOException {
+        if(session.player()!=null) throw new IOException("Player saving will be available in M7.8; remove the player before saving.");
         var w=session.world(); dimensions(w.width(),w.height()); var blocks=session.blocks(); var saved=blocks.saveState();
         try { new FixedBlockWorld(w,blocks.rockBlockSizeCells()).restoreState(saved); }
         catch(IllegalArgumentException | IllegalStateException ex) { throw new IOException("Invalid fixed-block state: "+ex.getMessage(),ex); }

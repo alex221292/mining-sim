@@ -102,6 +102,8 @@ public final class Main {
         private boolean panLeft, panRight, panUp, panDown;
         private StructuralSimulationController structural;
         private boolean diagnostics;
+        private boolean spawningPlayer;
+        private String playerMessage="";
         private miningsim.app.InteractionMode interactionMode=miningsim.app.InteractionMode.EDIT;
         private final ModeToolbar modeToolbar;
         private final MaterialPalette materialPalette;
@@ -167,14 +169,16 @@ public final class Main {
             if(target!=null) target.enqueue(()-> { target.mining().stop(); target.collectionController().stop(); target.dumpController().stop(); target.blocks().releaseStroke(); });
         }
         private void endInteractionForDialog() {
+            spawningPlayer=false;
             endInteraction();
             var target=fixed;
             if(target!=null) fixedTickOwner.tick(target::applyCommandsAtSaveBarrier);
         }
         void changeMode(miningsim.app.InteractionMode next) {
             if(inventoryOverlay!=null) return;
+            spawningPlayer=false;
             if((next==miningsim.app.InteractionMode.COLLECT || next==miningsim.app.InteractionMode.DUMP) && fixed==null) return;
-            if(next==interactionMode) return;
+            if(next==interactionMode) { syncModeToolbar(); repaint(); return; }
             dumpMaterial=null;
             if(next==miningsim.app.InteractionMode.DUMP) {
                 publishDumpSummary();
@@ -184,6 +188,7 @@ public final class Main {
         private void syncModeToolbar() {
             modeToolbar.showMode(interactionMode, fixed!=null);
             modeToolbar.modalState(inventoryOverlay!=null && !catalogOpen, catalogOpen, fixed!=null);
+            modeToolbar.playerState(spawningPlayer, fixed!=null && fixed.player()!=null, fixed!=null && inventoryOverlay==null);
             materialPalette.showState(brush,cellTool,fixed!=null);
             boolean visible=interactionMode==miningsim.app.InteractionMode.EDIT;
             if(paletteScroll.isVisible()!=visible) { paletteScroll.setVisible(visible); controlsPanel.revalidate(); }
@@ -199,14 +204,16 @@ public final class Main {
         javax.swing.JScrollPane paletteScroll() { return paletteScroll; }
         private void selectMaterial(Material next) {
             if(inventoryOverlay!=null) return;
+            spawningPlayer=false;
             if(next==null || fixed==null && next!=Material.STONE && next.isFixedRock()) return;
             if(brush!=next) { endInteraction(); brush=next; }
-            materialPalette.showState(brush,cellTool,fixed!=null); repaint();
+            syncModeToolbar(); repaint();
         }
         private void selectTool(CellTool next) {
             if(inventoryOverlay!=null) return;
+            spawningPlayer=false;
             if(cellTool!=next) { endInteraction(); cellTool=next; }
-            materialPalette.showState(brush,cellTool,fixed!=null); repaint();
+            syncModeToolbar(); repaint();
         }
 
         Sandbox() { this(true, miningsim.block.FixedBlockWorld.DEFAULT_BLOCK_SIZE); }
@@ -219,6 +226,7 @@ public final class Main {
             modeToolbar=new ModeToolbar(this::changeMode, this::requestFocusInWindow);
             modeToolbar.addInventory(this::toggleInventory);
             modeToolbar.addCatalog(this::toggleCatalog);
+            modeToolbar.addPlayerControls(this::startPlayerSpawn,this::removePlayer);
             materialPalette=new MaterialPalette(this::selectMaterial,this::selectTool,this::requestFocusInWindow);
             dumpPalette=new DumpPalette(this::selectDumpMaterial,this::requestFocusInWindow);
             dumpScroll=new javax.swing.JScrollPane(dumpPalette,javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER,javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
@@ -239,7 +247,9 @@ public final class Main {
                 }
             });
             controlsPanel=new JPanel(); controlsPanel.setLayout(new javax.swing.BoxLayout(controlsPanel,javax.swing.BoxLayout.Y_AXIS));
-            controlsPanel.add(modeToolbar); controlsPanel.add(paletteScroll); controlsPanel.add(dumpScroll);
+            var modeScroll=new javax.swing.JScrollPane(modeToolbar,javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER,javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+            modeScroll.setBorder(null); modeScroll.setPreferredSize(new Dimension(800,110)); modeScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE,110));
+            controlsPanel.add(modeScroll); controlsPanel.add(paletteScroll); controlsPanel.add(dumpScroll);
             syncModeToolbar();
             control=fixedControl(fixed);
             setLayout(null);
@@ -253,6 +263,7 @@ public final class Main {
                         if(key==KeyEvent.VK_K) toggleCatalog();
                         else if(key==KeyEvent.VK_I) toggleInventory();
                         else if(inventoryOverlay!=null) closeOverlay();
+                        else { spawningPlayer=false; syncModeToolbar(); repaint(); }
                     }
                 });
             }
@@ -278,6 +289,10 @@ public final class Main {
                     // An explicit new press begins a new interaction, even while focus is being restored.
                     pointerSuppressed=false;
                     pointer(e);
+                    if(spawningPlayer) {
+                        if(SwingUtilities.isLeftMouseButton(e)) confirmPlayerSpawn();
+                        return;
+                    }
                     if (SwingUtilities.isMiddleMouseButton(e) && session!=null && session.isCoupled()) {
                         var target=session; int x=(int)Math.floor(camera.screenToWorldX(e.getX())),y=(int)Math.floor(camera.screenToWorldY(e.getY()));
                         session.enqueue(()->target.selectRock(x,y));
@@ -298,7 +313,7 @@ public final class Main {
                     if(fixed!=null) { var target=fixed; target.enqueue(()->target.blocks().releaseStroke()); strokeStarted=false; }
                 }
                 @Override public void mouseDragged(MouseEvent e) { if(inventoryOverlay==null) paintAt(e); }
-                @Override public void mouseMoved(MouseEvent e) { if(inventoryOverlay!=null) return; pointer(e); if(fixed!=null && interactionMode==miningsim.app.InteractionMode.MINING) selectMining(left,hoverX,hoverY); }
+                @Override public void mouseMoved(MouseEvent e) { if(inventoryOverlay!=null) return; pointer(e); if(!spawningPlayer && fixed!=null && interactionMode==miningsim.app.InteractionMode.MINING) selectMining(left,hoverX,hoverY); if(spawningPlayer) repaint(); }
                 @Override public void mouseExited(MouseEvent e) { if(inventoryOverlay!=null) return; pointerVisible=false; hoverX=hoverY=-1; endInteraction(); repaint(); }
                 @Override public void mouseWheelMoved(MouseWheelEvent e) {
                     if(inventoryOverlay!=null) return;
@@ -315,6 +330,7 @@ public final class Main {
             addFocusListener(new FocusAdapter() {
                 @Override public void focusLost(FocusEvent e) {
                     if(inventoryOverlay!=null) return;
+                    spawningPlayer=false; syncModeToolbar();
                     panLeft = panRight = panUp = panDown = left = right = false;
                     pointerSuppressed=true; pointerVisible=false; hoverX=hoverY=-1; strokeStarted=false;
                     endInteraction(); repaint();
@@ -326,6 +342,7 @@ public final class Main {
                     if(e.getKeyCode()==KeyEvent.VK_I) { toggleInventory(); e.consume(); return; }
                     if(e.getKeyCode()==KeyEvent.VK_K) { toggleCatalog(); e.consume(); return; }
                     if(inventoryOverlay!=null) { if(e.getKeyCode()==KeyEvent.VK_ESCAPE) closeOverlay(); e.consume(); return; }
+                    if(e.getKeyCode()==KeyEvent.VK_ESCAPE && spawningPlayer) { spawningPlayer=false; syncModeToolbar(); repaint(); return; }
                     if ((e.getModifiersEx() & InputEvent.CTRL_DOWN_MASK) != 0) {
                         if (e.getKeyCode() == KeyEvent.VK_S) chooseFile(true);
                         else if (e.getKeyCode() == KeyEvent.VK_O) chooseFile(false);
@@ -407,6 +424,31 @@ public final class Main {
             panLeft=panRight=panUp=panDown=false; pointerVisible=false; pointerSuppressed=true;
             inventoryWasPaused=control.paused(); if(!inventoryWasPaused) control.togglePause();
             accumulator=0; showOverlay(catalog);
+        }
+
+        private void startPlayerSpawn() {
+            if(fixed==null || inventoryOverlay!=null) return;
+            endInteraction(); spawningPlayer=true; playerMessage=""; syncModeToolbar(); requestFocusInWindow(); repaint();
+        }
+        private void confirmPlayerSpawn() {
+            var target=fixed;
+            double x=camera.screenToWorldX(pointerX), y=camera.screenToWorldY(pointerY);
+            var result=new FixedBlockSession.PlayerSpawnResult[1];
+            target.enqueue(()->result[0]=target.spawnPlayer(x,y));
+            fixedTickOwner.tick(target::applyCommandsAtSaveBarrier);
+            playerMessage=switch(result[0]) {
+                case SPAWNED -> "Player spawned";
+                case ALREADY_PRESENT -> "Player already present";
+                case INVALID_POSITION -> "Cannot spawn player here";
+            };
+            if(result[0]==FixedBlockSession.PlayerSpawnResult.SPAWNED) spawningPlayer=false;
+            syncModeToolbar(); repaint();
+        }
+        private void removePlayer() {
+            var target=fixed; if(target==null || inventoryOverlay!=null) return;
+            endInteraction(); target.enqueue(target::removePlayer);
+            fixedTickOwner.tick(target::applyCommandsAtSaveBarrier);
+            spawningPlayer=false; playerMessage="Player removed"; syncModeToolbar(); requestFocusInWindow(); repaint();
         }
 
         private void showOverlay(boolean catalog) {
@@ -504,7 +546,7 @@ public final class Main {
         }
         private boolean fixedHasPersistentContent(FixedBlockSession target) {
             boolean[] hasContent = new boolean[1];
-            fixedTickOwner.tick(() -> hasContent[0] = target.blocks().size()>0 || target.inventory().count()>0 || target.inventory().usage().occupiedSlots()>0);
+            fixedTickOwner.tick(() -> hasContent[0] = target.player()!=null || target.blocks().size()>0 || target.inventory().count()>0 || target.inventory().usage().occupiedSlots()>0);
             return hasContent[0];
         }
         private void resetWorld() {
@@ -621,6 +663,7 @@ public final class Main {
 
         private void paintAt(MouseEvent e) {
             pointer(e);
+            if(spawningPlayer) { repaint(); return; }
             if (!pointerVisible || getWidth() <= 0 || getHeight() <= 0 || (!left && !right)) { strokeStarted=false; return; }
             double x=camera.screenToWorldX(e.getX()),y=camera.screenToWorldY(e.getY());
             hoverX=(int)Math.floor(x); hoverY=(int)Math.floor(y);
@@ -721,6 +764,7 @@ public final class Main {
                 }
             }
             if (session!=null && session.isCoupled()) FragmentOverlay.renderBodies(g,camera,session.physics().bodies());
+            if(fixed!=null && fixed.player()!=null) drawPlayer(g,fixed.player());
             if (diagnostics && structural != null) CrackOverlay.render(g,camera,structural.view().marks());
             drawToolPreview(g);
             g.setColor(Color.BLACK);
@@ -743,6 +787,8 @@ public final class Main {
             if(generationSeed!=null) g.drawString("Generated seed: "+generationSeed, 8, getHeight()-8);
             else if(fixed!=null && sceneIndex>=0) g.drawString("Scene: "+sceneName,8,getHeight()-8);
             if (diagnostics) {
+                var player=fixed==null?null:fixed.player();
+                g.drawString(player==null?"Player: ABSENT":String.format(Locale.ROOT,"Player: PRESENT | X %.2f Y %.2f | collider 6 x 18 | %s | %s | %s",player.x(),player.y(),player.posture(),player.facing(),player.lifecycle()),8,430);
                 if(world.contains(hoverX,hoverY) && world.get(hoverX,hoverY).isGrit()) {
                     var material=world.get(hoverX,hoverY);
                     g.drawString("Cursor: GRIT | substance: "+material.rockSubstance(),8,305);
@@ -802,8 +848,25 @@ public final class Main {
             }
             if(interactionMode==miningsim.app.InteractionMode.COLLECT && fixed!=null) drawCollectionHud(g);
             if(interactionMode==miningsim.app.InteractionMode.DUMP && fixed!=null) { g.setColor(Color.WHITE); g.drawString("DUMP | "+(dumpMaterial==null?"No material":miningsim.app.CollectionHud.materialName(dumpMaterial))+" | "+dumpCount(dumpMaterial)+" cells | radius 3 | 4 cells/tick",8,118); }
+            if(!playerMessage.isEmpty()) { g.setColor(Color.WHITE); g.drawString(playerMessage,8,getHeight()-26); }
             g.dispose();
             frames++;
+        }
+
+        private void playerOutline(Graphics2D g,double x,double y,Color color) {
+            double sx=camera.worldToScreenX(x-3), sy=camera.worldToScreenY(y-18), z=camera.zoom();
+            g.setColor(color); g.setStroke(CURSOR_INNER); g.draw(new java.awt.geom.Rectangle2D.Double(sx,sy,6*z,18*z));
+        }
+        private void drawPlayer(Graphics2D g,miningsim.player.PlayerSnapshot p) {
+            var v=(Graphics2D)g.create();
+            v.translate(camera.worldToScreenX(p.x()-3),camera.worldToScreenY(p.y()-18)); v.scale(camera.zoom(),camera.zoom());
+            v.setColor(new Color(235,190,20)); v.fill(new java.awt.geom.Rectangle2D.Double(1,0,4,2));
+            v.setColor(new Color(220,165,115)); v.fill(new java.awt.geom.Rectangle2D.Double(1.5,2,3,3));
+            v.setColor(new Color(53,91,130)); v.fill(new java.awt.geom.Rectangle2D.Double(1,5,4,6));
+            v.fill(new java.awt.geom.Rectangle2D.Double(0,5,1,6)); v.fill(new java.awt.geom.Rectangle2D.Double(5,5,1,6));
+            v.setColor(new Color(43,54,67)); v.fill(new java.awt.geom.Rectangle2D.Double(1,11,1.7,5)); v.fill(new java.awt.geom.Rectangle2D.Double(3.3,11,1.7,5));
+            v.setColor(new Color(75,48,30)); v.fill(new java.awt.geom.Rectangle2D.Double(0.7,16,2,2)); v.fill(new java.awt.geom.Rectangle2D.Double(3.3,16,2,2)); v.dispose();
+            if(diagnostics) { playerOutline(g,p.x(),p.y(),Color.CYAN); int x=(int)Math.round(camera.worldToScreenX(p.x())),y=(int)Math.round(camera.worldToScreenY(p.y())); g.setColor(Color.CYAN); g.drawLine(x-3,y,x+3,y); g.drawLine(x,y-3,x,y+3); }
         }
 
         private void drawCollectionHud(Graphics2D g) {
@@ -845,6 +908,10 @@ public final class Main {
             return false;
         }
         void drawToolPreview(Graphics2D g) {
+            if(spawningPlayer) {
+                if(pointerVisible && fixed!=null) { double x=camera.screenToWorldX(pointerX),y=camera.screenToWorldY(pointerY); playerOutline(g,x,y,miningsim.player.PlayerPlacement.canPlace(world,x,y)?Color.GREEN:Color.RED); }
+                return;
+            }
             if(!pointerVisible || (interactionMode!=miningsim.app.InteractionMode.COLLECT && interactionMode!=miningsim.app.InteractionMode.DUMP && !world.contains(hoverX,hoverY))) return;
             if(interactionMode==miningsim.app.InteractionMode.EDIT && fixed!=null && brush.isFixedRock() && !right) {
                 var b=fixed.blocks(); int size=b.rockBlockSizeCells();

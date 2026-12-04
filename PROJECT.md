@@ -1,5 +1,7 @@
 # Mining Sim — Project Specification
 
+**M7.1 Player Foundation:** see [foundation](docs/m7-1-player-foundation.md) and [M7 architecture and roadmap](docs/m7-player-architecture.md). Later M7 stages, M8 Equipment & Tool Usage and M9 Construction & Mine Supports are not implemented.
+
 **M6.4d.2 + M6.4d.2a + M6.4d.2b ACCEPTED.** User acceptance: 18/18, 9/9 and 12/12 respectively, totaling **39 PASS, 0 FAIL, 0 NOT TESTED**. The previously reported inventory navigation defect is fixed; occupied-slot navigation, previously awaiting manual verification, has now passed. External static review of key components found no blocking defects; the supplied review summary does not identify a file-by-file scope. Item Catalog remains sandbox-only and MSIM v7 is unchanged. See [M6.4d.2](docs/m6-4d2-sandbox-item-spawning.md).
 
 **M6.4d.1 — First Gameplay Item Catalog is ACCEPTED.** Independent static review of implementation commit `95f17385a251faf8a3a2b010f40303e833782b84` found no blocking defects. Manual GUI acceptance and a benchmark are not required. Six built-in item definitions are available in ordinary fixed-block sessions and MSIM v7 loading; new inventories remain empty. Details and limitations: [catalog](docs/m6-4d1-gameplay-item-catalog.md). M6.4d.3 Inventory Item Interaction remains future work.

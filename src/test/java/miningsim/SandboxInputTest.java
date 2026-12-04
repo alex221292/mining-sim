@@ -13,6 +13,39 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Exercises the installed Swing listeners without opening a window or starting the timer. */
 class SandboxInputTest {
+    @Test void playerSpawnCancellationAtFocusModalModeAndReplacement() throws Exception {
+        onEdt(()-> {
+            for(int kind=0;kind<4;kind++) {
+                var s=new Main.Sandbox(false,8,(a,b)->true); s.setSize(800,600);
+                var old=s.fixedSession(); s.modeToolbar().spawnPlayerButton().doClick();
+                switch(kind) {
+                    case 0 -> { for(var listener:s.getFocusListeners()) listener.focusLost(new FocusEvent(s,FocusEvent.FOCUS_LOST)); }
+                    case 1 -> { s.toggleInventory(); s.toggleInventory(); }
+                    case 2 -> s.changeMode(miningsim.app.InteractionMode.MINING);
+                    case 3 -> key(s,KeyEvent.VK_C,0);
+                }
+                mouse(s,MouseEvent.MOUSE_PRESSED,100,100,MouseEvent.BUTTON1);
+                assertNull(old.player()); assertNull(s.fixedSession().player());
+            }
+        });
+    }
+    @Test void playerSpawnAndRemovalWhilePaused() throws Exception {
+        onEdt(()-> {
+            for(int size:new int[]{4,8}) {
+                var s=new Main.Sandbox(false,size,(a,b)->true); s.setSize(800,600);
+                var session=s.fixedSession(); key(s,KeyEvent.VK_SPACE,0);
+                s.modeToolbar().spawnPlayerButton().doClick();
+                mouse(s,MouseEvent.MOUSE_PRESSED,100,100,MouseEvent.BUTTON1);
+                assertNotNull(session.player()); assertEquals(50,session.player().x()); assertEquals(50,session.player().y());
+                assertEquals(0,session.cellularTicks());
+                s.modeToolbar().removePlayerButton().doClick(); assertNull(session.player());
+                assertEquals(0,session.cellularTicks());
+                s.modeToolbar().spawnPlayerButton().doClick(); key(s,KeyEvent.VK_ESCAPE,0);
+                mouse(s,MouseEvent.MOUSE_PRESSED,100,100,MouseEvent.BUTTON1);
+                assertNull(session.player());
+            }
+        });
+    }
     @Test void catalogSpawnDoesNotChangeWorldAndOldPanelCannotMutateReplacement() throws Exception {
         onEdt(() -> {
             var s=sandbox(); var old=s.fixedSession(); long revision=old.world().mutationRevision();

@@ -19,6 +19,17 @@ public final class FixedBlockSession {
     private final DumpController dumpController;
     private final ArrayDeque<Runnable> commands=new ArrayDeque<>();
     private long cellularTicks;
+    private miningsim.player.PlayerSnapshot player;
+    public enum PlayerSpawnResult { SPAWNED, ALREADY_PRESENT, INVALID_POSITION }
+    /** Owner-thread administrative operation; no simulation tick or world mutation. */
+    public PlayerSpawnResult spawnPlayer(double x, double y) {
+        if (player != null) return PlayerSpawnResult.ALREADY_PRESENT;
+        if (!miningsim.player.PlayerPlacement.canPlace(world,x,y)) return PlayerSpawnResult.INVALID_POSITION;
+        player=miningsim.player.PlayerSnapshot.standing(x,y);
+        return PlayerSpawnResult.SPAWNED;
+    }
+    public void removePlayer() { player=null; }
+    public miningsim.player.PlayerSnapshot player() { return player; }
     public FixedBlockSession(World world,long seed) { this(world,seed,FixedBlockWorld.DEFAULT_BLOCK_SIZE); }
     public FixedBlockSession(World world,long seed,int rockBlockSizeCells) { this(world,seed,rockBlockSizeCells,new Inventory(InventoryCapacity.unlimitedCapacity(),miningsim.item.BuiltInItemCatalog.registry())); }
     public FixedBlockSession(World world,long seed,int rockBlockSizeCells,Inventory inventory) { this(world,seed,rockBlockSizeCells,inventory,1); }
