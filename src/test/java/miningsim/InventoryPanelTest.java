@@ -19,6 +19,32 @@ import miningsim.world.Material;
 import org.junit.jupiter.api.Test;
 
 class InventoryPanelTest {
+    @Test void layoutReflowsAndSlotsStayCompact() throws Exception {
+        SwingUtilities.invokeAndWait(()-> {
+            var inventory=new Inventory(InventoryCapacity.unlimitedCapacity(),new ItemRegistry(List.of()));
+            var panel=new InventoryPanel(inventory.view(),()->{});
+            var body=descendants(panel).stream().filter(c->"inventory.body".equals(c.getName())).map(c->(javax.swing.JPanel)c).findFirst().orElseThrow();
+            var grid=descendants(panel).stream().filter(c->"inventory.slots".equals(c.getName())).map(c->(javax.swing.JPanel)c).findFirst().orElseThrow();
+            var scroll=descendants(panel).stream().filter(javax.swing.JScrollPane.class::isInstance).map(javax.swing.JScrollPane.class::cast).findFirst().orElseThrow();
+            var viewport=scroll.getViewport();
+            viewport.setSize(950,500);
+            for(var listener:viewport.getComponentListeners()) listener.componentResized(new java.awt.event.ComponentEvent(viewport,java.awt.event.ComponentEvent.COMPONENT_RESIZED));
+            var layout=(java.awt.GridBagLayout)body.getLayout();
+            assertEquals(1,layout.getConstraints(body.getComponent(1)).gridx);
+            viewport.setSize(500,350);
+            for(var listener:viewport.getComponentListeners()) listener.componentResized(new java.awt.event.ComponentEvent(viewport,java.awt.event.ComponentEvent.COMPONENT_RESIZED));
+            assertEquals(0,layout.getConstraints(body.getComponent(1)).gridx);
+            assertEquals(1,layout.getConstraints(body.getComponent(1)).gridy);
+            grid.setSize(grid.getPreferredSize()); grid.doLayout();
+            for(var component:grid.getComponents()) { assertEquals(72,component.getWidth()); assertEquals(72,component.getHeight()); }
+            assertNotNull(button(panel,"X")); assertTrue(text(panel,"No collected materials"));
+        });
+    }
+    @Test void theoreticalMassUsesAppropriateUnitsWithoutScientificNotation() {
+        assertEquals("17.324 kg",miningsim.app.InventoryPresentation.theoreticalMass(new java.math.BigDecimal("17324298.9")));
+        assertEquals("<0.001 g",miningsim.app.InventoryPresentation.theoreticalMass(new java.math.BigDecimal("0.000001")));
+        assertEquals("1 t",miningsim.app.InventoryPresentation.theoreticalMass(new java.math.BigDecimal("1000000000")));
+    }
     private static List<Component> descendants(Container root) {
         var result=new ArrayList<Component>();
         for(var child:root.getComponents()) { result.add(child); if(child instanceof Container c) result.addAll(descendants(c)); }

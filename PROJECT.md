@@ -1,6 +1,6 @@
 # Mining Sim — Project Specification
 
-M6.4c.3 introduces a read-only Inventory overlay using compact owner-thread snapshots; see [Inventory UI](docs/m6-4c3-inventory-ui.md). GUI acceptance remains pending.
+M6.4c.3 passed user functional acceptance. M6.4c.3a polishes the read-only Inventory overlay; final visual acceptance remains pending. See [Inventory UI](docs/m6-4c3-inventory-ui.md).
 
 M6.4a physical material properties were accepted by the user after manual acceptance passed 10/10; independent static review of commit `1f79a2f69b11dfd6b6849d505853c34d93833855` found no blocking defects. Physical properties and the prospective inventory/equipment roadmap: [M6.4a](docs/m6-4a-physical-material-properties.md).
 

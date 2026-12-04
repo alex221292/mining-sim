@@ -1,6 +1,7 @@
 package miningsim.app;
 
 import java.math.RoundingMode;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import miningsim.block.CollectedMaterialStore;
@@ -44,12 +45,23 @@ public final class InventoryPresentation {
         for (var ore : OreId.values()) {
             if (stack.oreTotals().getOrDefault(ore, 0L) == 0) continue;
             any = true;
-            var massGrams = stack.componentMassMg(ore).movePointLeft(3).setScale(9, RoundingMode.HALF_UP).stripTrailingZeros();
             result.add("Average " + CollectionHud.concentration(ore, stack.averagePpm(ore))
-                    + " · theoretical " + massGrams.toPlainString() + " g");
+                    + " · theoretical " + theoreticalMass(stack.componentMassMg(ore)));
         }
         if (!any) result.add("No ore");
         else result.add("Theoretical mass is not guaranteed processing yield.");
         return List.copyOf(result);
+    }
+
+    /** Formats exact milligrams for display; rounding never affects the stored aggregate. */
+    public static String theoreticalMass(BigDecimal milligrams) {
+        if (milligrams.signum() < 0) throw new IllegalArgumentException("Negative mass");
+        boolean tonnes=milligrams.compareTo(BigDecimal.valueOf(1_000_000_000L))>=0;
+        boolean kilograms=milligrams.compareTo(BigDecimal.valueOf(1_000_000L))>=0;
+        int shift=tonnes?9:kilograms?6:3;
+        String unit=tonnes?"t":kilograms?"kg":"g";
+        var value=milligrams.movePointLeft(shift).setScale(3,RoundingMode.HALF_UP);
+        if(milligrams.signum()>0 && value.signum()==0) return "<0.001 " + unit;
+        return value.stripTrailingZeros().toPlainString()+" "+unit;
     }
 }
