@@ -20,7 +20,7 @@ public final class FixedBlockSession {
     private final ArrayDeque<Runnable> commands=new ArrayDeque<>();
     private long cellularTicks;
     public FixedBlockSession(World world,long seed) { this(world,seed,FixedBlockWorld.DEFAULT_BLOCK_SIZE); }
-    public FixedBlockSession(World world,long seed,int rockBlockSizeCells) { this(world,seed,rockBlockSizeCells,new Inventory(InventoryCapacity.unlimitedCapacity(),new miningsim.item.ItemRegistry(java.util.List.of()))); }
+    public FixedBlockSession(World world,long seed,int rockBlockSizeCells) { this(world,seed,rockBlockSizeCells,new Inventory(InventoryCapacity.unlimitedCapacity(),miningsim.item.BuiltInItemCatalog.registry())); }
     public FixedBlockSession(World world,long seed,int rockBlockSizeCells,Inventory inventory) { this(world,seed,rockBlockSizeCells,inventory,1); }
     private FixedBlockSession(World world,long seed,int rockBlockSizeCells,Inventory inventory,long allocatorState) {
         this.world=java.util.Objects.requireNonNull(world); this.inventory=java.util.Objects.requireNonNull(inventory);

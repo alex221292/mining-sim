@@ -113,7 +113,7 @@ public final class FixedSessionIO {
         private Snapshot(byte[] bytes) { this.bytes=bytes; }
         public void write(Path path) throws IOException { writeAtomically(path,out->out.write(bytes)); }
     }
-    public static Loaded read(InputStream source) throws IOException { return read(source,new ItemRegistry(java.util.List.of())); }
+    public static Loaded read(InputStream source) throws IOException { return read(source,miningsim.item.BuiltInItemCatalog.registry()); }
     public static Loaded read(InputStream source, ItemRegistry registry) throws IOException {
         var input=source instanceof BufferedInputStream b?b:new BufferedInputStream(source);
         input.mark(8); var header=new DataInputStream(input);

@@ -1,5 +1,7 @@
 # Mining Sim — Project Specification
 
+**M6.4d.1 — First Gameplay Item Catalog:** six built-in item definitions are available in ordinary fixed-block sessions and MSIM v7 loading; new inventories remain empty. Details and limitations: [catalog](docs/m6-4d1-gameplay-item-catalog.md). Next: M6.4d.2 Sandbox Item Spawning, then M6.4d.3 Inventory Item Interaction.
+
 **M6.4c.3 + M6.4c.3a ACCEPTED.** M6.4c.3 passed user functional acceptance; M6.4c.3a received 9 PASS, 1 NOT TESTED, 0 FAIL. User screenshots confirmed the final wide and narrow layout correction; independent static review of `99687870311384317d70abdd060d642016ed3f57` found no blocking defects. Occupied-item navigation remains headlessly tested and awaits manual verification when ordinary items become available. See [Inventory UI](docs/m6-4c3-inventory-ui.md).
 
 M6.4a physical material properties were accepted by the user after manual acceptance passed 10/10; independent static review of commit `1f79a2f69b11dfd6b6849d505853c34d93833855` found no blocking defects. Physical properties and the prospective inventory/equipment roadmap: [M6.4a](docs/m6-4a-physical-material-properties.md).
