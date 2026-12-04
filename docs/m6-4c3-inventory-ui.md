@@ -1,5 +1,7 @@
 # M6.4c.3 — Inventory UI
 
+**Later acceptance update:** the occupied-item navigation check deferred at M6.4c.3a was completed successfully in user acceptance of M6.4d.2b (12/12). The historical M6.4c.3a result below remains unchanged.
+
 The Inventory button and I toggle a read-only overlay for fixed-block sessions. Escape or X closes it. Opening terminates held world input, applies the pre-existing command barrier on the fixed-world owner, pauses without advancing physics, and captures one compact immutable view. Closing restores the previous pause state and viewport focus. The current mode and tool selections are retained. The overlay blocks world input and camera scrolling; ordinary item movement and dumping are not available here. Legacy reference sessions have no Inventory and the button is disabled.
 
 Inventory remains authoritative. The view copies occupied indexed item slots and aggregate material summaries, not ore fractions. Shared mass and volume include items and bulk; unlimited capacities do not have a fill percentage. Material order follows the existing deterministic summary. Concentrations are averages and theoretical ore mass is not guaranteed processing yield. The visual slot grid is paged in blocks of 60; Go to slot and the occupied-slot list allow sparse indices to be reached without allocating a component per possible slot. Unlimited placeholders are visual only.

@@ -1,5 +1,13 @@
 # M6.4d.2 — Sandbox Item Spawning
 
+## Final acceptance
+
+M6.4d.2, M6.4d.2a and M6.4d.2b are **accepted** at feature implementation HEAD `09d8ef90c37b2d9ec23f6001d16d2a34184fe2d2`: user results were **18/18**, **9/9** and **12/12**, totaling **39 PASS, 0 FAIL, 0 NOT TESTED**. The previously reported inventory navigation defect is fixed. The user verified paging, Previous/Next, Go to slot, Enter, Occupied slots, page changes, automatic scrolling and preserved selection. This completes the occupied-slot manual check deferred from M6.4c.3a.
+
+The user reports external static review of key components with no blocking defects; the available summary does not identify individual files or claim a full-repository review. A possible navigation optimization for very large inventories is deferred. Item Catalog is sandbox-only, not a gameplay acquisition mechanism; equipment, item effects and item manipulation remain unimplemented. MSIM v7 is unchanged.
+
+For acceptance integration, `gradlew.bat test build` succeeded on Corretto 25.0.5 with all seven actionable tasks UP-TO-DATE; tests were not re-executed by that invocation. No GUI or benchmark was run by the agent.
+
 Baseline: `cd232ac4ace2ca639e045fd7bfa4c3d503bbe8ce`. Item Catalog is a sandbox tool, not a future gameplay acquisition mechanism. K or the toolbar opens/closes it; X and Escape close it. I switches between Inventory and Catalog without resuming physics. Opening ends world interactions and applies the command barrier, preserving the previous pause state. The selected world mode is unchanged.
 
 The registry supplies definitions, and the owner-thread session operation delegates stack distribution and physical budgets to Inventory. Requests are limited to 1–1000. Individual items receive the definition's initial state and IDs from the session allocator only after capacity preflight; the structured result records accepted and rejected quantities and the limiting reason. Bulk and items share mass and volume but not item slots; the DUMP palette remains bulk-only. No per-tick catalog traversal is introduced. MSIM remains v7 and persists inventory and allocator, not catalog UI state.
@@ -27,9 +35,9 @@ Focused headless verification on Corretto 25.0.5: `gradlew.bat test --tests mini
 
 ## M6.4d.2b — Inventory Navigation Polish
 
-Pages contain 60 slots; Previous and Next are disabled at their boundaries and the page and slot range are displayed. Go to slot and Enter select the requested occupied or empty slot, show its details and scroll it into view. Occupied slots uses the same selection and scroll path. Invalid indices produce an inline message without changing selection. Previous/Next preserve selection and details when changing pages. Unlimited inventories retain the existing visible range rule. Inventory data and MSIM v7 are unchanged. Manual acceptance of this navigation change remains pending.
+Pages contain 60 slots; Previous and Next are disabled at their boundaries and the page and slot range are displayed. Go to slot and Enter select the requested occupied or empty slot, show its details and scroll it into view. Occupied slots uses the same selection and scroll path. Invalid indices produce an inline message without changing selection. Previous/Next preserve selection and details when changing pages. Unlimited inventories retain the existing visible range rule. Inventory data and MSIM v7 are unchanged. User manual acceptance passed 12/12.
 
-Headless verification on Corretto 25.0.5: `gradlew.bat test --tests miningsim.InventoryPanelTest --tests miningsim.ItemCatalogPanelTest --tests miningsim.SandboxInputTest` and `gradlew.bat test build` passed. No GUI or benchmark was run by the agent; actual visual scrolling remains for user acceptance.
+Headless verification on Corretto 25.0.5: `gradlew.bat test --tests miningsim.InventoryPanelTest --tests miningsim.ItemCatalogPanelTest --tests miningsim.SandboxInputTest` and `gradlew.bat test build` passed. No GUI or benchmark was run by the agent; the user subsequently verified visual scrolling.
 
 ### Manual acceptance checklist (8×8)
 

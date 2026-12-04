@@ -1,10 +1,10 @@
 # Mining Sim — Project Specification
 
-**M6.4d.2 — Sandbox Item Spawning:** user functional acceptance passed 18/18; M6.4d.2a visual acceptance passed 9/9. M6.4d.2b improves inventory navigation and awaits manual acceptance. See [M6.4d.2](docs/m6-4d2-sandbox-item-spawning.md).
+**M6.4d.2 + M6.4d.2a + M6.4d.2b ACCEPTED.** User acceptance: 18/18, 9/9 and 12/12 respectively, totaling **39 PASS, 0 FAIL, 0 NOT TESTED**. The previously reported inventory navigation defect is fixed; occupied-slot navigation, previously awaiting manual verification, has now passed. External static review of key components found no blocking defects; the supplied review summary does not identify a file-by-file scope. Item Catalog remains sandbox-only and MSIM v7 is unchanged. See [M6.4d.2](docs/m6-4d2-sandbox-item-spawning.md).
 
 **M6.4d.1 — First Gameplay Item Catalog is ACCEPTED.** Independent static review of implementation commit `95f17385a251faf8a3a2b010f40303e833782b84` found no blocking defects. Manual GUI acceptance and a benchmark are not required. Six built-in item definitions are available in ordinary fixed-block sessions and MSIM v7 loading; new inventories remain empty. Details and limitations: [catalog](docs/m6-4d1-gameplay-item-catalog.md). M6.4d.3 Inventory Item Interaction remains future work.
 
-**M6.4c.3 + M6.4c.3a ACCEPTED.** M6.4c.3 passed user functional acceptance; M6.4c.3a received 9 PASS, 1 NOT TESTED, 0 FAIL. User screenshots confirmed the final wide and narrow layout correction; independent static review of `99687870311384317d70abdd060d642016ed3f57` found no blocking defects. Occupied-item navigation remains headlessly tested and awaits manual verification when ordinary items become available. See [Inventory UI](docs/m6-4c3-inventory-ui.md).
+**M6.4c.3 + M6.4c.3a ACCEPTED.** M6.4c.3 passed user functional acceptance; M6.4c.3a received 9 PASS, 1 NOT TESTED, 0 FAIL. User screenshots confirmed the final wide and narrow layout correction; independent static review of `99687870311384317d70abdd060d642016ed3f57` found no blocking defects. The historically deferred occupied-item navigation check was subsequently completed in M6.4d.2b acceptance. See [Inventory UI](docs/m6-4c3-inventory-ui.md).
 
 M6.4a physical material properties were accepted by the user after manual acceptance passed 10/10; independent static review of commit `1f79a2f69b11dfd6b6849d505853c34d93833855` found no blocking defects. Physical properties and the prospective inventory/equipment roadmap: [M6.4a](docs/m6-4a-physical-material-properties.md).
 
