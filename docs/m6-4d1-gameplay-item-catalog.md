@@ -20,3 +20,7 @@ Future Equipment may include headwear and helmets, face and respiratory protecti
 ## Verification
 
 `gradlew.bat test --tests miningsim.block.BuiltInItemCatalogTest` and `gradlew.bat test build` passed headlessly on Corretto 25.0.5. The latter executed `test`; six other actionable tasks were UP-TO-DATE. The catalog test covers IDs, exact physical values, state, stack split/merge, shared budgets and bulk separation, and a v7 round-trip with all six definitions, independent instances, sparse slots and multi-ore bulk through default loading. Existing ItemFoundationTest, Inventory and InventoryPersistenceV7Test cover the general model, ownership, stacking, corruption and allocator contracts; existing generation and session replacement tests cover lifecycle behavior. Runtime construction paths were also reviewed statically. No GUI or benchmark was run; neither is required for this headless stage.
+
+## Acceptance and next stage
+
+M6.4d.1 is accepted. Independent static review of implementation commit `95f17385a251faf8a3a2b010f40303e833782b84` found no blocking defects. Manual GUI acceptance and a benchmark are not required. The next stage is **M6.4d.2 — Sandbox Item Spawning**; its implementation is not part of M6.4d.1.
