@@ -36,6 +36,10 @@ public final class FixedBlockSession {
     public Inventory inventory() { return inventory; }
     public long itemAllocatorState() { return itemIds.state(); }
     public long allocateItemId() { return itemIds.allocate(); }
+    /** Owner-thread sandbox operation; never advances simulation time. */
+    public ItemSpawn.Result spawnItem(miningsim.item.ItemId id, int quantity) {
+        return ItemSpawn.add(inventory, itemIds, id, quantity);
+    }
     /** Construct a new session from validated inventory data and an allocator checkpoint. */
     public static FixedBlockSession restore(World world, long seed, int blockSize, Inventory inventory, long state) {
         if (!inventory.allocatedInstanceIdsFit(state)) throw new IllegalArgumentException("Allocator precedes an owned ID");

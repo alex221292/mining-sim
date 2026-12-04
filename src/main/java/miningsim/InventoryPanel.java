@@ -168,7 +168,7 @@ final class InventoryPanel extends JPanel {
             var slot = byIndex.get((int)i); var text = slot == null ? "#" + i + " Empty" : "#" + i + " " + (slot.stack() != null
                     ? slot.stack().definition().displayName() + " × " + slot.stack().quantity() : slot.instance().definition().displayName());
             var b=slotButton(text, i, slot);
-            if(slot!=null) b.setIcon(new ToolIcon(ToolIcon.Shape.VOLUME,18));
+            if(slot!=null) b.setIcon(new ItemIcon(slot.stack()!=null ? slot.stack().itemId() : slot.instance().itemId(),18));
             if(slot!=null && Integer.valueOf(slot.index()).equals(selectedKey)) { selected=b; style(b,true); }
             b.addActionListener(e -> { select(slot == null ? null : b,slot == null ? null : slot.index()); showDetails(slot == null ? java.util.List.of("Select an item or material.") : InventoryPresentation.itemDetails(slot)); });
             slotGrid.add(b);

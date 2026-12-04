@@ -1,0 +1,103 @@
+package miningsim;
+
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.GridLayout;
+import java.util.Comparator;
+import java.util.function.BiFunction;
+import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextField;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import miningsim.app.PhysicalFormat;
+import miningsim.block.Inventory;
+import miningsim.block.ItemSpawn;
+import miningsim.item.ItemDefinition;
+import miningsim.item.ItemId;
+import miningsim.item.ItemRegistry;
+
+/** Sandbox catalog presentation; mutations are delegated to the owner. */
+final class ItemCatalogPanel extends JPanel {
+    private static final Color BG = new Color(19, 27, 30), FG = new Color(225, 232, 230), CELL = new Color(35, 44, 49), GREEN = new Color(112, 220, 159);
+    private final JLabel mass = label(""), volume = label(""), slots = label(""), details = label("Select an item."), result = label(" ");
+    private final JTextField quantity = new JTextField("1", 6);
+    private final JButton add = new JButton("Add to inventory");
+    private ItemDefinition selected;
+    private JButton selectedButton;
+
+    ItemCatalogPanel(ItemRegistry registry, Inventory.View view, Runnable close,
+            BiFunction<ItemId, Integer, ItemSpawn.Result> spawn, java.util.function.Supplier<Inventory.View> refresh) {
+        super(new BorderLayout(8, 8)); setBackground(BG);
+        setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(GREEN), BorderFactory.createEmptyBorder(10,10,10,10)));
+        var header = new JPanel(new BorderLayout()); header.setBackground(BG);
+        var title = label("Item Catalog — Sandbox only"); title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD, 21f));
+        var x = new JButton("X"); x.addActionListener(e -> close.run()); header.add(title, BorderLayout.CENTER); header.add(x, BorderLayout.EAST);
+        var top = column(); top.add(header);
+        var capacity = new JPanel(new GridLayout(0,3,8,2)); capacity.setBackground(BG);
+        capacity.add(mass); capacity.add(volume); capacity.add(slots); top.add(capacity);
+        addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override public void componentResized(java.awt.event.ComponentEvent e) {
+                ((GridLayout)capacity.getLayout()).setColumns(getWidth()<650 ? 1 : 3); capacity.revalidate();
+            }
+        });
+        add(top, BorderLayout.NORTH); updateCapacity(view);
+        var list = column();
+        var info = column(); info.add(details); info.add(label("Quantity:")); info.add(quantity); info.add(add); info.add(result);
+        registry.definitions().values().stream().sorted(Comparator.comparing(ItemDefinition::displayName)).forEach(d -> {
+            var button = new JButton("<html><b>" + d.displayName() + "</b><br>" + d.category() + " · " + PhysicalFormat.mass(d.baseMassMilligrams()) + " · " + PhysicalFormat.volume(d.volumeMm3()) + "</html>");
+            button.setHorizontalAlignment(JButton.LEFT); button.setForeground(FG); button.setBackground(CELL); button.setOpaque(true);
+            button.setIcon(new ItemIcon(d.id(), 40));
+            button.addActionListener(e -> {
+                if (selectedButton != null) selectedButton.setBackground(CELL);
+                selected = d; selectedButton = button; button.setBackground(new Color(46,83,67));
+                details.setText("<html><b>" + d.displayName() + "</b><br>Mass: " + PhysicalFormat.mass(d.baseMassMilligrams()) + "<br>Volume: " + PhysicalFormat.volume(d.volumeMm3()) + "<br>" + d.storagePolicy() + " · Max stack: " + d.maxStackSize()
+                        + (d.maxDurability().isPresent() ? "<br>Durability: " + d.maxDurability().getAsInt() : "")
+                        + (d.maxChargeMillijoules().isPresent() ? "<br>Charge: " + d.maxChargeMillijoules().getAsLong() + " mJ" : "") + "</html>");
+                validateInput();
+            });
+            list.add(button);
+        });
+        var body = new JPanel(new GridLayout(1,2,8,8)); body.setBackground(BG); body.add(list); body.add(info);
+        var scroll = new JScrollPane(body); scroll.getViewport().setBackground(BG); add(scroll, BorderLayout.CENTER);
+        quantity.getDocument().addDocumentListener(new DocumentListener() {
+            public void insertUpdate(DocumentEvent e) { validateInput(); }
+            public void removeUpdate(DocumentEvent e) { validateInput(); }
+            public void changedUpdate(DocumentEvent e) { validateInput(); }
+        });
+        add.addActionListener(e -> {
+            int n = parsedQuantity(); if (selected == null || n == 0) return;
+            var r = spawn.apply(selected.id(), n); updateCapacity(refresh.get());
+            String why = switch(r.reason()) {
+                case NO_SLOTS -> "no free slots";
+                case NO_MASS -> "mass capacity reached";
+                case NO_VOLUME -> "volume capacity reached";
+                case OVERFLOW -> "inventory accounting limit reached";
+                case ID_EXHAUSTED -> "item IDs exhausted";
+                default -> "invalid request";
+            };
+            result.setText(r.added() == r.requested() ? "Added " + r.added() + " " + selected.displayName() + "."
+                    : r.added() == 0 ? "Cannot add item — " + why + "."
+                    : "Added " + r.added() + " of " + r.requested() + " " + selected.displayName() + " — " + why + ".");
+        });
+        validateInput(); setPreferredSize(new Dimension(760,600));
+    }
+    private int parsedQuantity() {
+        try { int n = Integer.parseInt(quantity.getText().trim()); return n > 0 && n <= ItemSpawn.MAX_QUANTITY ? n : 0; }
+        catch (NumberFormatException ex) { return 0; }
+    }
+    private void validateInput() { add.setEnabled(selected != null && parsedQuantity() != 0); }
+    private void updateCapacity(Inventory.View view) {
+        var u=view.usage(); var c=view.capacity();
+        mass.setText("Mass: " + PhysicalFormat.mass(u.totalMassMg()) + " / " + (c.unlimited()?"Unlimited":PhysicalFormat.mass(c.massMg())));
+        volume.setText("Volume: " + PhysicalFormat.volume(u.totalVolumeMm3()) + " / " + (c.unlimited()?"Unlimited":PhysicalFormat.volume(c.volumeMm3())));
+        slots.setText("Slots: " + u.occupiedSlots() + " / " + (c.unlimited()?"Unlimited":c.itemSlots()));
+    }
+    private static JLabel label(String text) { var l=new JLabel(text); l.setForeground(FG); return l; }
+    private static JPanel column() { var p=new JPanel(); p.setBackground(BG); p.setLayout(new BoxLayout(p,BoxLayout.Y_AXIS)); return p; }
+}

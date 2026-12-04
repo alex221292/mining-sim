@@ -13,6 +13,54 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Exercises the installed Swing listeners without opening a window or starting the timer. */
 class SandboxInputTest {
+    @Test void catalogSpawnDoesNotChangeWorldAndOldPanelCannotMutateReplacement() throws Exception {
+        onEdt(() -> {
+            var s=sandbox(); var old=s.fixedSession(); long revision=old.world().mutationRevision();
+            key(s,KeyEvent.VK_K,0);
+            var panel=(ItemCatalogPanel)((javax.swing.JPanel)s.getComponent(0)).getComponent(0);
+            var all=new java.util.ArrayList<java.awt.Component>(); collectComponents(panel,all);
+            var buttons=all.stream().filter(javax.swing.JButton.class::isInstance).map(javax.swing.JButton.class::cast).toList();
+            buttons.stream().filter(b->b.getText().contains("Steel Plate")).findFirst().orElseThrow().doClick();
+            var add=buttons.stream().filter(b->b.getText().equals("Add to inventory")).findFirst().orElseThrow();
+            add.doClick(); assertEquals(revision,old.world().mutationRevision()); assertEquals(0,old.cellularTicks());
+            key(s,KeyEvent.VK_K,0);
+            // A reset requires confirmation because the inventory now contains an item.
+            var replacement=new Main.Sandbox(false,8,(title,message)->true);
+            var first=replacement.fixedSession(); key(replacement,KeyEvent.VK_K,0);
+            var stale=(ItemCatalogPanel)((javax.swing.JPanel)replacement.getComponent(0)).getComponent(0);
+            var staleComponents=new java.util.ArrayList<java.awt.Component>(); collectComponents(stale,staleComponents);
+            var staleButtons=staleComponents.stream().filter(javax.swing.JButton.class::isInstance).map(javax.swing.JButton.class::cast).toList();
+            staleButtons.stream().filter(b->b.getText().contains("Headlamp")).findFirst().orElseThrow().doClick();
+            key(replacement,KeyEvent.VK_K,0); key(replacement,KeyEvent.VK_C,0);
+            assertNotSame(first,replacement.fixedSession());
+            staleButtons.stream().filter(b->b.getText().equals("Add to inventory")).findFirst().orElseThrow().doClick();
+            assertTrue(first.inventory().view().slots().isEmpty());
+            assertTrue(replacement.fixedSession().inventory().view().slots().isEmpty());
+        });
+    }
+    private static void collectComponents(java.awt.Container parent, java.util.List<java.awt.Component> result) {
+        for(var child:parent.getComponents()) { result.add(child); if(child instanceof java.awt.Container nested) collectComponents(nested,result); }
+    }
+    @Test void catalogTransitionsKeepPauseAndBlockInput() throws Exception {
+        onEdt(() -> {
+            for (boolean initiallyPaused : new boolean[]{false,true}) {
+                var s=sandbox(); var session=s.fixedSession();
+                if(initiallyPaused) key(s,KeyEvent.VK_SPACE,0);
+                key(s,KeyEvent.VK_G,0); at(s,MouseEvent.MOUSE_PRESSED,20,30,MouseEvent.BUTTON1);
+                key(s,KeyEvent.VK_K,0);
+                assertFalse(session.collectionController().active()); assertFalse(session.hasPendingCommands());
+                assertInstanceOf(ItemCatalogPanel.class, ((javax.swing.JPanel)s.getComponent(0)).getComponent(0));
+                key(s,KeyEvent.VK_I,0);
+                assertInstanceOf(InventoryPanel.class, ((javax.swing.JPanel)s.getComponent(0)).getComponent(0));
+                key(s,KeyEvent.VK_K,0);
+                assertInstanceOf(ItemCatalogPanel.class, ((javax.swing.JPanel)s.getComponent(0)).getComponent(0));
+                key(s,KeyEvent.VK_SPACE,0); key(s,KeyEvent.VK_N,0);
+                assertEquals(0,session.cellularTicks());
+                key(s,KeyEvent.VK_ESCAPE,0); assertEquals(0,s.getComponentCount());
+                key(s,KeyEvent.VK_N,0); assertEquals(initiallyPaused?1:0,session.cellularTicks());
+            }
+        });
+    }
     @Test void inventoryBarrierStopsInputAndRestoresPauseWithoutTicks() throws Exception {
         onEdt(() -> {
             for (boolean initiallyPaused : new boolean[]{false,true}) {

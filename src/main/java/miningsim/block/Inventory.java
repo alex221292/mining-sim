@@ -258,6 +258,13 @@ public final class Inventory {
         itemMass += instance.massMilligrams(); itemVolume += instance.volumeMm3();
         return result(1, 1, Status.SUCCESS);
     }
+    /** Check whether one individual item fits without allocating an ID or mutating this inventory. */
+    public Status instanceCapacity(ItemDefinition definition) {
+        if (definition == null || definition.storagePolicy() != StoragePolicy.INDIVIDUAL) return Status.INVALID_REQUEST;
+        if (!compatible(definition)) return Status.INCOMPATIBLE_DEFINITION;
+        if (freeSlot() < 0) return Status.NO_SLOTS;
+        return physicalReason(definition.baseMassMilligrams(), definition.volumeMm3());
+    }
     public Removal<ItemStack> removeStack(int index, int amount) {
         if (index < 0 || amount <= 0) return new Removal<>(Status.INVALID_REQUEST, null);
         var slot = slots.get(index);

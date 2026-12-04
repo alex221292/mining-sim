@@ -1,6 +1,8 @@
 # Mining Sim — Project Specification
 
-**M6.4d.1 — First Gameplay Item Catalog is ACCEPTED.** Independent static review of implementation commit `95f17385a251faf8a3a2b010f40303e833782b84` found no blocking defects. Manual GUI acceptance and a benchmark are not required. Six built-in item definitions are available in ordinary fixed-block sessions and MSIM v7 loading; new inventories remain empty. Details and limitations: [catalog](docs/m6-4d1-gameplay-item-catalog.md). Next: **M6.4d.2 — Sandbox Item Spawning**, then M6.4d.3 Inventory Item Interaction; neither is implemented by this stage.
+**M6.4d.2 — Sandbox Item Spawning:** the sandbox Item Catalog creates registered items in the session inventory; manual GUI acceptance is pending. See [M6.4d.2](docs/m6-4d2-sandbox-item-spawning.md).
+
+**M6.4d.1 — First Gameplay Item Catalog is ACCEPTED.** Independent static review of implementation commit `95f17385a251faf8a3a2b010f40303e833782b84` found no blocking defects. Manual GUI acceptance and a benchmark are not required. Six built-in item definitions are available in ordinary fixed-block sessions and MSIM v7 loading; new inventories remain empty. Details and limitations: [catalog](docs/m6-4d1-gameplay-item-catalog.md). M6.4d.3 Inventory Item Interaction remains future work.
 
 **M6.4c.3 + M6.4c.3a ACCEPTED.** M6.4c.3 passed user functional acceptance; M6.4c.3a received 9 PASS, 1 NOT TESTED, 0 FAIL. User screenshots confirmed the final wide and narrow layout correction; independent static review of `99687870311384317d70abdd060d642016ed3f57` found no blocking defects. Occupied-item navigation remains headlessly tested and awaits manual verification when ordinary items become available. See [Inventory UI](docs/m6-4c3-inventory-ui.md).
 

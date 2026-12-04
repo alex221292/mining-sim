@@ -113,6 +113,7 @@ public final class Main {
         private final javax.swing.JScrollPane paletteScroll;
         private final JPanel controlsPanel;
         private JPanel inventoryOverlay;
+        private boolean catalogOpen;
         private boolean inventoryWasPaused;
         private int oreOverlay;
         private int sceneIndex = -1;
@@ -182,7 +183,7 @@ public final class Main {
         }
         private void syncModeToolbar() {
             modeToolbar.showMode(interactionMode, fixed!=null);
-            modeToolbar.inventoryState(inventoryOverlay!=null, fixed!=null);
+            modeToolbar.modalState(inventoryOverlay!=null && !catalogOpen, catalogOpen, fixed!=null);
             materialPalette.showState(brush,cellTool,fixed!=null);
             boolean visible=interactionMode==miningsim.app.InteractionMode.EDIT;
             if(paletteScroll.isVisible()!=visible) { paletteScroll.setVisible(visible); controlsPanel.revalidate(); }
@@ -217,6 +218,7 @@ public final class Main {
             fixed=new FixedBlockSession(world,12345,blockSize);
             modeToolbar=new ModeToolbar(this::changeMode, this::requestFocusInWindow);
             modeToolbar.addInventory(this::toggleInventory);
+            modeToolbar.addCatalog(this::toggleCatalog);
             materialPalette=new MaterialPalette(this::selectMaterial,this::selectTool,this::requestFocusInWindow);
             dumpPalette=new DumpPalette(this::selectDumpMaterial,this::requestFocusInWindow);
             dumpScroll=new javax.swing.JScrollPane(dumpPalette,javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER,javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
@@ -243,12 +245,14 @@ public final class Main {
             setLayout(null);
             setPreferredSize(new Dimension(800, 600));
             setFocusable(true);
-            for(int key:new int[]{KeyEvent.VK_I,KeyEvent.VK_ESCAPE}) {
+            for(int key:new int[]{KeyEvent.VK_I,KeyEvent.VK_K,KeyEvent.VK_ESCAPE}) {
                 String action="inventoryKey"+key;
                 getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW).put(javax.swing.KeyStroke.getKeyStroke(key,0),action);
                 getActionMap().put(action,new javax.swing.AbstractAction() {
                     @Override public void actionPerformed(java.awt.event.ActionEvent e) {
-                        if(key==KeyEvent.VK_I || inventoryOverlay!=null) toggleInventory();
+                        if(key==KeyEvent.VK_K) toggleCatalog();
+                        else if(key==KeyEvent.VK_I) toggleInventory();
+                        else if(inventoryOverlay!=null) closeOverlay();
                     }
                 });
             }
@@ -320,7 +324,8 @@ public final class Main {
             addKeyListener(new KeyAdapter() {
                 @Override public void keyPressed(KeyEvent e) {
                     if(e.getKeyCode()==KeyEvent.VK_I) { toggleInventory(); e.consume(); return; }
-                    if(inventoryOverlay!=null) { if(e.getKeyCode()==KeyEvent.VK_ESCAPE) toggleInventory(); e.consume(); return; }
+                    if(e.getKeyCode()==KeyEvent.VK_K) { toggleCatalog(); e.consume(); return; }
+                    if(inventoryOverlay!=null) { if(e.getKeyCode()==KeyEvent.VK_ESCAPE) closeOverlay(); e.consume(); return; }
                     if ((e.getModifiersEx() & InputEvent.CTRL_DOWN_MASK) != 0) {
                         if (e.getKeyCode() == KeyEvent.VK_S) chooseFile(true);
                         else if (e.getKeyCode() == KeyEvent.VK_O) chooseFile(false);
@@ -372,18 +377,42 @@ public final class Main {
 
         void toggleInventory() {
             if(inventoryOverlay!=null) {
-                remove(inventoryOverlay); inventoryOverlay=null;
-                if(control.paused()!=inventoryWasPaused) control.togglePause();
-                previous=System.nanoTime(); accumulator=0;
-                setTreeEnabled(materialPalette,true); setTreeEnabled(dumpPalette,true);
-                modeToolbar.inventoryState(false, fixed!=null); syncModeToolbar();
-                requestFocusInWindow(); revalidate(); repaint(); return;
+                if(catalogOpen) { showOverlay(false); return; }
+                closeOverlay(); return;
             }
+            openOverlay(false);
+        }
+
+        void toggleCatalog() {
+            if(inventoryOverlay!=null) {
+                if(!catalogOpen) { showOverlay(true); return; }
+                closeOverlay(); return;
+            }
+            openOverlay(true);
+        }
+
+        private void closeOverlay() {
+            if(inventoryOverlay==null) return;
+            remove(inventoryOverlay); inventoryOverlay=null; catalogOpen=false;
+            if(control.paused()!=inventoryWasPaused) control.togglePause();
+            previous=System.nanoTime(); accumulator=0;
+            setTreeEnabled(materialPalette,true); setTreeEnabled(dumpPalette,true);
+            modeToolbar.inventoryState(false, fixed!=null); syncModeToolbar();
+            requestFocusInWindow(); revalidate(); repaint();
+        }
+
+        private void openOverlay(boolean catalog) {
             if(fixed==null) return;
             endInteractionForDialog();
             panLeft=panRight=panUp=panDown=false; pointerVisible=false; pointerSuppressed=true;
             inventoryWasPaused=control.paused(); if(!inventoryWasPaused) control.togglePause();
-            accumulator=0; var target=fixed; var view=new miningsim.block.Inventory.View[1];
+            accumulator=0; showOverlay(catalog);
+        }
+
+        private void showOverlay(boolean catalog) {
+            if(inventoryOverlay!=null) remove(inventoryOverlay);
+            catalogOpen=catalog;
+            var target=fixed; var view=new miningsim.block.Inventory.View[1];
             fixedTickOwner.tick(()->view[0]=target.inventory().view());
             var overlay=new JPanel(null) {
                 @Override protected void paintComponent(Graphics g) { g.setColor(new Color(0,0,0,175)); g.fillRect(0,0,getWidth(),getHeight()); }
@@ -394,8 +423,14 @@ public final class Main {
             };
             overlay.setOpaque(false); overlay.setFocusable(true);
             overlay.addMouseListener(new MouseAdapter() { }); overlay.addMouseWheelListener(e -> e.consume());
-            overlay.add(new InventoryPanel(view[0],this::toggleInventory));
-            inventoryOverlay=overlay; add(overlay); modeToolbar.inventoryState(true,true);
+            if(catalog) overlay.add(new ItemCatalogPanel(target.inventory().registry(), view[0], this::closeOverlay,
+                    (id,quantity)-> {
+                        var result=new miningsim.block.ItemSpawn.Result[1];
+                        fixedTickOwner.tick(()-> { if(fixed==target) result[0]=target.spawnItem(id,quantity); });
+                        return result[0]!=null ? result[0] : new miningsim.block.ItemSpawn.Result(quantity,0,quantity,miningsim.block.ItemSpawn.Reason.INVALID_REQUEST);
+                    }, ()-> { var current=new miningsim.block.Inventory.View[1]; fixedTickOwner.tick(()->current[0]=target.inventory().view()); return current[0]; }));
+            else overlay.add(new InventoryPanel(view[0],this::closeOverlay));
+            inventoryOverlay=overlay; add(overlay); modeToolbar.modalState(!catalog,catalog,true);
             setTreeEnabled(materialPalette,false); setTreeEnabled(dumpPalette,false);
             doLayout(); revalidate(); repaint(); overlay.requestFocusInWindow();
         }
@@ -487,7 +522,7 @@ public final class Main {
             return hasContent[0];
         }
         private void replaceWithEmptyWorld() {
-            if(inventoryOverlay!=null) toggleInventory();
+            if(inventoryOverlay!=null) closeOverlay();
             boolean paused=control.paused();
             var nextWorld=new World(world.width(),world.height(),World.Mode.BEDROCK_ENABLED);
             var nextFixed=new FixedBlockSession(nextWorld,12345,rockBlockSizeCells); var nextControl=fixedControl(nextFixed);

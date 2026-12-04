@@ -19,6 +19,7 @@ final class ModeToolbar extends JPanel {
     private final EnumMap<InteractionMode, JToggleButton> buttons = new EnumMap<>(InteractionMode.class);
     private final JToggleButton dump;
     private JToggleButton inventory;
+    private JToggleButton catalog;
 
     ModeToolbar(Consumer<InteractionMode> select, Runnable restoreFocus) {
         super(new FlowLayout(FlowLayout.CENTER, 8, 6));
@@ -42,6 +43,20 @@ final class ModeToolbar extends JPanel {
         inventory.setSelected(open); inventory.setEnabled(available);
         buttons.values().forEach(b -> b.setEnabled(!open));
         if (!open) { buttons.get(InteractionMode.COLLECT).setEnabled(available); dump.setEnabled(available); }
+    }
+    void addCatalog(Runnable toggle) {
+        catalog = button("ITEM CATALOG", "K");
+        catalog.setIcon(new ToolIcon(ToolIcon.Shape.VOLUME, 24));
+        catalog.addActionListener(e -> toggle.run());
+        add(catalog);
+    }
+    void catalogState(boolean open, boolean available) {
+        catalog.setSelected(open); catalog.setEnabled(available);
+    }
+    void modalState(boolean inventoryOpen, boolean catalogOpen, boolean available) {
+        inventoryState(inventoryOpen || catalogOpen, available);
+        inventory.setSelected(inventoryOpen);
+        catalogState(catalogOpen, available);
     }
 
     private void addMode(ButtonGroup group, InteractionMode mode, String key, String tooltip,
