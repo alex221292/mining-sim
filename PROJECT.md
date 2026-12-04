@@ -1,6 +1,6 @@
 # Mining Sim — Project Specification
 
-**M6.4d.2 — Sandbox Item Spawning:** the sandbox Item Catalog creates registered items in the session inventory; manual GUI acceptance is pending. See [M6.4d.2](docs/m6-4d2-sandbox-item-spawning.md).
+**M6.4d.2 — Sandbox Item Spawning:** user functional acceptance passed 18/18. M6.4d.2a polishes the item UI; final visual acceptance is pending. See [M6.4d.2](docs/m6-4d2-sandbox-item-spawning.md).
 
 **M6.4d.1 — First Gameplay Item Catalog is ACCEPTED.** Independent static review of implementation commit `95f17385a251faf8a3a2b010f40303e833782b84` found no blocking defects. Manual GUI acceptance and a benchmark are not required. Six built-in item definitions are available in ordinary fixed-block sessions and MSIM v7 loading; new inventories remain empty. Details and limitations: [catalog](docs/m6-4d1-gameplay-item-catalog.md). M6.4d.3 Inventory Item Interaction remains future work.
 

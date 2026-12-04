@@ -16,6 +16,7 @@ import javax.swing.JTextField;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import miningsim.app.PhysicalFormat;
+import miningsim.app.InventoryPresentation;
 import miningsim.block.Inventory;
 import miningsim.block.ItemSpawn;
 import miningsim.item.ItemDefinition;
@@ -48,17 +49,30 @@ final class ItemCatalogPanel extends JPanel {
         });
         add(top, BorderLayout.NORTH); updateCapacity(view);
         var list = column();
-        var info = column(); info.add(details); info.add(label("Quantity:")); info.add(quantity); info.add(add); info.add(result);
+        var info = column(); var states=new JPanel() {
+            @Override public Dimension getMaximumSize() { return new Dimension(Integer.MAX_VALUE,getPreferredSize().height); }
+        };
+        states.setLayout(new BoxLayout(states,BoxLayout.Y_AXIS)); states.setBackground(BG); states.setAlignmentX(LEFT_ALIGNMENT);
+        info.add(details); info.add(states); info.add(label("Quantity:"));
+        quantity.setBackground(CELL); quantity.setForeground(FG); quantity.setCaretColor(FG);
+        quantity.setSelectionColor(new Color(46,110,75)); quantity.setSelectedTextColor(Color.WHITE);
+        int fieldHeight=Math.max(30,quantity.getPreferredSize().height);
+        quantity.setPreferredSize(new Dimension(120,fieldHeight)); quantity.setMaximumSize(new Dimension(180,fieldHeight));
+        quantity.setAlignmentX(LEFT_ALIGNMENT); info.add(quantity); info.add(add); info.add(result);
+        info.add(javax.swing.Box.createVerticalGlue());
         registry.definitions().values().stream().sorted(Comparator.comparing(ItemDefinition::displayName)).forEach(d -> {
-            var button = new JButton("<html><b>" + d.displayName() + "</b><br>" + d.category() + " · " + PhysicalFormat.mass(d.baseMassMilligrams()) + " · " + PhysicalFormat.volume(d.volumeMm3()) + "</html>");
+            var button = new JButton("<html><b>" + d.displayName() + "</b><br>" + InventoryPresentation.category(d.category()) + " · " + PhysicalFormat.mass(d.baseMassMilligrams()) + " · " + PhysicalFormat.volume(d.volumeMm3()) + "</html>");
             button.setHorizontalAlignment(JButton.LEFT); button.setForeground(FG); button.setBackground(CELL); button.setOpaque(true);
             button.setIcon(new ItemIcon(d.id(), 40));
             button.addActionListener(e -> {
                 if (selectedButton != null) selectedButton.setBackground(CELL);
                 selected = d; selectedButton = button; button.setBackground(new Color(46,83,67));
-                details.setText("<html><b>" + d.displayName() + "</b><br>Mass: " + PhysicalFormat.mass(d.baseMassMilligrams()) + "<br>Volume: " + PhysicalFormat.volume(d.volumeMm3()) + "<br>" + d.storagePolicy() + " · Max stack: " + d.maxStackSize()
-                        + (d.maxDurability().isPresent() ? "<br>Durability: " + d.maxDurability().getAsInt() : "")
-                        + (d.maxChargeMillijoules().isPresent() ? "<br>Charge: " + d.maxChargeMillijoules().getAsLong() + " mJ" : "") + "</html>");
+                details.setIcon(new ItemIcon(d.id(),40));
+                details.setText("<html><b>" + d.displayName() + "</b><br>" + InventoryPresentation.category(d.category()) + "<br>Mass: " + PhysicalFormat.mass(d.baseMassMilligrams()) + "<br>Volume: " + PhysicalFormat.volume(d.volumeMm3()) + "<br>" + d.storagePolicy() + " · Max stack: " + d.maxStackSize() + "</html>");
+                states.removeAll();
+                d.maxDurability().ifPresent(v -> { states.add(label("Durability: " + v + " / " + v)); states.add(new ItemStateBar(v,v)); });
+                d.maxChargeMillijoules().ifPresent(v -> { states.add(label(InventoryPresentation.charge(v,v))); states.add(new ItemStateBar(v,v)); });
+                states.revalidate(); states.repaint();
                 validateInput();
             });
             list.add(button);

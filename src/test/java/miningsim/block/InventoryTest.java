@@ -31,7 +31,7 @@ class InventoryTest {
         assertEquals(lamp, view.slots().getFirst().instance());
         var details = miningsim.app.InventoryPresentation.itemDetails(view.slots().getFirst());
         assertTrue(details.contains("Durability: 4 / 10"));
-        assertTrue(details.contains("Charge: 7 / 20 mJ"));
+        assertTrue(details.contains("Charge: 35% (<0.001 / <0.001 Wh)"));
         assertEquals(1, view.bulk().stacks().size());
         assertEquals(50_000, view.bulk().count());
         assertEquals(inv.oreTotal(Material.STONE_GRIT, OreId.IRON), view.bulk().stacks().getFirst().oreTotals().get(OreId.IRON));

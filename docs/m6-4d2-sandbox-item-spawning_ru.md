@@ -8,7 +8,22 @@ Baseline: `cd232ac4ace2ca639e045fd7bfa4c3d503bbe8ce`. Item Catalog — инст�
 
 ## Проверки
 
-Headless focused-тесты: `gradlew.bat test --tests miningsim.block.ItemSpawnTest --tests miningsim.SandboxInputTest --tests miningsim.ItemCatalogPanelTest` прошли на Corretto 25.0.5. `gradlew.bat test build` прошёл. GUI и benchmark не запускались. Ручная приёмка ожидается.
+Headless focused-тесты: `gradlew.bat test --tests miningsim.block.ItemSpawnTest --tests miningsim.SandboxInputTest --tests miningsim.ItemCatalogPanelTest` прошли на Corretto 25.0.5. `gradlew.bat test build` прошёл. Пользовательская функциональная приёмка — **18/18 PASS**. Пользователь выявил растяжение Quantity, одинаковые иконки в Inventory, заряд в миллиджоулях и технические названия категорий.
+
+## M6.4d.2a — Item UI Polish
+
+Quantity стало компактным и тёмным; слоты и детали Inventory используют векторный `ItemIcon` каталога с нейтральной заменой неизвестных ID. Читаемые названия категорий общие для представлений. Заряд показывается в процентах и Wh, для заряда и прочности добавлены индикаторы; округляются только отображаемые значения. Доменная модель и MSIM v7 не изменялись. Двухколоночный каталог сохраняет прокрутку и более простые векторные иконки по сравнению с референсом; фильтры категорий не реализованы. Агент не запускал GUI и benchmark. Финальная визуальная приёмка ожидается.
+
+Focused headless-проверки на Corretto 25.0.5: `gradlew.bat test --tests miningsim.InventoryPanelTest --tests miningsim.ItemCatalogPanelTest --tests miningsim.SandboxInputTest --tests miningsim.block.InventoryTest --tests miningsim.block.InventoryPersistenceV7Test` прошли. Полная команда `gradlew.bat test build` прошла.
+
+### Чек-лист финальной визуальной приёмки (8×8)
+
+1. Компактное Quantity, читаемое поле и доступная кнопка Add.
+2. Шесть различных иконок в Inventory, читаемые индексы и количества стаков.
+3. Иконка и характеристики выбранного предмета, читаемые категории.
+4. Заряд Headlamp в процентах и Wh, индикаторы заряда и прочности.
+5. Resize обоих окон, прокрутка и сводка вместимости.
+6. Краткая проверка добавления предметов, переключения окон и save/load.
 
 ## Чек-лист пользователя (основная проверка 8×8)
 

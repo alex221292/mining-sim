@@ -20,6 +20,54 @@ import miningsim.world.Material;
 import org.junit.jupiter.api.Test;
 
 class InventoryPanelTest {
+    @Test void itemPresentationFormatsStateWithoutChangingIt() throws Exception {
+        assertEquals("Tool",miningsim.app.InventoryPresentation.category(ItemCategory.TOOL));
+        assertEquals("Placeable",miningsim.app.InventoryPresentation.category(ItemCategory.PLACEABLE));
+        assertEquals("Equipment",miningsim.app.InventoryPresentation.category(ItemCategory.EQUIPMENT));
+        assertEquals("Specialized equipment",miningsim.app.InventoryPresentation.category(ItemCategory.SPECIALIZED_EQUIPMENT));
+        assertEquals("Charge: 0% (0 / 10 Wh)",miningsim.app.InventoryPresentation.charge(0,36_000_000));
+        assertEquals("Charge: 50% (5 / 10 Wh)",miningsim.app.InventoryPresentation.charge(18_000_000,36_000_000));
+        assertEquals("Charge: 100% (10 / 10 Wh)",miningsim.app.InventoryPresentation.charge(36_000_000,36_000_000));
+        assertEquals("Charge: 25% (2.5 / 10 Wh)",miningsim.app.InventoryPresentation.charge(9_000_000,36_000_000));
+        assertEquals(0,new ItemStateBar(0,Long.MAX_VALUE).getValue());
+        assertEquals(500,new ItemStateBar(Long.MAX_VALUE/2,Long.MAX_VALUE).getValue());
+        assertEquals(1000,new ItemStateBar(Long.MAX_VALUE,Long.MAX_VALUE).getValue());
+        SwingUtilities.invokeAndWait(()-> {
+            var r=BuiltInItemCatalog.registry(); var d=r.require(new ItemId("miningsim:headlamp"));
+            var item=new ItemInstance(r,1,d.id(),new ItemState(List.of(new ChargeState(18_000_000))));
+            var inventory=new Inventory(InventoryCapacity.unlimitedCapacity(),r); inventory.addInstance(item);
+            var before=inventory.snapshot(); var panel=new InventoryPanel(inventory.view(),()->{});
+            button(panel,"#0 Headlamp").doClick();
+            assertTrue(text(panel,"Charge: 50% (5 / 10 Wh)"));
+            assertTrue(descendants(panel).stream().anyMatch(c->c instanceof ItemStateBar b && b.getValue()==500));
+            assertEquals(before,inventory.snapshot());
+        });
+    }
+    @Test void slotsUseCatalogIconsAndFallback() throws Exception {
+        SwingUtilities.invokeAndWait(()-> {
+            var r=BuiltInItemCatalog.registry(); var inv=new Inventory(InventoryCapacity.unlimitedCapacity(),r); long id=1;
+            for(var d:r.definitions().values()) {
+                if(d.storagePolicy()==StoragePolicy.STACKABLE) inv.addStack(d,3);
+                else inv.addInstance(new ItemInstance(r,id++,d.id(),d.initialState()));
+            }
+            var panel=new InventoryPanel(inv.view(),()->{});
+            var icons=new java.util.HashSet<Integer>();
+            for(var slot:inv.view().slots()) {
+                var name=slot.stack()!=null?slot.stack().definition().displayName():slot.instance().definition().displayName();
+                var b=descendants(panel).stream().filter(c->c instanceof JButton x && x.getText().contains(name)).map(JButton.class::cast).findFirst().orElseThrow();
+                assertInstanceOf(ItemIcon.class,b.getIcon()); assertEquals(36,b.getIcon().getIconWidth());
+                assertEquals(slot.stack()!=null?slot.stack().itemId():slot.instance().itemId(),((ItemIcon)b.getIcon()).itemId());
+                assertTrue(b.getToolTipText().startsWith("#"+slot.index()));
+                var image=new java.awt.image.BufferedImage(40,40,java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                var g=image.createGraphics(); b.getIcon().paintIcon(b,g,0,0); g.dispose();
+                icons.add(java.util.Arrays.hashCode(image.getRGB(0,0,40,40,null,0,40)));
+            }
+            assertEquals(6,icons.size());
+            var fallback=new ItemIcon(new ItemId("test:unknown"),40);
+            var image=new java.awt.image.BufferedImage(40,40,java.awt.image.BufferedImage.TYPE_INT_ARGB); var g=image.createGraphics(); fallback.paintIcon(panel,g,0,0); g.dispose();
+            assertFalse(icons.contains(java.util.Arrays.hashCode(image.getRGB(0,0,40,40,null,0,40))));
+        });
+    }
     private static void layoutTree(Container root) {
         root.doLayout();
         for(var child:root.getComponents()) if(child instanceof Container c) layoutTree(c);

@@ -8,7 +8,22 @@ Compared with the reference, the implementation uses a scrollable two-column lis
 
 ## Verification
 
-Headless focused tests: `gradlew.bat test --tests miningsim.block.ItemSpawnTest --tests miningsim.SandboxInputTest --tests miningsim.ItemCatalogPanelTest` passed on Corretto 25.0.5. `gradlew.bat test build` passed. No GUI or benchmark was run. Manual acceptance remains pending.
+Headless focused tests: `gradlew.bat test --tests miningsim.block.ItemSpawnTest --tests miningsim.SandboxInputTest --tests miningsim.ItemCatalogPanelTest` passed on Corretto 25.0.5. `gradlew.bat test build` passed. User functional acceptance passed **18/18**. The user identified stretched Quantity, placeholder inventory icons, millijoule charge and technical category names as visual defects.
+
+## M6.4d.2a — Item UI Polish
+
+Quantity is compact and dark; Inventory slots and details reuse the catalog's vector `ItemIcon`, with neutral fallback for unrecognized IDs. Category labels are shared presentation text. Charge is shown as percent and Wh, durability and charge include visual bars; conversion rounds display values only. Neither the domain model nor MSIM v7 changed. The two-column catalog remains scrollable and uses simpler vector art than the reference; category filters are not implemented. No GUI or benchmark was run by the agent. Final visual acceptance is pending.
+
+Focused headless verification on Corretto 25.0.5: `gradlew.bat test --tests miningsim.InventoryPanelTest --tests miningsim.ItemCatalogPanelTest --tests miningsim.SandboxInputTest --tests miningsim.block.InventoryTest --tests miningsim.block.InventoryPersistenceV7Test` passed. The full `gradlew.bat test build` passed.
+
+### Final visual checklist (8×8)
+
+1. Compact Quantity, readable field and reachable Add button.
+2. Six distinct item icons in Inventory, readable slot indices and stack counts.
+3. Selected item icon and details, readable categories.
+4. Headlamp charge in percent and Wh; charge and durability bars.
+5. Resize both overlays, check scrolling and capacity summary.
+6. Briefly check adding items, overlay switching and save/load.
 
 ## User manual checklist (primarily 8×8)
 

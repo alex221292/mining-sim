@@ -14,6 +14,7 @@ final class ItemIcon implements Icon {
     private final ItemId id;
     private final int size;
     ItemIcon(ItemId id, int size) { this.id=id; this.size=size; }
+    ItemId itemId() { return id; }
     public int getIconWidth() { return size; }
     public int getIconHeight() { return size; }
     public void paintIcon(Component c, Graphics graphics, int x, int y) {

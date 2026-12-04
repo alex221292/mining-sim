@@ -8,6 +8,7 @@ import miningsim.block.CollectedMaterialStore;
 import miningsim.block.Inventory;
 import miningsim.item.ChargeState;
 import miningsim.item.DurabilityState;
+import miningsim.item.ItemCategory;
 import miningsim.resource.OreId;
 
 /** Backend-independent details assembled from the compact, immutable owner-thread view. */
@@ -25,14 +26,37 @@ public final class InventoryPresentation {
         result.add("Quantity: " + (stack != null ? stack.quantity() : 1));
         result.add("Mass: " + PhysicalFormat.mass(mass));
         result.add("Volume: " + PhysicalFormat.volume(volume));
-        result.add("Type: " + definition.category());
+        result.add("Type: " + category(definition.category()));
         if (instance != null) {
             instance.state().get(DurabilityState.class).ifPresent(value -> result.add("Durability: "
                     + value.remaining() + " / " + definition.maxDurability().orElseThrow()));
-            instance.state().get(ChargeState.class).ifPresent(value -> result.add("Charge: "
-                    + value.millijoules() + " / " + definition.maxChargeMillijoules().orElseThrow() + " mJ"));
+            instance.state().get(ChargeState.class).ifPresent(value -> result.add(charge(value.millijoules(), definition.maxChargeMillijoules().orElseThrow())));
         }
         return List.copyOf(result);
+    }
+
+    public static String category(ItemCategory category) {
+        return switch(category) {
+            case TOOL -> "Tool";
+            case PLACEABLE -> "Placeable";
+            case EQUIPMENT -> "Equipment";
+            case SPECIALIZED_EQUIPMENT -> "Specialized equipment";
+            case CONSUMABLE -> "Consumable";
+            case INDUSTRIAL_EQUIPMENT -> "Industrial equipment";
+        };
+    }
+
+    /** Display-only rounding; stored millijoules are never modified. */
+    public static String charge(long current, long maximum) {
+        if (current < 0 || maximum <= 0 || current > maximum) throw new IllegalArgumentException("Invalid charge");
+        var percentage = BigDecimal.valueOf(current).multiply(BigDecimal.valueOf(100))
+                .divide(BigDecimal.valueOf(maximum), 1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+        return "Charge: " + percentage + "% (" + wattHours(current) + " / " + wattHours(maximum) + " Wh)";
+    }
+
+    private static String wattHours(long millijoules) {
+        var value=BigDecimal.valueOf(millijoules).divide(BigDecimal.valueOf(3_600_000), 3, RoundingMode.HALF_UP);
+        return millijoules>0 && value.signum()==0 ? "<0.001" : value.stripTrailingZeros().toPlainString();
     }
 
     public static List<String> bulkDetails(CollectedMaterialStore.StackSummary stack) {

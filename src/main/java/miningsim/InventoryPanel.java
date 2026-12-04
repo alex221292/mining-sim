@@ -168,9 +168,11 @@ final class InventoryPanel extends JPanel {
             var slot = byIndex.get((int)i); var text = slot == null ? "#" + i + " Empty" : "#" + i + " " + (slot.stack() != null
                     ? slot.stack().definition().displayName() + " × " + slot.stack().quantity() : slot.instance().definition().displayName());
             var b=slotButton(text, i, slot);
-            if(slot!=null) b.setIcon(new ItemIcon(slot.stack()!=null ? slot.stack().itemId() : slot.instance().itemId(),18));
+            if(slot!=null) b.setIcon(new ItemIcon(slot.stack()!=null ? slot.stack().itemId() : slot.instance().itemId(),36));
             if(slot!=null && Integer.valueOf(slot.index()).equals(selectedKey)) { selected=b; style(b,true); }
-            b.addActionListener(e -> { select(slot == null ? null : b,slot == null ? null : slot.index()); showDetails(slot == null ? java.util.List.of("Select an item or material.") : InventoryPresentation.itemDetails(slot)); });
+            b.addActionListener(e -> { select(slot == null ? null : b,slot == null ? null : slot.index());
+                if(slot == null) showDetails(java.util.List.of("Select an item or material."));
+                else showItemDetails(slot); });
             slotGrid.add(b);
         }
         resizeSlots(slotGrid.getWidth()>0 ? slotGrid.getWidth() : 452);
@@ -197,6 +199,16 @@ final class InventoryPanel extends JPanel {
 
     private void showDetails(java.util.List<String> lines) {
         showDetails(lines,null);
+    }
+    private void showItemDetails(Inventory.Slot slot) {
+        var id=slot.stack()!=null ? slot.stack().itemId() : slot.instance().itemId();
+        showDetails(InventoryPresentation.itemDetails(slot),new ItemIcon(id,40));
+        if(slot.instance()!=null) {
+            var item=slot.instance();
+            item.state().get(miningsim.item.DurabilityState.class).ifPresent(v -> details.add(new ItemStateBar(v.remaining(),item.definition().maxDurability().orElseThrow())));
+            item.state().get(miningsim.item.ChargeState.class).ifPresent(v -> details.add(new ItemStateBar(v.millijoules(),item.definition().maxChargeMillijoules().orElseThrow())));
+            details.revalidate(); details.repaint();
+        }
     }
     private void showDetails(java.util.List<String> lines,javax.swing.Icon icon) {
         details.removeAll(); boolean first=true;
@@ -282,17 +294,23 @@ final class InventoryPanel extends JPanel {
         var button=new JButton(text) {
             @Override protected void paintComponent(java.awt.Graphics graphics) {
                 graphics.setColor(getBackground()); graphics.fillRect(0,0,getWidth(),getHeight());
-                graphics.setColor(FG); drawNumber(graphics,"#"+index,4,14);
+                graphics.setColor(FG); drawNumber(graphics,"#"+index,false,14);
                 if(slot!=null) {
-                    new ToolIcon(ToolIcon.Shape.VOLUME,16).paintIcon(this,graphics,(getWidth()-16)/2,32);
-                    if(slot.stack()!=null) drawNumber(graphics,"×"+slot.stack().quantity(),4,getHeight()-19);
+                    if(getIcon()!=null) getIcon().paintIcon(this,graphics,(getWidth()-getIcon().getIconWidth())/2,16);
+                    if(slot.stack()!=null && slot.stack().quantity()>1) {
+                        String count="×"+slot.stack().quantity();
+                        drawNumber(graphics,count,true,getHeight()-5);
+                    }
                 }
             }
-            private void drawNumber(java.awt.Graphics graphics,String value,int x,int y) {
-                int split=value.length();
-                while(split>1 && graphics.getFontMetrics().stringWidth(value.substring(0,split))>getWidth()-8) split--;
-                graphics.drawString(value.substring(0,split),x,y);
-                if(split<value.length()) graphics.drawString(value.substring(split),x,y+graphics.getFontMetrics().getHeight());
+            private void drawNumber(java.awt.Graphics graphics,String value,boolean right,int y) {
+                var g=graphics.create();
+                float size=g.getFont().getSize2D();
+                while(size>6 && g.getFontMetrics().stringWidth(value)>getWidth()-8) {
+                    size-=0.5f; g.setFont(g.getFont().deriveFont(size));
+                }
+                int x=right ? Math.max(4,getWidth()-4-g.getFontMetrics().stringWidth(value)) : 4;
+                g.drawString(value,x,y); g.dispose();
             }
         };
         button.setPreferredSize(new Dimension(72,72)); button.setMinimumSize(new Dimension(72,72)); button.setMaximumSize(new Dimension(72,72));
