@@ -63,21 +63,37 @@ class PlayerMovementTest {
         int ticks=1;
         while(ticks<120 && !p.grounded()) { min=Math.min(min,p.y()); p=tick(w,p,0,false); ticks++; }
         System.out.println("Measured jump height: "+(80-min));
-        assertEquals(31,ticks);
-        assertEquals(4,80-min,.01); assertTrue(p.grounded()); assertEquals(80,p.y(),1e-9);
+        assertEquals(35,ticks);
+        assertEquals(5,80-min,.01); assertTrue(p.grounded()); assertEquals(80,p.y(),1e-9);
     }
-    @Test void fourCellBlockJumpIsNotArtificiallyBoosted() {
-        var w=new World(128,100,World.Mode.BEDROCK_ENABLED);
+    @Test void fourCellBlockJumpAndLanding() {
+        var w=new World(128,101,World.Mode.BEDROCK_ENABLED);
         for(int x=0;x<w.width();x++) w.set(x,80,Material.WOOD);
         var session=new miningsim.block.FixedBlockSession(w,1,4);
         assertTrue(session.blocks().place(60,76,false));
-        var p=PlayerSnapshot.standing(52,80); boolean passed=false; double min=p.y();
-        for(int i=0;i<120;i++) {
-            p=tick(w,p,1,i==0); min=Math.min(min,p.y());
-            if(p.x()>57) passed=true;
+        for(int direction:new int[]{-1,1}) for(int scenario=0;scenario<4;scenario++) {
+            double start=direction>0?(scenario==2?57:scenario==0?54.5:52):(scenario==2?67:scenario==0?69.5:72);
+            var p=PlayerSnapshot.standing(start,80);
+            if(scenario==1 || scenario==3) for(int i=0;i<(scenario==1?4:8);i++) p=tick(w,p,direction,false);
+            boolean reached=false;
+            for(int i=0;i<120;i++) {
+                int input=(scenario==0 && i<4)?0:reached?0:direction;
+                p=tick(w,p,input,i==0);
+                assertTrue(PlayerPlacement.canPlace(w,p.x(),p.y()));
+                if(direction>0?p.x()>57:p.x()<67) reached=true;
+                if(reached && p.grounded() && p.y()==76) break;
+            }
+            assertTrue(reached && p.grounded() && p.y()==76,"direction="+direction+" scenario="+scenario+" "+p);
         }
-        System.out.println("Four-cell jump: passed="+passed+", peak="+(80-min));
-        assertFalse(passed); assertTrue(80-min<=4.001);
+    }
+    @Test void eightCellBlockCannotBeJumped() {
+        var w=new World(128,97,World.Mode.BEDROCK_ENABLED);
+        for(int x=0;x<w.width();x++) w.set(x,80,Material.WOOD);
+        var session=new miningsim.block.FixedBlockSession(w,1,8);
+        assertTrue(session.blocks().place(64,72,false));
+        var p=PlayerSnapshot.standing(56,80);
+        for(int i=0;i<90;i++) { p=tick(w,p,1,i==0); assertTrue(PlayerPlacement.canPlace(w,p.x(),p.y())); }
+        assertEquals(61,p.x(),1e-9); assertEquals(80,p.y(),1e-9); assertTrue(p.grounded());
     }
     @Test void lowCeilingAndPartialSupport() {
         var w=floor();

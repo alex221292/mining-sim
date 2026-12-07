@@ -30,6 +30,42 @@ class PlayerSessionMovementTest {
         var e=new KeyEvent(s,id,0,0,code,KeyEvent.CHAR_UNDEFINED);
         for(var l:s.getKeyListeners()) if(id==KeyEvent.KEY_PRESSED) l.keyPressed(e); else l.keyReleased(e);
     }
+    private static void press(Main.Sandbox s,int code) { key(s,KeyEvent.KEY_PRESSED,code); }
+    private static void release(Main.Sandbox s,int code) { key(s,KeyEvent.KEY_RELEASED,code); }
+    private static boolean paused(Main.Sandbox s) { return s.modeToolbar().pauseButton().getText().contains("RESUME"); }
+    @Test void pauseControlsAndCancellation() throws Exception {
+        SwingUtilities.invokeAndWait(()-> {
+            for(int size:new int[]{4,8}) {
+                var s=new Main.Sandbox(false,size,(m,t)->true); var owner=s.fixedSession();
+                assertFalse(paused(s)); long start=owner.cellularTicks();
+                press(s,KeyEvent.VK_P); assertTrue(paused(s));
+                press(s,KeyEvent.VK_P); assertTrue(paused(s));
+                release(s,KeyEvent.VK_P); press(s,KeyEvent.VK_P); assertFalse(paused(s)); release(s,KeyEvent.VK_P);
+                press(s,KeyEvent.VK_SPACE); assertTrue(paused(s)); release(s,KeyEvent.VK_SPACE);
+                s.modeToolbar().pauseButton().doClick(); assertFalse(paused(s));
+                for(int x=20;x<60;x++) owner.world().set(x,80,Material.WOOD);
+                owner.spawnPlayer(30,80); s.changeMode(miningsim.app.InteractionMode.EDIT);
+                s.modeToolbar().gameModeButton().doClick(); assertFalse(paused(s));
+                press(s,KeyEvent.VK_D); press(s,KeyEvent.VK_SPACE);
+                assertFalse(paused(s)); press(s,KeyEvent.VK_P); assertTrue(paused(s));
+                assertEquals(start,owner.cellularTicks());
+                press(s,KeyEvent.VK_N); assertEquals(start+1,owner.cellularTicks());
+                assertEquals(30,owner.player().x()); assertEquals(80,owner.player().y());
+                release(s,KeyEvent.VK_P); press(s,KeyEvent.VK_P); assertFalse(paused(s)); release(s,KeyEvent.VK_P);
+                owner.tick(); assertEquals(30,owner.player().x()); assertEquals(80,owner.player().y());
+                s.modeToolbar().pauseButton().doClick(); assertTrue(paused(s));
+                s.modeToolbar().gameModeButton().doClick(); assertTrue(paused(s));
+                s.modeToolbar().gameModeButton().doClick(); assertTrue(paused(s));
+                s.modeToolbar().pauseButton().doClick(); assertFalse(paused(s));
+                press(s,KeyEvent.VK_P); assertTrue(paused(s));
+                for(var l:s.getFocusListeners()) l.focusLost(new FocusEvent(s,FocusEvent.FOCUS_LOST));
+                press(s,KeyEvent.VK_P); assertFalse(paused(s)); release(s,KeyEvent.VK_P);
+                s.modeToolbar().gameModeButton().doClick(); s.toggleInventory();
+                press(s,KeyEvent.VK_P); assertTrue(paused(s));
+                s.toggleInventory(); assertFalse(paused(s));
+            }
+        });
+    }
     @Test void toolbarAndInputCancellationAreHeadless() throws Exception {
         SwingUtilities.invokeAndWait(()-> {
             var s=new Main.Sandbox(false,8,(m,t)->true); s.setSize(800,600);

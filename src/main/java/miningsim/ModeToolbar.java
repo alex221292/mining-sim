@@ -29,7 +29,8 @@ final class ModeToolbar extends JPanel {
 
     void addGameControls(Runnable toggleMode, Runnable togglePause) {
         gameMode=actionButton("SANDBOX", "SWITCH MODE");
-        pause=actionButton("PAUSE", "");
+        pause=actionButton("PAUSE", "P");
+        pause.setToolTipText("P — Pause / Resume");
         gameMode.addActionListener(e -> toggleMode.run());
         pause.addActionListener(e -> togglePause.run());
         add(gameMode); add(pause);
@@ -37,7 +38,7 @@ final class ModeToolbar extends JPanel {
     void gameState(boolean playerMode, boolean canEnter, boolean paused) {
         gameMode.setText(playerMode ? "<html><center><b>PLAYER</b><br>SWITCH MODE</center></html>" : "<html><center><b>SANDBOX</b><br>SWITCH MODE</center></html>");
         gameMode.setEnabled(playerMode || canEnter);
-        pause.setText(paused ? "RESUME" : "PAUSE");
+        pause.setText(paused ? "<html><center><b>RESUME</b><br>P</center></html>" : "<html><center><b>PAUSE</b><br>P</center></html>");
     }
     void gameModal(boolean modal) { if (modal) { gameMode.setEnabled(false); pause.setEnabled(false); } else pause.setEnabled(true); }
     void sandboxEnabled(boolean enabled) {

@@ -105,6 +105,7 @@ public final class Main {
         private boolean spawningPlayer;
         private boolean playerLeft, playerRight, playerSpace;
         private boolean blockedPlayerLeft, blockedPlayerRight, blockedPlayerSpace;
+        private boolean pauseKeyDown;
         private String playerMessage="";
         private miningsim.app.InteractionMode interactionMode=miningsim.app.InteractionMode.EDIT;
         private final ModeToolbar modeToolbar;
@@ -367,6 +368,7 @@ public final class Main {
             addMouseWheelListener(mouse);
             addFocusListener(new FocusAdapter() {
                 @Override public void focusLost(FocusEvent e) {
+                    pauseKeyDown=false;
                     clearPlayerInput();
                     if(inventoryOverlay!=null) return;
                     spawningPlayer=false; syncModeToolbar();
@@ -393,6 +395,7 @@ public final class Main {
                         return;
                     }
                     switch (e.getKeyCode()) {
+                        case KeyEvent.VK_P -> { if(!pauseKeyDown) { pauseKeyDown=true; togglePause(); } }
                         case KeyEvent.VK_A -> { if(playerMode() && !control.paused() && !playerLeft && !blockedPlayerLeft) { playerLeft=true; sendPlayerInput(false); } }
                         case KeyEvent.VK_D -> { if(playerMode() && !control.paused() && !playerRight && !blockedPlayerRight) { playerRight=true; sendPlayerInput(false); } }
                         case KeyEvent.VK_SPACE -> {
@@ -423,6 +426,7 @@ public final class Main {
                 }
                 @Override public void keyReleased(KeyEvent e) {
                     switch (e.getKeyCode()) {
+                        case KeyEvent.VK_P -> pauseKeyDown=false;
                         case KeyEvent.VK_A -> { playerLeft=false; blockedPlayerLeft=false; sendPlayerInput(false); }
                         case KeyEvent.VK_D -> { playerRight=false; blockedPlayerRight=false; sendPlayerInput(false); }
                         case KeyEvent.VK_SPACE -> { playerSpace=false; blockedPlayerSpace=false; }
@@ -825,7 +829,7 @@ public final class Main {
             if(session!=null && session.failure()!=null) {
                 String reason=session.failure(); if(reason.length()>85) reason=reason.substring(0,82)+"...";
                 g.drawString(reason+" | F11 retry",8,67);
-            } else g.drawString(playerMode()?"Toolbar: pause/resume | N: step | Arrows: pan | Wheel: zoom | R: reset camera":"Space: pause | N: step | C: clear | Arrows: pan | Wheel: zoom | R: reset camera", 8, 67);
+            } else g.drawString(playerMode()?"P / toolbar: pause | N: step | Arrows: pan | Wheel: zoom | R: reset camera":"P / Space: pause | N: step | C: clear | Arrows: pan | Wheel: zoom | R: reset camera", 8, 67);
             g.drawString("Ctrl+S: save | Ctrl+O: load", 8, 84);
             g.drawString(fixed!=null?"F3: diagnostics | F4: scene | F7: size | F8: generate | F9 ore: "+(oreOverlay==0?"OFF":miningsim.resource.OreId.values()[oreOverlay-1]):"F3: diagnostics | F4: scene | F10: extract | F11: retry | F7: size | F8: generate",8,101);
             if(generationSeed!=null) g.drawString("Generated seed: "+generationSeed, 8, getHeight()-8);

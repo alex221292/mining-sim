@@ -1,5 +1,7 @@
 # M7.2 Player Movement & Collision
 
+**Historical M7.2 baseline:** user acceptance was 102/104 PASS (51/52 for each size), with both failures concerning pause access in PLAYER. M7.2a supersedes the jump height and controls below; see [calibration](m7-2a-movement-calibration.md). Renewed acceptance is pending. The old four-cell test used a world with a block-grid offset: the block top was five cells above the floor, not four; its reported result was therefore not a valid four-cell test.
+
 The fixed-block session owns one optional immutable player snapshot, independent of world matter and inventory. Position is the centre of the feet, in cells, Y down; velocity is in cells/s. The standing collider is 6×18 cells. M7.2 is implemented pending user GUI acceptance; it does not implement M7.3 or later.
 
 The owner-thread tick retains its prior order: commands, blocks, mining, collection, dumping, cellular simulation, cellular tick counter, then player. No player means no player update. The renderer does not advance physics. Spawn computes initial support with zero velocity. MSIM v7 is unchanged; saving with a player remains refused.

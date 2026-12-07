@@ -1,10 +1,12 @@
 # M7 Player Architecture
 
+M7.2a calibration and current controls: [movement calibration](m7-2a-movement-calibration.md). Initial M7.2 user acceptance: 102/104 PASS; renewed acceptance is pending.
+
 Roadmap: M7.1 Player Foundation; M7.2 Player Movement & Collision; M7.3 Advanced Locomotion; M7.4 Environmental Hazards; M7.5 Player Rendering & Camera; M7.6 Personal Inventory; M7.7 Player World Interaction; M7.8 Persistence & Integration. M8 is Equipment & Tool Usage; M9 is Construction & Mine Supports. M7.2 implementation and its limitations are described in [movement](m7-2-player-movement.md); other future features below remain design only.
 
 The session owns at most one independent player, not a world material, fixed block, rigid body or structural support. One cell is 0.1 m; coordinates are doubles in cells, Y down, anchored at the horizontal centre of the feet. Standing AABB is 6×18, crouching 6×12. AIR and WATER are passable; other current materials including cellular WOOD are not. Passability and structural support are independent: future trees, machines and mine supports should allow passage. The body displaces no materials.
 
-Future locomotion: walk 20, run 35, crouch 10, swim 10 cells/s; acceleration 160 and deceleration 240 cells/s², gravity 120 cells/s², jump height 4 cells, terminal fall speed 200 cells/s, step-up 2 cells. Separate X/Y collision, tunneling protection and clearance when standing are planned. Falling-block trajectory checks determine CRUSHED; granular burial has NONE/PARTIAL/BURIED states and recovery after material removal.
+Locomotion: walk 20 cells/s, acceleration 160 and deceleration 240 cells/s², gravity 120 cells/s², jump height 5 cells (M7.2a), terminal fall speed 200 cells/s and step-up 2 cells. Separate X/Y collision and tunneling protection are implemented. Future run 35, crouch 10 and swim 10 cells/s, standing clearance, CRUSHED and granular burial remain planned.
 
 Future independent SANDBOX/PLAYER modes share a world; player physics continues in SANDBOX, with free sandbox camera and following player camera, dead zone 30% viewport width and 25% height. Procedural surface auto-spawn and backend-independent PNG sprites are planned.
 
