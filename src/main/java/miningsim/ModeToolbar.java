@@ -10,6 +10,8 @@ import java.awt.RenderingHints;
 import java.util.EnumMap;
 import java.util.function.Consumer;
 import javax.swing.ButtonGroup;
+import javax.swing.AbstractButton;
+import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import miningsim.app.InteractionMode;
@@ -20,17 +22,18 @@ final class ModeToolbar extends JPanel {
     private final JToggleButton dump;
     private JToggleButton inventory;
     private JToggleButton catalog;
-    private JToggleButton spawnPlayer, removePlayer;
+    private JToggleButton spawnPlayer;
+    private JButton removePlayer;
 
     void addPlayerControls(Runnable spawn, Runnable remove) {
         spawnPlayer=button("SPAWN PLAYER", "LMB / ESC");
-        removePlayer=button("REMOVE PLAYER", "");
+        removePlayer=actionButton("REMOVE PLAYER", "");
         spawnPlayer.addActionListener(e -> spawn.run());
         removePlayer.addActionListener(e -> remove.run());
         add(spawnPlayer); add(removePlayer);
     }
     void playerState(boolean spawning, boolean present, boolean available) {
-        spawnPlayer.setSelected(spawning); spawnPlayer.setEnabled(available && !present);
+        spawnPlayer.setSelected(spawning && !present); spawnPlayer.setEnabled(available && !present);
         removePlayer.setEnabled(available && present);
     }
 
@@ -101,6 +104,28 @@ final class ModeToolbar extends JPanel {
                 super.paintComponent(graphics);
             }
         };
+        configureButton(button);
+        return button;
+    }
+
+    private static JButton actionButton(String name, String key) {
+        JButton button = new JButton("<html><center><b>" + name + "</b><br>" + key + "</center></html>") {
+            @Override protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setColor(new Color(34, 41, 50));
+                g.fillRoundRect(0, 0, getWidth()-1, getHeight()-1, 12, 12);
+                g.setColor(new Color(65, 74, 85));
+                g.drawRoundRect(0, 0, getWidth()-1, getHeight()-1, 12, 12);
+                g.dispose();
+                super.paintComponent(graphics);
+            }
+        };
+        configureButton(button);
+        return button;
+    }
+
+    private static void configureButton(AbstractButton button) {
         button.setPreferredSize(new Dimension(120, 82));
         button.setHorizontalTextPosition(javax.swing.SwingConstants.CENTER);
         button.setVerticalTextPosition(javax.swing.SwingConstants.BOTTOM);
@@ -110,7 +135,6 @@ final class ModeToolbar extends JPanel {
         button.setBorderPainted(false);
         button.setFocusPainted(false);
         button.setFocusable(false);
-        return button;
     }
 
     void showMode(InteractionMode mode, boolean fixedSession) {
@@ -125,5 +149,5 @@ final class ModeToolbar extends JPanel {
     JToggleButton button(InteractionMode mode) { return buttons.get(mode); }
     JToggleButton dumpButton() { return dump; }
     JToggleButton spawnPlayerButton() { return spawnPlayer; }
-    JToggleButton removePlayerButton() { return removePlayer; }
+    JButton removePlayerButton() { return removePlayer; }
 }

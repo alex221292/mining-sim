@@ -441,7 +441,7 @@ public final class Main {
                 case ALREADY_PRESENT -> "Player already present";
                 case INVALID_POSITION -> "Cannot spawn player here";
             };
-            if(result[0]==FixedBlockSession.PlayerSpawnResult.SPAWNED) spawningPlayer=false;
+            if(result[0]!=FixedBlockSession.PlayerSpawnResult.INVALID_POSITION) spawningPlayer=false;
             syncModeToolbar(); repaint();
         }
         private void removePlayer() {
@@ -472,7 +472,7 @@ public final class Main {
                         return result[0]!=null ? result[0] : new miningsim.block.ItemSpawn.Result(quantity,0,quantity,miningsim.block.ItemSpawn.Reason.INVALID_REQUEST);
                     }, ()-> { var current=new miningsim.block.Inventory.View[1]; fixedTickOwner.tick(()->current[0]=target.inventory().view()); return current[0]; }));
             else overlay.add(new InventoryPanel(view[0],this::closeOverlay));
-            inventoryOverlay=overlay; add(overlay); modeToolbar.modalState(!catalog,catalog,true);
+            inventoryOverlay=overlay; add(overlay); syncModeToolbar();
             setTreeEnabled(materialPalette,false); setTreeEnabled(dumpPalette,false);
             doLayout(); revalidate(); repaint(); overlay.requestFocusInWindow();
         }
@@ -553,15 +553,9 @@ public final class Main {
             if(inventoryOverlay!=null) return;
             boolean running=timer.isRunning(); timer.stop(); endInteractionForDialog();
             try {
-                if(fixed!=null && fixedHasInventoryContent(fixed) && !confirmReplacement(
-                        "Clear the world and discard collected material?", "Clear world")) return;
+                if(!confirmReplacement("Clear the world and discard collected material, items and player?", "Clear world")) return;
                 replaceWithEmptyWorld();
             } finally { previous=System.nanoTime(); accumulator=0; if(running) timer.start(); requestFocusInWindow(); repaint(); }
-        }
-        private boolean fixedHasInventoryContent(FixedBlockSession target) {
-            boolean[] hasContent = new boolean[1];
-            fixedTickOwner.tick(() -> hasContent[0] = target.inventory().count()>0 || target.inventory().usage().occupiedSlots()>0);
-            return hasContent[0];
         }
         private void replaceWithEmptyWorld() {
             if(inventoryOverlay!=null) closeOverlay();
