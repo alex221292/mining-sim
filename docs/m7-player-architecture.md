@@ -1,6 +1,6 @@
 # M7 Player Architecture
 
-M7.2a calibration and current controls: [movement calibration](m7-2a-movement-calibration.md). Initial M7.2 user acceptance: 102/104 PASS; renewed acceptance is pending.
+M7.2 and M7.2a are **ACCEPTED**: initial M7.2 acceptance was 102/104 PASS, and the user passed all M7.2a reacceptance cases, closing both PLAYER pause issues. Calibration and controls: [movement calibration](m7-2a-movement-calibration.md). Next: M7.3 Advanced Locomotion, not yet implemented.
 
 Roadmap: M7.1 Player Foundation; M7.2 Player Movement & Collision; M7.3 Advanced Locomotion; M7.4 Environmental Hazards; M7.5 Player Rendering & Camera; M7.6 Personal Inventory; M7.7 Player World Interaction; M7.8 Persistence & Integration. M8 is Equipment & Tool Usage; M9 is Construction & Mine Supports. M7.2 implementation and its limitations are described in [movement](m7-2-player-movement.md); other future features below remain design only.
 

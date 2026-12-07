@@ -1,6 +1,6 @@
 # Архитектура персонажа M7
 
-Калибровка M7.2a и актуальное управление: [калибровка движения](m7-2a-movement-calibration_ru.md). Первоначальная приёмка M7.2 — 102/104 PASS; повторная приёмка ожидается.
+M7.2 и M7.2a **ACCEPTED — приняты**: первоначальная приёмка M7.2 — 102/104 PASS, все случаи повторной приёмки M7.2a пройдены, оба замечания по паузе в PLAYER закрыты. Калибровка и управление: [калибровка движения](m7-2a-movement-calibration_ru.md). Далее — M7.3 Advanced Locomotion, пока не реализован.
 
 Roadmap: M7.1 Player Foundation; M7.2 Player Movement & Collision; M7.3 Advanced Locomotion; M7.4 Environmental Hazards; M7.5 Player Rendering & Camera; M7.6 Personal Inventory; M7.7 Player World Interaction; M7.8 Persistence & Integration. M8 — Equipment & Tool Usage; M9 — Construction & Mine Supports. Реализация и ограничения M7.2 описаны в [документе движения](m7-2-player-movement_ru.md); остальные будущие функции ниже пока только запланированы.
 
