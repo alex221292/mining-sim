@@ -1,6 +1,6 @@
 # Mining Sim — спецификация проекта
 
-**M7.1 Player Foundation:** см. [основу](docs/m7-1-player-foundation_ru.md) и [архитектуру и roadmap M7](docs/m7-player-architecture_ru.md). Следующие этапы M7, M8 Equipment & Tool Usage и M9 Construction & Mine Supports не реализованы.
+**M7.1 Player Foundation и M7.1a Player Toolbar & Input Stabilization ACCEPTED — приняты.** Повторная пользовательская приёмка M7.1a прошла **12/12 PASS**; отмена незавершённого Spawn не удаляет размещённого персонажа. См. [основу и приёмку](docs/m7-1-player-foundation_ru.md) и [архитектуру и roadmap M7](docs/m7-player-architecture_ru.md). Следующий этап — M7.2 Player Movement & Collision; M7.2 и последующие этапы, M8 Equipment & Tool Usage и M9 Construction & Mine Supports не реализованы.
 
 **M6.4d.2 + M6.4d.2a + M6.4d.2b ACCEPTED — приняты.** Пользовательская приёмка: соответственно 18/18, 9/9 и 12/12, всего **39 PASS, 0 FAIL, 0 NOT TESTED**. Ранее выявленный дефект навигации Inventory устранён; отложенная ручная проверка навигации по занятым слотам пройдена. Внешний статический review ключевых компонентов не выявил блокирующих дефектов; пофайловый охват в предоставленном резюме не указан. Item Catalog остаётся инструментом песочницы, MSIM v7 не изменён. См. [M6.4d.2](docs/m6-4d2-sandbox-item-spawning_ru.md).
 
