@@ -1,6 +1,6 @@
 # Mining Sim — Project Specification
 
-**M7.3a Running: IMPLEMENTED / PENDING MANUAL ACCEPTANCE.** Shift modifies A/D in PLAYER; M7.3b crouching and M7.3c swimming remain roadmap. Details: [M7.3a](docs/m7-3a-running.md). M7.3 as a whole is not complete.
+**M7.3a Running: ACCEPTED**, user manual acceptance 10/10 PASS (4×4: 8/8, 8×8: 2/2). **M7.3b Crouching: IMPLEMENTED / PENDING MANUAL ACCEPTANCE**: [details](docs/m7-3b-crouching.md). M7.3c swimming remains roadmap; M7.3 as a whole is not complete.
 
 **M7.2 / M7.2a are ACCEPTED.** Initial M7.2 acceptance was 102/104 PASS: 51/52 for each block size; both pause-control issues in PLAYER were closed in M7.2a. The user passed all reacceptance cases and positively assessed jump visuals. P pauses in both modes, Space pauses in SANDBOX and jumps in PLAYER, and the toolbar Pause/Resume works. The calibrated 5-cell jump reaches 4.99829 cells in headless tests, with 35 ticks of flight at 60 TPS; a 4×4 block can be mounted, an 8×8 block cannot be mounted by an ordinary jump. See [acceptance and details](docs/m7-2a-movement-calibration.md) and [M7 roadmap](docs/m7-player-architecture.md). Later M7.3 features, M8 and M9 remain unimplemented.
 

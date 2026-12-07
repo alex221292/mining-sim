@@ -1,0 +1,11 @@
+# M7.3b Crouching & Dynamic Player Collider
+
+**IMPLEMENTED / PENDING MANUAL ACCEPTANCE.** M7.3a was accepted by the user, 10/10 PASS (8/8 at 4×4, 2/2 at 8×8). M7.3c swimming remains roadmap.
+
+PLAYER controls: A/D move, Shift runs, held Ctrl crouches, Space jumps on a fresh press, P pauses/resumes and N single-steps while paused. Actual posture is independent of the requested modifier. Standing AABB is 6×18 cells, crouching 6×12, anchored at the centre of the feet. Spawn requires standing clearance. The existing axis sweeps, step-up (maximum two cells), world bounds and OVERLAP checks use the actual collider; AIR and WATER remain passable and exact contact is allowed. No world material is displaced.
+
+Releasing Ctrl attempts to stand each tick only when the entire standing AABB is clear, without moving the feet. A blocked player stays crouched, including after input cancellation, and stands automatically once clearance returns. Existing OVERLAP freezes movement before posture changes and is not an escape mechanism. Posture changes in air do not add vertical velocity. Jump requires standing both before and after the posture decision; crouch wins over simultaneous jump and rejected jumps are not buffered.
+
+With no direction the target speed is zero; otherwise crouching takes priority at 10 cells/s, then standing run 35 or walk 20. The existing acceleration, braking and air control apply, including smooth slowdown. Input cancellation on focus loss, pause, mode change, modal opening, removal or session replacement clears the modifier without forcing a stand; a held key must be released before a new press. F3 displays posture, requested crouch, current collider size, target speed and blocked standing; its outline and the temporary scaled silhouette follow actual height.
+
+Verification on Corretto 25.0.5: focused player tests and `gradlew.bat test build` passed. `gradlew.bat playerMovementBenchmark`: single sequential run, 400×300 empty world, 8×8 blocks, seed 12345, 120 warmup and 300 measured ticks, absent 0.1809 ms/tick, moving 0.1564 ms/tick. This includes the whole session tick, tests standing movement only, excludes rendering and dense scenes, and is too noisy to establish a performance change. No GUI was launched by the agent. Swimming, hazards, animation and player persistence remain unimplemented; MSIM v7 is unchanged.

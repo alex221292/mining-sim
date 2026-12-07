@@ -1,6 +1,6 @@
 # M7.3a Running
 
-**IMPLEMENTED / PENDING MANUAL ACCEPTANCE.** M7.3b crouching and M7.3c swimming remain roadmap; M7.3 is not complete.
+**ACCEPTED.** User manual acceptance: 4×4 8/8 PASS, 8×8 2/2 PASS; total 10/10 PASS, 0 FAIL. M7.3b is implemented pending manual acceptance; M7.3c swimming remains roadmap.
 
 In PLAYER, A/D walk, Shift+A/D run, Space jumps, P pauses/resumes and N advances one physical tick while paused. Shift alone does not move; A+D cancel. SANDBOX retains Shift+number material selection. The HUD shows the modifier; F3 shows run requested, signed target speed and actual velocity.
 
@@ -8,4 +8,4 @@ At 60 TPS, walk/run targets are 20/35 cells/s, acceleration 160, deceleration 24
 
 Focus loss, pause, mode change, modal opening, player removal and session replacement clear input. Held keys must be released before a new press is accepted; repeated presses do not restore cancelled running. Paused single-step uses cleared input but preserves physical velocity. SANDBOX switching does not artificially zero velocity.
 
-Focused headless movement, session, foundation, toolbar, sandbox input and palette tests and `gradlew.bat test build` passed on Corretto 25.0.5. Manual GUI acceptance is outstanding. No animations, follow camera, stamina, crouching or swimming are included; water remains passable without swimming physics. MSIM v7 is unchanged.
+Focused headless movement, session, foundation, toolbar, sandbox input and palette tests and `gradlew.bat test build` passed on Corretto 25.0.5. At M7.3a there were no animations, follow camera, stamina, crouching or swimming; water remains passable without swimming physics. MSIM v7 is unchanged. For subsequent crouching see [M7.3b](m7-3b-crouching.md).

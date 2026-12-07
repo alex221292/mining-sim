@@ -104,6 +104,7 @@ public final class Main {
         private boolean diagnostics;
         private boolean spawningPlayer;
         private boolean playerLeft, playerRight, playerSpace, playerRun, blockedPlayerRun, shiftDown;
+        private boolean playerCrouch, blockedPlayerCrouch, ctrlDown;
         private boolean blockedPlayerLeft, blockedPlayerRight, blockedPlayerSpace;
         private boolean pauseKeyDown;
         private String playerMessage="";
@@ -175,13 +176,14 @@ public final class Main {
         private void sendPlayerInput(boolean jump) {
             var target=fixed;
             if(target==null || !playerMode() || control.paused()) return;
-            boolean l=playerLeft, r=playerRight, run=playerRun;
-            target.enqueue(()->target.playerInput(l,r,jump,run));
+            boolean l=playerLeft, r=playerRight, run=playerRun, crouch=playerCrouch;
+            target.enqueue(()->target.playerInput(l,r,jump,run,crouch));
         }
         private void clearPlayerInput() {
             blockedPlayerLeft |= playerLeft; blockedPlayerRight |= playerRight; blockedPlayerSpace |= playerSpace;
             blockedPlayerRun |= shiftDown;
-            playerLeft=playerRight=playerSpace=playerRun=false;
+            blockedPlayerCrouch |= ctrlDown;
+            playerLeft=playerRight=playerSpace=playerRun=playerCrouch=false;
             var target=fixed;
             if(target!=null) {
                 target.enqueue(target::clearPlayerInput);
@@ -385,7 +387,11 @@ public final class Main {
                     if(e.getKeyCode()==KeyEvent.VK_K) { toggleCatalog(); e.consume(); return; }
                     if(inventoryOverlay!=null) { if(e.getKeyCode()==KeyEvent.VK_ESCAPE) closeOverlay(); e.consume(); return; }
                     if(e.getKeyCode()==KeyEvent.VK_ESCAPE && spawningPlayer) { spawningPlayer=false; syncModeToolbar(); repaint(); return; }
-                    if ((e.getModifiersEx() & InputEvent.CTRL_DOWN_MASK) != 0) {
+                    if(e.getKeyCode()==KeyEvent.VK_CONTROL) {
+                        if(!ctrlDown) { ctrlDown=true; if(playerMode() && !control.paused() && !blockedPlayerCrouch) { playerCrouch=true; sendPlayerInput(false); } else blockedPlayerCrouch=true; }
+                        return;
+                    }
+                    if ((e.getModifiersEx() & InputEvent.CTRL_DOWN_MASK) != 0 && (!playerMode() || e.getKeyCode()==KeyEvent.VK_S || e.getKeyCode()==KeyEvent.VK_O)) {
                         if (e.getKeyCode() == KeyEvent.VK_S) chooseFile(true);
                         else if (e.getKeyCode() == KeyEvent.VK_O) chooseFile(false);
                         return;
@@ -432,6 +438,7 @@ public final class Main {
                         case KeyEvent.VK_A -> { playerLeft=false; blockedPlayerLeft=false; sendPlayerInput(false); }
                         case KeyEvent.VK_D -> { playerRight=false; blockedPlayerRight=false; sendPlayerInput(false); }
                         case KeyEvent.VK_SHIFT -> { shiftDown=false; playerRun=false; blockedPlayerRun=false; sendPlayerInput(false); }
+                        case KeyEvent.VK_CONTROL -> { ctrlDown=false; playerCrouch=false; blockedPlayerCrouch=false; sendPlayerInput(false); }
                         case KeyEvent.VK_SPACE -> { playerSpace=false; blockedPlayerSpace=false; }
                         case KeyEvent.VK_LEFT -> panLeft = false;
                         case KeyEvent.VK_RIGHT -> panRight = false;
@@ -822,7 +829,7 @@ public final class Main {
             g.setStroke(new BasicStroke(1));
             g.fillRect(0, 0, Math.min(getWidth(), 790), diagnostics ? 475 : 110);
             g.setColor(Color.WHITE);
-            g.drawString(playerMode()?"PLAYER | A/D: move | Shift: run | Space: jump | toolbar: Pause / SANDBOX":"SANDBOX | 2 Water 3 Stone block 4 Wood 7/8/9 rock blocks | Shift+1/3/5/6/7/8/9 granular", 8, 16);
+            g.drawString(playerMode()?"PLAYER | A/D: move | Shift: run | Ctrl: crouch | Space: jump | toolbar: Pause / SANDBOX":"SANDBOX | 2 Water 3 Stone block 4 Wood 7/8/9 rock blocks | Shift+1/3/5/6/7/8/9 granular", 8, 16);
             String runState=session!=null && session.blocked()?"BLOCKED":control.paused()?"PAUSED":session!=null && session.failure()!=null?"RETRYING":"RUNNING";
             String tool=toolLabel();
             g.drawString("Mode: "+interactionMode+" (F1/F2/F5/F6) | Tool: "+tool+" | Material: " + (interactionMode==miningsim.app.InteractionMode.DUMP?(dumpMaterial==null?"None":miningsim.app.CollectionHud.materialName(dumpMaterial)):miningsim.app.CollectionHud.materialName(brush)) + " | " + runState + " | FPS: " + fps + " | TPS: " + tps, 8, 33);
@@ -840,7 +847,7 @@ public final class Main {
             if (diagnostics) {
                 var player=fixed==null?null:fixed.player();
                 g.drawString(player==null?"Game Mode: SANDBOX | Player: ABSENT":String.format(Locale.ROOT,"Game Mode: %s | Player: PRESENT | X %.2f Y %.2f | V %.2f %.2f | Grounded %s | %s | %s | %s | Overlap %s",fixed.gameMode(),player.x(),player.y(),player.velocityX(),player.velocityY(),player.grounded(),player.facing(),player.posture(),player.lifecycle(),player.overlap()),8,430);
-                if(player!=null) g.drawString(String.format(Locale.ROOT,"Run requested: %s | Target horizontal speed: %.2f",fixed.runRequested(),fixed.playerTargetSpeed()),8,460);
+                if(player!=null) g.drawString(String.format(Locale.ROOT,"Run: %s | Crouch requested: %s | Collider: %.0f x %.0f | Stand blocked: %s | Target speed: %.2f",fixed.runRequested(),fixed.crouchRequested(),miningsim.player.PlayerSnapshot.WIDTH,player.height(),fixed.standBlocked(),fixed.playerTargetSpeed()),8,460);
                 if(world.contains(hoverX,hoverY) && world.get(hoverX,hoverY).isGrit()) {
                     var material=world.get(hoverX,hoverY);
                     g.drawString("Cursor: GRIT | substance: "+material.rockSubstance(),8,305);
@@ -906,12 +913,13 @@ public final class Main {
         }
 
         private void playerOutline(Graphics2D g,double x,double y,Color color) {
-            double sx=camera.worldToScreenX(x-3), sy=camera.worldToScreenY(y-18), z=camera.zoom();
-            g.setColor(color); g.setStroke(CURSOR_INNER); g.draw(new java.awt.geom.Rectangle2D.Double(sx,sy,6*z,18*z));
+            double width=miningsim.player.PlayerSnapshot.WIDTH, height=miningsim.player.PlayerSnapshot.STANDING_HEIGHT;
+            double sx=camera.worldToScreenX(x-width/2), sy=camera.worldToScreenY(y-height), z=camera.zoom();
+            g.setColor(color); g.setStroke(CURSOR_INNER); g.draw(new java.awt.geom.Rectangle2D.Double(sx,sy,width*z,height*z));
         }
         private void drawPlayer(Graphics2D g,miningsim.player.PlayerSnapshot p) {
             var v=(Graphics2D)g.create();
-            v.translate(camera.worldToScreenX(p.x()-3),camera.worldToScreenY(p.y()-18)); v.scale(camera.zoom(),camera.zoom());
+            v.translate(camera.worldToScreenX(p.minX()),camera.worldToScreenY(p.minY())); v.scale(camera.zoom(),camera.zoom()*p.height()/miningsim.player.PlayerSnapshot.STANDING_HEIGHT);
             v.setColor(new Color(235,190,20)); v.fill(new java.awt.geom.Rectangle2D.Double(1,0,4,2));
             v.setColor(new Color(220,165,115)); v.fill(new java.awt.geom.Rectangle2D.Double(1.5,2,3,3));
             v.setColor(Color.BLACK); v.fill(new java.awt.geom.Rectangle2D.Double(p.facing()==miningsim.player.PlayerSnapshot.Facing.RIGHT?4:1.5,3,0.5,0.5));
@@ -919,7 +927,7 @@ public final class Main {
             v.fill(new java.awt.geom.Rectangle2D.Double(0,5,1,6)); v.fill(new java.awt.geom.Rectangle2D.Double(5,5,1,6));
             v.setColor(new Color(43,54,67)); v.fill(new java.awt.geom.Rectangle2D.Double(1,11,1.7,5)); v.fill(new java.awt.geom.Rectangle2D.Double(3.3,11,1.7,5));
             v.setColor(new Color(75,48,30)); v.fill(new java.awt.geom.Rectangle2D.Double(0.7,16,2,2)); v.fill(new java.awt.geom.Rectangle2D.Double(3.3,16,2,2)); v.dispose();
-            if(diagnostics) { playerOutline(g,p.x(),p.y(),Color.CYAN); int x=(int)Math.round(camera.worldToScreenX(p.x())),y=(int)Math.round(camera.worldToScreenY(p.y())); g.setColor(Color.CYAN); g.drawLine(x-3,y,x+3,y); g.drawLine(x,y-3,x,y+3); }
+            if(diagnostics) { g.setColor(Color.CYAN); g.setStroke(CURSOR_INNER); g.draw(new java.awt.geom.Rectangle2D.Double(camera.worldToScreenX(p.minX()),camera.worldToScreenY(p.minY()),miningsim.player.PlayerSnapshot.WIDTH*camera.zoom(),p.height()*camera.zoom())); int x=(int)Math.round(camera.worldToScreenX(p.x())),y=(int)Math.round(camera.worldToScreenY(p.y())); g.drawLine(x-3,y,x+3,y); g.drawLine(x,y-3,x,y+3); }
         }
 
         private void drawCollectionHud(Graphics2D g) {

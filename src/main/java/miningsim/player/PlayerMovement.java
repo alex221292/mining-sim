@@ -6,6 +6,7 @@ import miningsim.world.World;
 public final class PlayerMovement {
     public static final double DT = 1.0 / 60.0;
     private static final MovementConfig CONFIG = MovementConfig.DEFAULT;
+    private static final double HALF_WIDTH = PlayerSnapshot.WIDTH / 2;
     private PlayerMovement() { }
 
     public static boolean grounded(World world, double x, double y) {
@@ -13,36 +14,36 @@ public final class PlayerMovement {
         if (y == world.height()) return true;
         int row = (int)y;
         if (row < 0 || row >= world.height()) return false;
-        for (int col = (int)Math.floor(x - 3); col < (int)Math.ceil(x + 3); col++)
+        for (int col = (int)Math.floor(x - HALF_WIDTH); col < (int)Math.ceil(x + HALF_WIDTH); col++)
             if (col >= 0 && col < world.width() && !PlayerPlacement.passable(world.get(col, row))) return true;
         return false;
     }
 
     /** Sweeps one axis through every crossed cell boundary; exact touching is allowed. */
-    private static double sweepX(World w, double x, double y, double dx) {
-        double result = Math.max(3, Math.min(w.width() - 3, x + dx));
+    private static double sweepX(World w, double x, double y, double dx, double height) {
+        double result = Math.max(HALF_WIDTH, Math.min(w.width() - HALF_WIDTH, x + dx));
         if (dx > 0) {
-            for (int col = (int)Math.floor(x + 3); col < Math.ceil(result + 3); col++)
-                for (int row = (int)Math.floor(y - 18); row < Math.ceil(y); row++)
-                    if (!PlayerPlacement.passable(w.get(col, row))) return col - 3;
+            for (int col = (int)Math.floor(x + HALF_WIDTH); col < Math.ceil(result + HALF_WIDTH); col++)
+                for (int row = (int)Math.floor(y - height); row < Math.ceil(y); row++)
+                    if (!PlayerPlacement.passable(w.get(col, row))) return col - HALF_WIDTH;
         } else if (dx < 0) {
-            for (int col = (int)Math.ceil(x - 3) - 1; col >= Math.floor(result - 3); col--)
-                for (int row = (int)Math.floor(y - 18); row < Math.ceil(y); row++)
-                    if (!PlayerPlacement.passable(w.get(col, row))) return col + 4;
+            for (int col = (int)Math.ceil(x - HALF_WIDTH) - 1; col >= Math.floor(result - HALF_WIDTH); col--)
+                for (int row = (int)Math.floor(y - height); row < Math.ceil(y); row++)
+                    if (!PlayerPlacement.passable(w.get(col, row))) return col + 1 + HALF_WIDTH;
         }
         return result;
     }
 
-    private static double sweepY(World w, double x, double y, double dy) {
-        double result = Math.max(18, Math.min(w.height(), y + dy));
+    private static double sweepY(World w, double x, double y, double dy, double height) {
+        double result = Math.max(height, Math.min(w.height(), y + dy));
         if (dy > 0) {
             for (int row = (int)Math.floor(y); row < Math.ceil(result); row++)
-                for (int col = (int)Math.floor(x - 3); col < Math.ceil(x + 3); col++)
+                for (int col = (int)Math.floor(x - HALF_WIDTH); col < Math.ceil(x + HALF_WIDTH); col++)
                     if (!PlayerPlacement.passable(w.get(col, row))) return row;
         } else if (dy < 0) {
-            for (int row = (int)Math.ceil(y - 18) - 1; row >= Math.floor(result - 18); row--)
-                for (int col = (int)Math.floor(x - 3); col < Math.ceil(x + 3); col++)
-                    if (!PlayerPlacement.passable(w.get(col, row))) return row + 19;
+            for (int row = (int)Math.ceil(y - height) - 1; row >= Math.floor(result - height); row--)
+                for (int col = (int)Math.floor(x - HALF_WIDTH); col < Math.ceil(x + HALF_WIDTH); col++)
+                    if (!PlayerPlacement.passable(w.get(col, row))) return row + 1 + height;
         }
         return result;
     }
@@ -52,12 +53,19 @@ public final class PlayerMovement {
     }
 
     public static PlayerSnapshot tick(World world, PlayerSnapshot p, int direction, boolean jump, boolean runRequested) {
+        return tick(world, p, direction, jump, runRequested, false);
+    }
+
+    public static PlayerSnapshot tick(World world, PlayerSnapshot p, int direction, boolean jump, boolean runRequested, boolean crouchRequested) {
         direction = Integer.compare(direction, 0);
-        if (!PlayerPlacement.canPlace(world, p.x(), p.y()))
+        if (!PlayerPlacement.canPlace(world, p.x(), p.y(), p.posture()))
             return new PlayerSnapshot(p.x(), p.y(), p.facing(), p.posture(), p.lifecycle(), 0, 0, false, true);
+        var posture = crouchRequested ? PlayerSnapshot.Posture.CROUCHING :
+                PlayerPlacement.canPlace(world, p.x(), p.y()) ? PlayerSnapshot.Posture.STANDING : p.posture();
+        double height = PlayerSnapshot.height(posture);
         boolean onGround = p.velocityY() >= 0 && grounded(world, p.x(), p.y());
         var facing = direction < 0 ? PlayerSnapshot.Facing.LEFT : direction > 0 ? PlayerSnapshot.Facing.RIGHT : p.facing();
-        double target = targetSpeed(direction, runRequested);
+        double target = targetSpeed(direction, runRequested, posture);
         double acceleration = onGround ? CONFIG.acceleration() : CONFIG.airAcceleration();
         double vx = p.velocityX();
         double remaining = DT;
@@ -70,16 +78,16 @@ public final class PlayerMovement {
         double rate = direction == 0 || vx * direction > Math.abs(target) ? CONFIG.deceleration() : acceleration;
         vx += Math.max(-rate * remaining, Math.min(rate * remaining, target - vx));
         double vy = p.velocityY();
-        boolean jumping = jump && onGround && p.lifecycle() == PlayerSnapshot.Lifecycle.ACTIVE;
+        boolean jumping = jump && p.posture() == PlayerSnapshot.Posture.STANDING && posture == PlayerSnapshot.Posture.STANDING && onGround && p.lifecycle() == PlayerSnapshot.Lifecycle.ACTIVE;
         if (jumping) { vy = -Math.sqrt(2 * CONFIG.gravity() * CONFIG.jumpHeight()); onGround = false; }
         double x = p.x(), y = p.y();
         double intendedX = x + vx * DT;
-        double movedX = sweepX(world, x, y, vx * DT);
+        double movedX = sweepX(world, x, y, vx * DT, height);
         if (movedX != intendedX && onGround && direction != 0 && !jumping) {
-            for (int height = 1; height <= CONFIG.maxStep(); height++) {
-                double raised = sweepY(world, x, y, -height);
-                if (raised != y - height) break;
-                double across = sweepX(world, x, raised, vx * DT);
+            for (int step = 1; step <= CONFIG.maxStep(); step++) {
+                double raised = sweepY(world, x, y, -step, height);
+                if (raised != y - step) break;
+                double across = sweepX(world, x, raised, vx * DT, height);
                 if (across == intendedX && grounded(world, across, raised)) {
                     y = raised; movedX = across; break;
                 }
@@ -90,15 +98,18 @@ public final class PlayerMovement {
         if (onGround && vy >= 0) vy = 0;
         double nextVy = Math.min(CONFIG.terminalFallSpeed(), vy + CONFIG.gravity() * DT);
         double dy = (vy + nextVy) * 0.5 * DT;
-        double movedY = sweepY(world, x, y, dy);
+        double movedY = sweepY(world, x, y, dy, height);
         if (movedY != y + dy) nextVy = 0;
         y = movedY;
         boolean supported = nextVy >= 0 && grounded(world, x, y);
         if (supported) nextVy = 0;
-        return new PlayerSnapshot(x, y, facing, p.posture(), p.lifecycle(), vx, nextVy, supported, false);
+        return new PlayerSnapshot(x, y, facing, posture, p.lifecycle(), vx, nextVy, supported, false);
     }
 
     public static double targetSpeed(int direction, boolean runRequested) {
-        return Integer.compare(direction, 0) * (runRequested ? CONFIG.runSpeed() : CONFIG.walkSpeed());
+        return targetSpeed(direction, runRequested, PlayerSnapshot.Posture.STANDING);
+    }
+    public static double targetSpeed(int direction, boolean runRequested, PlayerSnapshot.Posture posture) {
+        return Integer.compare(direction, 0) * (posture == PlayerSnapshot.Posture.CROUCHING ? CONFIG.crouchSpeed() : runRequested ? CONFIG.runSpeed() : CONFIG.walkSpeed());
     }
 }

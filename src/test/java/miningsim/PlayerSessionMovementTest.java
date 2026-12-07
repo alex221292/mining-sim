@@ -11,6 +11,28 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PlayerSessionMovementTest {
+    @Test void crouchInputCancellation() throws Exception {
+        SwingUtilities.invokeAndWait(()-> {
+            for(int size:new int[]{4,8}) {
+                var s=new Main.Sandbox(false,size,(m,t)->true); var owner=s.fixedSession();
+                for(int x=0;x<100;x++) owner.world().set(x,80,Material.WOOD);
+                owner.spawnPlayer(30,80); s.changeMode(miningsim.app.InteractionMode.EDIT); s.modeToolbar().gameModeButton().doClick();
+                press(s,KeyEvent.VK_CONTROL); press(s,KeyEvent.VK_CONTROL); owner.tick();
+                assertTrue(owner.crouchRequested());
+                assertEquals(miningsim.player.PlayerSnapshot.Posture.CROUCHING,owner.player().posture());
+                owner.world().set(30,67,Material.WOOD);
+                s.modeToolbar().pauseButton().doClick(); assertFalse(owner.crouchRequested());
+                s.modeToolbar().pauseButton().doClick(); press(s,KeyEvent.VK_CONTROL); owner.tick();
+                assertFalse(owner.crouchRequested()); assertEquals(miningsim.player.PlayerSnapshot.Posture.CROUCHING,owner.player().posture());
+                release(s,KeyEvent.VK_CONTROL); press(s,KeyEvent.VK_CONTROL); owner.tick(); assertTrue(owner.crouchRequested());
+                for(var l:s.getFocusListeners()) l.focusLost(new FocusEvent(s,FocusEvent.FOCUS_LOST));
+                press(s,KeyEvent.VK_CONTROL); owner.tick(); assertFalse(owner.crouchRequested());
+                release(s,KeyEvent.VK_CONTROL); press(s,KeyEvent.VK_CONTROL); owner.tick(); assertTrue(owner.crouchRequested());
+                s.modeToolbar().gameModeButton().doClick(); assertFalse(owner.crouchRequested());
+                owner.removePlayer(); assertFalse(owner.crouchRequested());
+            }
+        });
+    }
     @Test void runModifierAndReset() throws Exception {
         SwingUtilities.invokeAndWait(()-> {
             for(int size:new int[]{4,8}) {

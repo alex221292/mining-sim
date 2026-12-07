@@ -5,7 +5,7 @@ public record PlayerSnapshot(double x, double y, Facing facing, Posture posture,
                              double velocityX, double velocityY, boolean grounded, boolean overlap) {
     public static final double WIDTH = 6, STANDING_HEIGHT = 18, CROUCHING_HEIGHT = 12;
     public enum Facing { LEFT, RIGHT }
-    public enum Posture { STANDING }
+    public enum Posture { STANDING, CROUCHING }
     public enum Lifecycle { ACTIVE }
 
     public PlayerSnapshot {
@@ -22,6 +22,8 @@ public record PlayerSnapshot(double x, double y, Facing facing, Posture posture,
     }
     public double minX() { return x - WIDTH / 2; }
     public double maxX() { return x + WIDTH / 2; }
-    public double minY() { return y - STANDING_HEIGHT; }
+    public double height() { return height(posture); }
+    public static double height(Posture posture) { return posture == Posture.STANDING ? STANDING_HEIGHT : CROUCHING_HEIGHT; }
+    public double minY() { return y - height(); }
     public double maxY() { return y; }
 }

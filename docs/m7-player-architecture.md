@@ -1,12 +1,12 @@
 # M7 Player Architecture
 
-M7.2 and M7.2a are **ACCEPTED**: initial M7.2 acceptance was 102/104 PASS, and the user passed all M7.2a reacceptance cases, closing both PLAYER pause issues. Calibration and controls: [movement calibration](m7-2a-movement-calibration.md). [M7.3a running](m7-3a-running.md) is implemented pending manual acceptance; M7.3b and M7.3c remain roadmap.
+M7.2 and M7.2a are **ACCEPTED**: initial M7.2 acceptance was 102/104 PASS, and the user passed all M7.2a reacceptance cases, closing both PLAYER pause issues. Calibration and controls: [movement calibration](m7-2a-movement-calibration.md). [M7.3a running](m7-3a-running.md) is ACCEPTED (10/10); [M7.3b crouching](m7-3b-crouching.md) is implemented pending manual acceptance; M7.3c remains roadmap.
 
 Roadmap: M7.1 Player Foundation; M7.2 Player Movement & Collision; M7.3 Advanced Locomotion; M7.4 Environmental Hazards; M7.5 Player Rendering & Camera; M7.6 Personal Inventory; M7.7 Player World Interaction; M7.8 Persistence & Integration. M8 is Equipment & Tool Usage; M9 is Construction & Mine Supports. M7.2 implementation and its limitations are described in [movement](m7-2-player-movement.md); other future features below remain design only.
 
 The session owns at most one independent player, not a world material, fixed block, rigid body or structural support. One cell is 0.1 m; coordinates are doubles in cells, Y down, anchored at the horizontal centre of the feet. Standing AABB is 6×18, crouching 6×12. AIR and WATER are passable; other current materials including cellular WOOD are not. Passability and structural support are independent: future trees, machines and mine supports should allow passage. The body displaces no materials.
 
-Locomotion: walk 20 and run 35 cells/s, acceleration 160 and deceleration 240 cells/s², gravity 120 cells/s², jump height 5 cells (M7.2a), terminal fall speed 200 cells/s and step-up 2 cells. Separate X/Y collision and tunneling protection are implemented. Future crouch 10 and swim 10 cells/s, standing clearance, CRUSHED and granular burial remain planned.
+Locomotion: walk 20, run 35 and crouch 10 cells/s, acceleration 160 and deceleration 240 cells/s², gravity 120 cells/s², jump height 5 cells (M7.2a), terminal fall speed 200 cells/s and step-up 2 cells. Separate X/Y collision, standing clearance and tunneling protection are implemented. Swimming, CRUSHED and granular burial remain planned.
 
 Future independent SANDBOX/PLAYER modes share a world; player physics continues in SANDBOX, with free sandbox camera and following player camera, dead zone 30% viewport width and 25% height. Procedural surface auto-spawn and backend-independent PNG sprites are planned.
 
