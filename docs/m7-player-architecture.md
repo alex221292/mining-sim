@@ -1,6 +1,6 @@
 # M7 Player Architecture
 
-Roadmap: M7.1 Player Foundation; M7.2 Player Movement & Collision; M7.3 Advanced Locomotion; M7.4 Environmental Hazards; M7.5 Player Rendering & Camera; M7.6 Personal Inventory; M7.7 Player World Interaction; M7.8 Persistence & Integration. M8 is Equipment & Tool Usage; M9 is Construction & Mine Supports. Only M7.1 is in scope here; the following is design, not implemented functionality.
+Roadmap: M7.1 Player Foundation; M7.2 Player Movement & Collision; M7.3 Advanced Locomotion; M7.4 Environmental Hazards; M7.5 Player Rendering & Camera; M7.6 Personal Inventory; M7.7 Player World Interaction; M7.8 Persistence & Integration. M8 is Equipment & Tool Usage; M9 is Construction & Mine Supports. M7.2 implementation and its limitations are described in [movement](m7-2-player-movement.md); other future features below remain design only.
 
 The session owns at most one independent player, not a world material, fixed block, rigid body or structural support. One cell is 0.1 m; coordinates are doubles in cells, Y down, anchored at the horizontal centre of the feet. Standing AABB is 6×18, crouching 6×12. AIR and WATER are passable; other current materials including cellular WOOD are not. Passability and structural support are independent: future trees, machines and mine supports should allow passage. The body displaces no materials.
 

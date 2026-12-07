@@ -1,17 +1,21 @@
 package miningsim.player;
 
 /** Immutable player state in world cells, anchored at the centre of the feet (Y down). */
-public record PlayerSnapshot(double x, double y, Facing facing, Posture posture, Lifecycle lifecycle) {
+public record PlayerSnapshot(double x, double y, Facing facing, Posture posture, Lifecycle lifecycle,
+                             double velocityX, double velocityY, boolean grounded, boolean overlap) {
     public static final double WIDTH = 6, STANDING_HEIGHT = 18, CROUCHING_HEIGHT = 12;
     public enum Facing { LEFT, RIGHT }
     public enum Posture { STANDING }
     public enum Lifecycle { ACTIVE }
 
     public PlayerSnapshot {
-        if (!Double.isFinite(x) || !Double.isFinite(y)) throw new IllegalArgumentException("Player position must be finite");
+        if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(velocityX) || !Double.isFinite(velocityY)) throw new IllegalArgumentException("Player state must be finite");
         java.util.Objects.requireNonNull(facing);
         java.util.Objects.requireNonNull(posture);
         java.util.Objects.requireNonNull(lifecycle);
+    }
+    public PlayerSnapshot(double x, double y, Facing facing, Posture posture, Lifecycle lifecycle) {
+        this(x, y, facing, posture, lifecycle, 0, 0, false, false);
     }
     public static PlayerSnapshot standing(double x, double y) {
         return new PlayerSnapshot(x, y, Facing.RIGHT, Posture.STANDING, Lifecycle.ACTIVE);

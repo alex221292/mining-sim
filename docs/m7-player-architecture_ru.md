@@ -1,6 +1,6 @@
 # Архитектура персонажа M7
 
-Roadmap: M7.1 Player Foundation; M7.2 Player Movement & Collision; M7.3 Advanced Locomotion; M7.4 Environmental Hazards; M7.5 Player Rendering & Camera; M7.6 Personal Inventory; M7.7 Player World Interaction; M7.8 Persistence & Integration. M8 — Equipment & Tool Usage; M9 — Construction & Mine Supports. Здесь рассматривается только M7.1; ниже — планы, не реализованные функции.
+Roadmap: M7.1 Player Foundation; M7.2 Player Movement & Collision; M7.3 Advanced Locomotion; M7.4 Environmental Hazards; M7.5 Player Rendering & Camera; M7.6 Personal Inventory; M7.7 Player World Interaction; M7.8 Persistence & Integration. M8 — Equipment & Tool Usage; M9 — Construction & Mine Supports. Реализация и ограничения M7.2 описаны в [документе движения](m7-2-player-movement_ru.md); остальные будущие функции ниже пока только запланированы.
 
 Сессия владеет не более чем одним независимым персонажем; он не материал, не блок, не rigid body и не структурная опора. Клетка — 0,1 м; double-координаты в клетках, Y направлен вниз, начало — центр ступней. Стоячий AABB 6×18, присед 6×12. AIR и WATER проходимы, остальные текущие материалы, включая клеточный WOOD, нет. Проходимость и структурная опора независимы: будущие деревья, машины и подпорки допускают проход. Тело не вытесняет материалы.
 

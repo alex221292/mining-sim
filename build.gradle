@@ -13,6 +13,13 @@ dependencies {
 }
 test { useJUnitPlatform() }
 
+tasks.register('playerMovementBenchmark', JavaExec) {
+    group = 'verification'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'miningsim.benchmark.PlayerMovementBenchmark'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+
 tasks.register('physicalExtractionBenchmark', JavaExec) {
     group = 'verification'
     classpath = sourceSets.main.runtimeClasspath

@@ -24,6 +24,29 @@ final class ModeToolbar extends JPanel {
     private JToggleButton catalog;
     private JToggleButton spawnPlayer;
     private JButton removePlayer;
+    private JButton gameMode;
+    private JButton pause;
+
+    void addGameControls(Runnable toggleMode, Runnable togglePause) {
+        gameMode=actionButton("SANDBOX", "SWITCH MODE");
+        pause=actionButton("PAUSE", "");
+        gameMode.addActionListener(e -> toggleMode.run());
+        pause.addActionListener(e -> togglePause.run());
+        add(gameMode); add(pause);
+    }
+    void gameState(boolean playerMode, boolean canEnter, boolean paused) {
+        gameMode.setText(playerMode ? "<html><center><b>PLAYER</b><br>SWITCH MODE</center></html>" : "<html><center><b>SANDBOX</b><br>SWITCH MODE</center></html>");
+        gameMode.setEnabled(playerMode || canEnter);
+        pause.setText(paused ? "RESUME" : "PAUSE");
+    }
+    void gameModal(boolean modal) { if (modal) { gameMode.setEnabled(false); pause.setEnabled(false); } else pause.setEnabled(true); }
+    void sandboxEnabled(boolean enabled) {
+        if (!enabled) {
+            buttons.values().forEach(b -> b.setEnabled(false));
+            inventory.setEnabled(false); catalog.setEnabled(false);
+            spawnPlayer.setEnabled(false); removePlayer.setEnabled(false);
+        }
+    }
 
     void addPlayerControls(Runnable spawn, Runnable remove) {
         spawnPlayer=button("SPAWN PLAYER", "LMB / ESC");
@@ -150,4 +173,6 @@ final class ModeToolbar extends JPanel {
     JToggleButton dumpButton() { return dump; }
     JToggleButton spawnPlayerButton() { return spawnPlayer; }
     JButton removePlayerButton() { return removePlayer; }
+    JButton gameModeButton() { return gameMode; }
+    JButton pauseButton() { return pause; }
 }

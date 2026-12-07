@@ -103,6 +103,8 @@ public final class Main {
         private StructuralSimulationController structural;
         private boolean diagnostics;
         private boolean spawningPlayer;
+        private boolean playerLeft, playerRight, playerSpace;
+        private boolean blockedPlayerLeft, blockedPlayerRight, blockedPlayerSpace;
         private String playerMessage="";
         private miningsim.app.InteractionMode interactionMode=miningsim.app.InteractionMode.EDIT;
         private final ModeToolbar modeToolbar;
@@ -168,14 +170,44 @@ public final class Main {
             var target=fixed;
             if(target!=null) target.enqueue(()-> { target.mining().stop(); target.collectionController().stop(); target.dumpController().stop(); target.blocks().releaseStroke(); });
         }
+        private boolean playerMode() { return fixed!=null && fixed.gameMode()==FixedBlockSession.GameMode.PLAYER; }
+        private void sendPlayerInput(boolean jump) {
+            var target=fixed;
+            if(target==null || !playerMode() || control.paused()) return;
+            boolean l=playerLeft, r=playerRight;
+            target.enqueue(()->target.playerInput(l,r,jump));
+        }
+        private void clearPlayerInput() {
+            blockedPlayerLeft |= playerLeft; blockedPlayerRight |= playerRight; blockedPlayerSpace |= playerSpace;
+            playerLeft=playerRight=playerSpace=false;
+            var target=fixed;
+            if(target!=null) {
+                target.enqueue(target::clearPlayerInput);
+                fixedTickOwner.tick(target::applyCommandsAtSaveBarrier);
+            }
+        }
+        private void toggleGameMode() {
+            if(fixed==null || inventoryOverlay!=null) return;
+            clearPlayerInput(); endInteraction(); spawningPlayer=false;
+            var target=fixed;
+            var next=playerMode()?FixedBlockSession.GameMode.SANDBOX:FixedBlockSession.GameMode.PLAYER;
+            target.enqueue(()->target.setGameMode(next));
+            fixedTickOwner.tick(target::applyCommandsAtSaveBarrier);
+            syncModeToolbar(); requestFocusInWindow(); repaint();
+        }
+        private void togglePause() {
+            clearPlayerInput(); control.togglePause(); accumulator=0;
+            syncModeToolbar(); requestFocusInWindow(); repaint();
+        }
         private void endInteractionForDialog() {
+            clearPlayerInput();
             spawningPlayer=false;
             endInteraction();
             var target=fixed;
             if(target!=null) fixedTickOwner.tick(target::applyCommandsAtSaveBarrier);
         }
         void changeMode(miningsim.app.InteractionMode next) {
-            if(inventoryOverlay!=null) return;
+            if(inventoryOverlay!=null || playerMode()) return;
             spawningPlayer=false;
             if((next==miningsim.app.InteractionMode.COLLECT || next==miningsim.app.InteractionMode.DUMP) && fixed==null) return;
             if(next==interactionMode) { syncModeToolbar(); repaint(); return; }
@@ -189,10 +221,14 @@ public final class Main {
             modeToolbar.showMode(interactionMode, fixed!=null);
             modeToolbar.modalState(inventoryOverlay!=null && !catalogOpen, catalogOpen, fixed!=null);
             modeToolbar.playerState(spawningPlayer, fixed!=null && fixed.player()!=null, fixed!=null && inventoryOverlay==null);
+            boolean playerMode=playerMode();
+            modeToolbar.gameState(playerMode, fixed!=null && fixed.player()!=null && inventoryOverlay==null, control!=null && control.paused());
+            modeToolbar.gameModal(inventoryOverlay!=null);
+            modeToolbar.sandboxEnabled(!playerMode);
             materialPalette.showState(brush,cellTool,fixed!=null);
-            boolean visible=interactionMode==miningsim.app.InteractionMode.EDIT;
+            boolean visible=!playerMode && interactionMode==miningsim.app.InteractionMode.EDIT;
             if(paletteScroll.isVisible()!=visible) { paletteScroll.setVisible(visible); controlsPanel.revalidate(); }
-            boolean dumpVisible=interactionMode==miningsim.app.InteractionMode.DUMP;
+            boolean dumpVisible=!playerMode && interactionMode==miningsim.app.InteractionMode.DUMP;
             dumpPalette.showState(dumpSummary,dumpMaterial);
             if(dumpScroll.isVisible()!=dumpVisible) { dumpScroll.setVisible(dumpVisible); controlsPanel.revalidate(); }
         }
@@ -203,14 +239,14 @@ public final class Main {
         javax.swing.JScrollPane dumpScroll() { return dumpScroll; }
         javax.swing.JScrollPane paletteScroll() { return paletteScroll; }
         private void selectMaterial(Material next) {
-            if(inventoryOverlay!=null) return;
+            if(inventoryOverlay!=null || playerMode()) return;
             spawningPlayer=false;
             if(next==null || fixed==null && next!=Material.STONE && next.isFixedRock()) return;
             if(brush!=next) { endInteraction(); brush=next; }
             syncModeToolbar(); repaint();
         }
         private void selectTool(CellTool next) {
-            if(inventoryOverlay!=null) return;
+            if(inventoryOverlay!=null || playerMode()) return;
             spawningPlayer=false;
             if(cellTool!=next) { endInteraction(); cellTool=next; }
             syncModeToolbar(); repaint();
@@ -227,6 +263,7 @@ public final class Main {
             modeToolbar.addInventory(this::toggleInventory);
             modeToolbar.addCatalog(this::toggleCatalog);
             modeToolbar.addPlayerControls(this::startPlayerSpawn,this::removePlayer);
+            modeToolbar.addGameControls(this::toggleGameMode,this::togglePause);
             materialPalette=new MaterialPalette(this::selectMaterial,this::selectTool,this::requestFocusInWindow);
             dumpPalette=new DumpPalette(this::selectDumpMaterial,this::requestFocusInWindow);
             dumpScroll=new javax.swing.JScrollPane(dumpPalette,javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER,javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
@@ -286,6 +323,7 @@ public final class Main {
                 @Override public void mousePressed(MouseEvent e) {
                     if(inventoryOverlay!=null) return;
                     requestFocusInWindow();
+                    if(playerMode()) return;
                     // An explicit new press begins a new interaction, even while focus is being restored.
                     pointerSuppressed=false;
                     pointer(e);
@@ -313,7 +351,7 @@ public final class Main {
                     if(fixed!=null) { var target=fixed; target.enqueue(()->target.blocks().releaseStroke()); strokeStarted=false; }
                 }
                 @Override public void mouseDragged(MouseEvent e) { if(inventoryOverlay==null) paintAt(e); }
-                @Override public void mouseMoved(MouseEvent e) { if(inventoryOverlay!=null) return; pointer(e); if(!spawningPlayer && fixed!=null && interactionMode==miningsim.app.InteractionMode.MINING) selectMining(left,hoverX,hoverY); if(spawningPlayer) repaint(); }
+                @Override public void mouseMoved(MouseEvent e) { if(inventoryOverlay!=null) return; pointer(e); if(!playerMode() && !spawningPlayer && fixed!=null && interactionMode==miningsim.app.InteractionMode.MINING) selectMining(left,hoverX,hoverY); if(spawningPlayer) repaint(); }
                 @Override public void mouseExited(MouseEvent e) { if(inventoryOverlay!=null) return; pointerVisible=false; hoverX=hoverY=-1; endInteraction(); repaint(); }
                 @Override public void mouseWheelMoved(MouseWheelEvent e) {
                     if(inventoryOverlay!=null) return;
@@ -329,6 +367,7 @@ public final class Main {
             addMouseWheelListener(mouse);
             addFocusListener(new FocusAdapter() {
                 @Override public void focusLost(FocusEvent e) {
+                    clearPlayerInput();
                     if(inventoryOverlay!=null) return;
                     spawningPlayer=false; syncModeToolbar();
                     panLeft = panRight = panUp = panDown = left = right = false;
@@ -354,7 +393,12 @@ public final class Main {
                         return;
                     }
                     switch (e.getKeyCode()) {
-                        case KeyEvent.VK_SPACE -> { control.togglePause(); accumulator = 0; }
+                        case KeyEvent.VK_A -> { if(playerMode() && !control.paused() && !playerLeft && !blockedPlayerLeft) { playerLeft=true; sendPlayerInput(false); } }
+                        case KeyEvent.VK_D -> { if(playerMode() && !control.paused() && !playerRight && !blockedPlayerRight) { playerRight=true; sendPlayerInput(false); } }
+                        case KeyEvent.VK_SPACE -> {
+                            if(playerMode()) { if(!playerSpace && !blockedPlayerSpace) { playerSpace=true; if(!control.paused()) sendPlayerInput(true); } }
+                            else togglePause();
+                        }
                         case KeyEvent.VK_N -> { if (control.singleStep()) { ticks++; if(interactionMode==miningsim.app.InteractionMode.DUMP) publishDumpSummary(); } }
                         case KeyEvent.VK_F1 -> changeMode(miningsim.app.InteractionMode.EDIT);
                         case KeyEvent.VK_F2, KeyEvent.VK_M -> changeMode(miningsim.app.InteractionMode.MINING);
@@ -379,6 +423,9 @@ public final class Main {
                 }
                 @Override public void keyReleased(KeyEvent e) {
                     switch (e.getKeyCode()) {
+                        case KeyEvent.VK_A -> { playerLeft=false; blockedPlayerLeft=false; sendPlayerInput(false); }
+                        case KeyEvent.VK_D -> { playerRight=false; blockedPlayerRight=false; sendPlayerInput(false); }
+                        case KeyEvent.VK_SPACE -> { playerSpace=false; blockedPlayerSpace=false; }
                         case KeyEvent.VK_LEFT -> panLeft = false;
                         case KeyEvent.VK_RIGHT -> panRight = false;
                         case KeyEvent.VK_UP -> panUp = false;
@@ -393,6 +440,7 @@ public final class Main {
         }
 
         void toggleInventory() {
+            if(playerMode()) return;
             if(inventoryOverlay!=null) {
                 if(catalogOpen) { showOverlay(false); return; }
                 closeOverlay(); return;
@@ -401,6 +449,7 @@ public final class Main {
         }
 
         void toggleCatalog() {
+            if(playerMode()) return;
             if(inventoryOverlay!=null) {
                 if(!catalogOpen) { showOverlay(true); return; }
                 closeOverlay(); return;
@@ -427,7 +476,7 @@ public final class Main {
         }
 
         private void startPlayerSpawn() {
-            if(fixed==null || inventoryOverlay!=null) return;
+            if(fixed==null || inventoryOverlay!=null || playerMode()) return;
             endInteraction(); spawningPlayer=true; playerMessage=""; syncModeToolbar(); requestFocusInWindow(); repaint();
         }
         private void confirmPlayerSpawn() {
@@ -656,6 +705,7 @@ public final class Main {
         }
 
         private void paintAt(MouseEvent e) {
+            if(playerMode()) return;
             pointer(e);
             if(spawningPlayer) { repaint(); return; }
             if (!pointerVisible || getWidth() <= 0 || getHeight() <= 0 || (!left && !right)) { strokeStarted=false; return; }
@@ -765,7 +815,7 @@ public final class Main {
             g.setStroke(new BasicStroke(1));
             g.fillRect(0, 0, Math.min(getWidth(), 790), diagnostics ? 445 : 110);
             g.setColor(Color.WHITE);
-            g.drawString("2 Water 3 Stone block 4 Wood 7/8/9 rock blocks | Shift+1/3/5/6/7/8/9 granular", 8, 16);
+            g.drawString(playerMode()?"PLAYER | A/D: move | Space: jump | toolbar: Pause / SANDBOX":"SANDBOX | 2 Water 3 Stone block 4 Wood 7/8/9 rock blocks | Shift+1/3/5/6/7/8/9 granular", 8, 16);
             String runState=session!=null && session.blocked()?"BLOCKED":control.paused()?"PAUSED":session!=null && session.failure()!=null?"RETRYING":"RUNNING";
             String tool=toolLabel();
             g.drawString("Mode: "+interactionMode+" (F1/F2/F5/F6) | Tool: "+tool+" | Material: " + (interactionMode==miningsim.app.InteractionMode.DUMP?(dumpMaterial==null?"None":miningsim.app.CollectionHud.materialName(dumpMaterial)):miningsim.app.CollectionHud.materialName(brush)) + " | " + runState + " | FPS: " + fps + " | TPS: " + tps, 8, 33);
@@ -775,14 +825,14 @@ public final class Main {
             if(session!=null && session.failure()!=null) {
                 String reason=session.failure(); if(reason.length()>85) reason=reason.substring(0,82)+"...";
                 g.drawString(reason+" | F11 retry",8,67);
-            } else g.drawString("Space: pause | N: step | C: clear | Arrows: pan | Wheel: zoom | R: reset camera", 8, 67);
+            } else g.drawString(playerMode()?"Toolbar: pause/resume | N: step | Arrows: pan | Wheel: zoom | R: reset camera":"Space: pause | N: step | C: clear | Arrows: pan | Wheel: zoom | R: reset camera", 8, 67);
             g.drawString("Ctrl+S: save | Ctrl+O: load", 8, 84);
             g.drawString(fixed!=null?"F3: diagnostics | F4: scene | F7: size | F8: generate | F9 ore: "+(oreOverlay==0?"OFF":miningsim.resource.OreId.values()[oreOverlay-1]):"F3: diagnostics | F4: scene | F10: extract | F11: retry | F7: size | F8: generate",8,101);
             if(generationSeed!=null) g.drawString("Generated seed: "+generationSeed, 8, getHeight()-8);
             else if(fixed!=null && sceneIndex>=0) g.drawString("Scene: "+sceneName,8,getHeight()-8);
             if (diagnostics) {
                 var player=fixed==null?null:fixed.player();
-                g.drawString(player==null?"Player: ABSENT":String.format(Locale.ROOT,"Player: PRESENT | X %.2f Y %.2f | collider 6 x 18 | %s | %s | %s",player.x(),player.y(),player.posture(),player.facing(),player.lifecycle()),8,430);
+                g.drawString(player==null?"Game Mode: SANDBOX | Player: ABSENT":String.format(Locale.ROOT,"Game Mode: %s | Player: PRESENT | X %.2f Y %.2f | V %.2f %.2f | Grounded %s | %s | %s | %s | Overlap %s",fixed.gameMode(),player.x(),player.y(),player.velocityX(),player.velocityY(),player.grounded(),player.facing(),player.posture(),player.lifecycle(),player.overlap()),8,430);
                 if(world.contains(hoverX,hoverY) && world.get(hoverX,hoverY).isGrit()) {
                     var material=world.get(hoverX,hoverY);
                     g.drawString("Cursor: GRIT | substance: "+material.rockSubstance(),8,305);
@@ -856,6 +906,7 @@ public final class Main {
             v.translate(camera.worldToScreenX(p.x()-3),camera.worldToScreenY(p.y()-18)); v.scale(camera.zoom(),camera.zoom());
             v.setColor(new Color(235,190,20)); v.fill(new java.awt.geom.Rectangle2D.Double(1,0,4,2));
             v.setColor(new Color(220,165,115)); v.fill(new java.awt.geom.Rectangle2D.Double(1.5,2,3,3));
+            v.setColor(Color.BLACK); v.fill(new java.awt.geom.Rectangle2D.Double(p.facing()==miningsim.player.PlayerSnapshot.Facing.RIGHT?4:1.5,3,0.5,0.5));
             v.setColor(new Color(53,91,130)); v.fill(new java.awt.geom.Rectangle2D.Double(1,5,4,6));
             v.fill(new java.awt.geom.Rectangle2D.Double(0,5,1,6)); v.fill(new java.awt.geom.Rectangle2D.Double(5,5,1,6));
             v.setColor(new Color(43,54,67)); v.fill(new java.awt.geom.Rectangle2D.Double(1,11,1.7,5)); v.fill(new java.awt.geom.Rectangle2D.Double(3.3,11,1.7,5));
@@ -902,6 +953,7 @@ public final class Main {
             return false;
         }
         void drawToolPreview(Graphics2D g) {
+            if(playerMode()) return;
             if(spawningPlayer) {
                 if(pointerVisible && fixed!=null) { double x=camera.screenToWorldX(pointerX),y=camera.screenToWorldY(pointerY); playerOutline(g,x,y,miningsim.player.PlayerPlacement.canPlace(world,x,y)?Color.GREEN:Color.RED); }
                 return;

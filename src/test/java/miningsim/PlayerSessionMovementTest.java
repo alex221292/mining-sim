@@ -1,0 +1,79 @@
+package miningsim;
+
+import java.awt.event.FocusEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import javax.swing.SwingUtilities;
+import miningsim.block.FixedBlockSession;
+import miningsim.world.World;
+import miningsim.world.Material;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class PlayerSessionMovementTest {
+    @Test void modeInputAndGravity() {
+        for(int size:new int[]{4,8}) {
+            var s=new FixedBlockSession(new World(80,80,World.Mode.BEDROCK_ENABLED),1,size);
+            assertEquals(FixedBlockSession.GameMode.SANDBOX,s.gameMode());
+            assertFalse(s.setGameMode(FixedBlockSession.GameMode.PLAYER));
+            s.spawnPlayer(30,40); s.playerInput(false,true,true); s.tick();
+            assertTrue(s.player().y()>40); assertEquals(30,s.player().x());
+            assertTrue(s.setGameMode(FixedBlockSession.GameMode.PLAYER));
+            s.playerInput(true,true,false); s.tick(); assertEquals(30,s.player().x());
+            s.playerInput(false,true,false); s.tick(); assertTrue(s.player().velocityX()>0);
+            s.setGameMode(FixedBlockSession.GameMode.SANDBOX); double v=s.player().velocityX();
+            s.tick(); assertTrue(s.player().velocityX()<v);
+            s.removePlayer(); assertEquals(FixedBlockSession.GameMode.SANDBOX,s.gameMode());
+        }
+    }
+    private static void key(Main.Sandbox s,int id,int code) {
+        var e=new KeyEvent(s,id,0,0,code,KeyEvent.CHAR_UNDEFINED);
+        for(var l:s.getKeyListeners()) if(id==KeyEvent.KEY_PRESSED) l.keyPressed(e); else l.keyReleased(e);
+    }
+    @Test void toolbarAndInputCancellationAreHeadless() throws Exception {
+        SwingUtilities.invokeAndWait(()-> {
+            var s=new Main.Sandbox(false,8,(m,t)->true); s.setSize(800,600);
+            var owner=s.fixedSession(); assertFalse(s.modeToolbar().gameModeButton().isEnabled());
+            s.modeToolbar().spawnPlayerButton().doClick();
+            var click=new MouseEvent(s,MouseEvent.MOUSE_PRESSED,0,0,100,100,1,false,MouseEvent.BUTTON1);
+            for(var l:s.getMouseListeners()) l.mousePressed(click);
+            assertNotNull(owner.player());
+            s.modeToolbar().gameModeButton().doClick();
+            assertEquals(FixedBlockSession.GameMode.PLAYER,owner.gameMode());
+            assertFalse(s.modeToolbar().button(miningsim.app.InteractionMode.EDIT).isEnabled());
+            var before=owner.world().mutationRevision();
+            for(var l:s.getMouseListeners()) l.mousePressed(click);
+            owner.applyCommandsAtSaveBarrier(); assertEquals(before,owner.world().mutationRevision());
+            s.toggleInventory(); assertFalse(s.modeToolbar().button(miningsim.app.InteractionMode.EDIT).isEnabled());
+            key(s,KeyEvent.KEY_PRESSED,KeyEvent.VK_D);
+            for(var l:s.getFocusListeners()) l.focusLost(new FocusEvent(s,FocusEvent.FOCUS_LOST));
+            key(s,KeyEvent.KEY_PRESSED,KeyEvent.VK_D); // OS repeat while key has not been released
+            owner.tick(); assertEquals(0,owner.player().velocityX());
+            key(s,KeyEvent.KEY_RELEASED,KeyEvent.VK_D);
+            s.modeToolbar().pauseButton().doClick();
+            long ticks=owner.cellularTicks(); key(s,KeyEvent.KEY_PRESSED,KeyEvent.VK_SPACE);
+            key(s,KeyEvent.KEY_PRESSED,KeyEvent.VK_N);
+            assertEquals(ticks+1,owner.cellularTicks());
+            s.modeToolbar().gameModeButton().doClick();
+            assertEquals(FixedBlockSession.GameMode.SANDBOX,owner.gameMode());
+        });
+    }
+    @Test void repeatedSpacePressDoesNotJumpAfterLanding() throws Exception {
+        SwingUtilities.invokeAndWait(()-> {
+            var s=new Main.Sandbox(false,8,(m,t)->true); var owner=s.fixedSession();
+            for(int x=20;x<60;x++) owner.world().set(x,80,Material.WOOD);
+            owner.spawnPlayer(30,80); s.changeMode(miningsim.app.InteractionMode.EDIT);
+            s.modeToolbar().gameModeButton().doClick();
+            key(s,KeyEvent.KEY_PRESSED,KeyEvent.VK_SPACE);
+            owner.tick(); assertTrue(owner.player().velocityY()<0);
+            for(int i=0;i<80;i++) {
+                key(s,KeyEvent.KEY_PRESSED,KeyEvent.VK_SPACE);
+                owner.tick();
+            }
+            assertTrue(owner.player().grounded()); assertEquals(80,owner.player().y(),1e-9);
+            key(s,KeyEvent.KEY_RELEASED,KeyEvent.VK_SPACE);
+            key(s,KeyEvent.KEY_PRESSED,KeyEvent.VK_SPACE);
+            owner.tick(); assertTrue(owner.player().velocityY()<0);
+        });
+    }
+}

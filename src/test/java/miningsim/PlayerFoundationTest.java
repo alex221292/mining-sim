@@ -93,11 +93,14 @@ class PlayerFoundationTest {
     @Test void fallingBlockIgnoresPlayer() {
         for(int size:new int[]{4,8}) {
             var w=new World(80,80,World.Mode.BEDROCK_ENABLED); var s=new FixedBlockSession(w,1,size);
+            var reference=new FixedBlockSession(new World(80,80,World.Mode.BEDROCK_ENABLED),1,size);
             assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(36,60));
             assertTrue(s.blocks().place(32,8,false));
-            for(int i=0;i<100;i++) s.tick();
+            assertTrue(reference.blocks().place(32,8,false));
+            for(int i=0;i<100;i++) { s.tick(); reference.tick(); }
             assertTrue(s.blocks().blocks().getFirst().y()>60, s.blocks().blocks().toString());
-            assertEquals(60,s.player().y());
+            assertEquals(reference.blocks().blocks().getFirst().y(),s.blocks().blocks().getFirst().y());
+            assertTrue(s.player().y()>60); // M7.2 adds gravity; it still does not support blocks.
         }
     }
 }

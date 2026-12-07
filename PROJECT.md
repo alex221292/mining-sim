@@ -1,6 +1,6 @@
 # Mining Sim — Project Specification
 
-**M7.1 Player Foundation and M7.1a Player Toolbar & Input Stabilization are ACCEPTED.** The user's M7.1a reacceptance passed **12/12**; cancellation of an unfinished Spawn does not remove an existing player. See [foundation and acceptance](docs/m7-1-player-foundation.md) and the [M7 architecture and roadmap](docs/m7-player-architecture.md). Next is M7.2 Player Movement & Collision; M7.2 and later stages, M8 Equipment & Tool Usage and M9 Construction & Mine Supports are not implemented.
+**M7.2 Player Movement & Collision is implemented, pending user GUI acceptance.** See [movement and collision](docs/m7-2-player-movement.md). M7.1 and M7.1a are ACCEPTED; M7.1a reacceptance passed 12/12. See [foundation](docs/m7-1-player-foundation.md) and [M7 roadmap](docs/m7-player-architecture.md). M7.3 and later stages, M8 and M9 are not implemented.
 
 **M6.4d.2 + M6.4d.2a + M6.4d.2b ACCEPTED.** User acceptance: 18/18, 9/9 and 12/12 respectively, totaling **39 PASS, 0 FAIL, 0 NOT TESTED**. The previously reported inventory navigation defect is fixed; occupied-slot navigation, previously awaiting manual verification, has now passed. External static review of key components found no blocking defects; the supplied review summary does not identify a file-by-file scope. Item Catalog remains sandbox-only and MSIM v7 is unchanged. See [M6.4d.2](docs/m6-4d2-sandbox-item-spawning.md).
 
