@@ -103,7 +103,7 @@ public final class Main {
         private StructuralSimulationController structural;
         private boolean diagnostics;
         private boolean spawningPlayer;
-        private boolean playerLeft, playerRight, playerSpace;
+        private boolean playerLeft, playerRight, playerSpace, playerRun, blockedPlayerRun, shiftDown;
         private boolean blockedPlayerLeft, blockedPlayerRight, blockedPlayerSpace;
         private boolean pauseKeyDown;
         private String playerMessage="";
@@ -175,12 +175,13 @@ public final class Main {
         private void sendPlayerInput(boolean jump) {
             var target=fixed;
             if(target==null || !playerMode() || control.paused()) return;
-            boolean l=playerLeft, r=playerRight;
-            target.enqueue(()->target.playerInput(l,r,jump));
+            boolean l=playerLeft, r=playerRight, run=playerRun;
+            target.enqueue(()->target.playerInput(l,r,jump,run));
         }
         private void clearPlayerInput() {
             blockedPlayerLeft |= playerLeft; blockedPlayerRight |= playerRight; blockedPlayerSpace |= playerSpace;
-            playerLeft=playerRight=playerSpace=false;
+            blockedPlayerRun |= shiftDown;
+            playerLeft=playerRight=playerSpace=playerRun=false;
             var target=fixed;
             if(target!=null) {
                 target.enqueue(target::clearPlayerInput);
@@ -398,6 +399,7 @@ public final class Main {
                         case KeyEvent.VK_P -> { if(!pauseKeyDown) { pauseKeyDown=true; togglePause(); } }
                         case KeyEvent.VK_A -> { if(playerMode() && !control.paused() && !playerLeft && !blockedPlayerLeft) { playerLeft=true; sendPlayerInput(false); } }
                         case KeyEvent.VK_D -> { if(playerMode() && !control.paused() && !playerRight && !blockedPlayerRight) { playerRight=true; sendPlayerInput(false); } }
+                        case KeyEvent.VK_SHIFT -> { if(!shiftDown) { shiftDown=true; if(playerMode() && !control.paused() && !blockedPlayerRun) { playerRun=true; sendPlayerInput(false); } else blockedPlayerRun=true; } }
                         case KeyEvent.VK_SPACE -> {
                             if(playerMode()) { if(!playerSpace && !blockedPlayerSpace) { playerSpace=true; if(!control.paused()) sendPlayerInput(true); } }
                             else togglePause();
@@ -429,6 +431,7 @@ public final class Main {
                         case KeyEvent.VK_P -> pauseKeyDown=false;
                         case KeyEvent.VK_A -> { playerLeft=false; blockedPlayerLeft=false; sendPlayerInput(false); }
                         case KeyEvent.VK_D -> { playerRight=false; blockedPlayerRight=false; sendPlayerInput(false); }
+                        case KeyEvent.VK_SHIFT -> { shiftDown=false; playerRun=false; blockedPlayerRun=false; sendPlayerInput(false); }
                         case KeyEvent.VK_SPACE -> { playerSpace=false; blockedPlayerSpace=false; }
                         case KeyEvent.VK_LEFT -> panLeft = false;
                         case KeyEvent.VK_RIGHT -> panRight = false;
@@ -817,9 +820,9 @@ public final class Main {
             drawToolPreview(g);
             g.setColor(Color.BLACK);
             g.setStroke(new BasicStroke(1));
-            g.fillRect(0, 0, Math.min(getWidth(), 790), diagnostics ? 445 : 110);
+            g.fillRect(0, 0, Math.min(getWidth(), 790), diagnostics ? 475 : 110);
             g.setColor(Color.WHITE);
-            g.drawString(playerMode()?"PLAYER | A/D: move | Space: jump | toolbar: Pause / SANDBOX":"SANDBOX | 2 Water 3 Stone block 4 Wood 7/8/9 rock blocks | Shift+1/3/5/6/7/8/9 granular", 8, 16);
+            g.drawString(playerMode()?"PLAYER | A/D: move | Shift: run | Space: jump | toolbar: Pause / SANDBOX":"SANDBOX | 2 Water 3 Stone block 4 Wood 7/8/9 rock blocks | Shift+1/3/5/6/7/8/9 granular", 8, 16);
             String runState=session!=null && session.blocked()?"BLOCKED":control.paused()?"PAUSED":session!=null && session.failure()!=null?"RETRYING":"RUNNING";
             String tool=toolLabel();
             g.drawString("Mode: "+interactionMode+" (F1/F2/F5/F6) | Tool: "+tool+" | Material: " + (interactionMode==miningsim.app.InteractionMode.DUMP?(dumpMaterial==null?"None":miningsim.app.CollectionHud.materialName(dumpMaterial)):miningsim.app.CollectionHud.materialName(brush)) + " | " + runState + " | FPS: " + fps + " | TPS: " + tps, 8, 33);
@@ -837,6 +840,7 @@ public final class Main {
             if (diagnostics) {
                 var player=fixed==null?null:fixed.player();
                 g.drawString(player==null?"Game Mode: SANDBOX | Player: ABSENT":String.format(Locale.ROOT,"Game Mode: %s | Player: PRESENT | X %.2f Y %.2f | V %.2f %.2f | Grounded %s | %s | %s | %s | Overlap %s",fixed.gameMode(),player.x(),player.y(),player.velocityX(),player.velocityY(),player.grounded(),player.facing(),player.posture(),player.lifecycle(),player.overlap()),8,430);
+                if(player!=null) g.drawString(String.format(Locale.ROOT,"Run requested: %s | Target horizontal speed: %.2f",fixed.runRequested(),fixed.playerTargetSpeed()),8,460);
                 if(world.contains(hoverX,hoverY) && world.get(hoverX,hoverY).isGrit()) {
                     var material=world.get(hoverX,hoverY);
                     g.drawString("Cursor: GRIT | substance: "+material.rockSubstance(),8,305);

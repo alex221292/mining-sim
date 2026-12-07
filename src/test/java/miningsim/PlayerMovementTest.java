@@ -9,6 +9,77 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PlayerMovementTest {
+    @Test void runningTransitionsAndAirControl() {
+        for(int d:new int[]{-1,1}) {
+            var w=new World(400,100); for(int x=0;x<400;x++) w.set(x,80,Material.WOOD);
+            var p=PlayerSnapshot.standing(200,80);
+            for(int i=0;i<20;i++) p=PlayerMovement.tick(w,p,d,false,false);
+            assertEquals(20*d,p.velocityX(),1e-9);
+            p=PlayerMovement.tick(w,p,d,false,true); assertEquals((20+160.0/60)*d,p.velocityX(),1e-9);
+            for(int i=0;i<30;i++) { p=PlayerMovement.tick(w,p,d,false,true); assertTrue(Math.abs(p.velocityX())<=35); }
+            assertEquals(35*d,p.velocityX(),1e-9);
+            p=PlayerMovement.tick(w,p,d,true,true); assertEquals(35*d,p.velocityX(),1e-9); double min=p.y();
+            p=PlayerMovement.tick(w,p,d,false,false); assertEquals(31*d,p.velocityX(),1e-9);
+            p=PlayerMovement.tick(w,p,-d,false,true); assertEquals(27*d,p.velocityX(),1e-9);
+            for(int i=0;i<60 && !p.grounded();i++) { min=Math.min(min,p.y()); p=PlayerMovement.tick(w,p,0,false,true); }
+            assertEquals(5,80-min,.01);
+            for(int i=0;i<30;i++) p=PlayerMovement.tick(w,p,0,false,true);
+            assertEquals(0,p.velocityX(),1e-9);
+        }
+    }
+    @Test void runningStepsWallsAndBoundaries() {
+        for(int d:new int[]{-1,1}) for(int height:new int[]{1,2,3,4,8}) {
+            var w=floor(); int edge=d>0?60:40;
+            for(int y=80-height;y<80;y++) for(int x=edge;x<edge+4;x++) w.set(x,y,Material.WOOD);
+            var p=PlayerSnapshot.standing(d>0?48:56,80);
+            for(int i=0;i<80;i++) { p=PlayerMovement.tick(w,p,d,false,true); assertTrue(PlayerPlacement.canPlace(w,p.x(),p.y())); }
+            if(height<=2) assertTrue(d>0?p.x()>60:p.x()<44);
+            else assertEquals(d>0?57:47,p.x(),1e-9);
+        }
+        var w=floor(); var p=PlayerSnapshot.standing(64,80);
+        for(int i=0;i<300;i++) p=PlayerMovement.tick(w,p,1,false,true);
+        assertEquals(125,p.x(),1e-9);
+        for(int i=0;i<300;i++) p=PlayerMovement.tick(w,p,-1,false,true);
+        assertEquals(3,p.x(),1e-9);
+    }
+    @Test void runningJumpAgainstFixedBlocks() {
+        for(int size:new int[]{4,8}) for(int direction:new int[]{-1,1}) {
+            var w=new World(200,121,World.Mode.BEDROCK_ENABLED);
+            for(int x=0;x<w.width();x++) w.set(x,80,Material.WOOD);
+            var session=new miningsim.block.FixedBlockSession(w,1,size);
+            assertTrue(session.blocks().place(96,80-size,false));
+            var p=PlayerSnapshot.standing(direction>0?75:96+size+21,80);
+            for(int i=0;i<20;i++) p=PlayerMovement.tick(w,p,direction,false,true);
+            boolean mounted=false;
+            for(int i=0;i<90;i++) {
+                p=PlayerMovement.tick(w,p,direction,i==0,true);
+                assertTrue(PlayerPlacement.canPlace(w,p.x(),p.y()));
+                if(p.grounded() && p.y()==80-size) mounted=true;
+            }
+            assertEquals(size==4,mounted,"size="+size+" direction="+direction);
+        }
+    }
+    @Test void runningCeilingSeamAndPlatformEdge() {
+        var w=floor();
+        for(int x=57;x<61;x++) w.set(x,79,Material.WOOD);
+        for(int x=45;x<70;x++) w.set(x,61,Material.WOOD);
+        var p=PlayerSnapshot.standing(45,80);
+        for(int i=0;i<60;i++) p=PlayerMovement.tick(w,p,1,false,true);
+        assertEquals(54,p.x(),1e-9); assertEquals(80,p.y(),1e-9);
+        var seam=floor(); for(int y=40;y<80;y++) seam.set(64,y,Material.WOOD);
+        p=PlayerSnapshot.standing(45,80);
+        for(int i=0;i<80;i++) p=PlayerMovement.tick(seam,p,1,false,true);
+        assertEquals(61,p.x(),1e-9);
+        var platform=new World(128,100); for(int x=20;x<40;x++) platform.set(x,80,Material.WOOD);
+        p=PlayerSnapshot.standing(30,80);
+        for(int i=0;i<60;i++) p=PlayerMovement.tick(platform,p,1,false,true);
+        assertFalse(p.grounded()); assertTrue(p.y()>80);
+        var ceiling=floor(); for(int x=20;x<100;x++) ceiling.set(x,60,Material.WOOD);
+        p=PlayerSnapshot.standing(30,80); for(int i=0;i<15;i++) p=PlayerMovement.tick(ceiling,p,1,false,true);
+        boolean touched=false;
+        for(int i=0;i<40;i++) { p=PlayerMovement.tick(ceiling,p,1,i==0,true); if(p.y()==79 && p.velocityY()==0) touched=true; }
+        assertTrue(touched);
+    }
     private World floor() {
         var w = new World(128, 100);
         for (int x = 0; x < w.width(); x++) w.set(x, 80, Material.WOOD);

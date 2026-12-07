@@ -48,12 +48,16 @@ public final class PlayerMovement {
     }
 
     public static PlayerSnapshot tick(World world, PlayerSnapshot p, int direction, boolean jump) {
+        return tick(world, p, direction, jump, false);
+    }
+
+    public static PlayerSnapshot tick(World world, PlayerSnapshot p, int direction, boolean jump, boolean runRequested) {
         direction = Integer.compare(direction, 0);
         if (!PlayerPlacement.canPlace(world, p.x(), p.y()))
             return new PlayerSnapshot(p.x(), p.y(), p.facing(), p.posture(), p.lifecycle(), 0, 0, false, true);
         boolean onGround = p.velocityY() >= 0 && grounded(world, p.x(), p.y());
         var facing = direction < 0 ? PlayerSnapshot.Facing.LEFT : direction > 0 ? PlayerSnapshot.Facing.RIGHT : p.facing();
-        double target = direction * CONFIG.walkSpeed();
+        double target = targetSpeed(direction, runRequested);
         double acceleration = onGround ? CONFIG.acceleration() : CONFIG.airAcceleration();
         double vx = p.velocityX();
         double remaining = DT;
@@ -63,7 +67,7 @@ public final class PlayerMovement {
             remaining -= brakingTime;
             if (brakingTime < DT) vx = 0;
         }
-        double rate = direction == 0 ? CONFIG.deceleration() : acceleration;
+        double rate = direction == 0 || vx * direction > Math.abs(target) ? CONFIG.deceleration() : acceleration;
         vx += Math.max(-rate * remaining, Math.min(rate * remaining, target - vx));
         double vy = p.velocityY();
         boolean jumping = jump && onGround && p.lifecycle() == PlayerSnapshot.Lifecycle.ACTIVE;
@@ -92,5 +96,9 @@ public final class PlayerMovement {
         boolean supported = nextVy >= 0 && grounded(world, x, y);
         if (supported) nextVy = 0;
         return new PlayerSnapshot(x, y, facing, p.posture(), p.lifecycle(), vx, nextVy, supported, false);
+    }
+
+    public static double targetSpeed(int direction, boolean runRequested) {
+        return Integer.compare(direction, 0) * (runRequested ? CONFIG.runSpeed() : CONFIG.walkSpeed());
     }
 }

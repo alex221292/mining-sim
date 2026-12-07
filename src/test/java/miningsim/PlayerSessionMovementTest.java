@@ -11,6 +11,35 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PlayerSessionMovementTest {
+    @Test void runModifierAndReset() throws Exception {
+        SwingUtilities.invokeAndWait(()-> {
+            for(int size:new int[]{4,8}) {
+                var s=new Main.Sandbox(false,size,(m,t)->true); var owner=s.fixedSession();
+                for(int x=0;x<100;x++) owner.world().set(x,80,Material.WOOD);
+                owner.spawnPlayer(30,80); s.changeMode(miningsim.app.InteractionMode.EDIT); s.modeToolbar().gameModeButton().doClick();
+                press(s,KeyEvent.VK_SHIFT); press(s,KeyEvent.VK_SHIFT); owner.tick();
+                assertTrue(owner.runRequested()); assertEquals(0,owner.player().velocityX());
+                press(s,KeyEvent.VK_D); owner.tick(); assertEquals(35,owner.playerTargetSpeed());
+                press(s,KeyEvent.VK_A); owner.tick(); assertEquals(0,owner.playerTargetSpeed());
+                release(s,KeyEvent.VK_A); release(s,KeyEvent.VK_SHIFT); owner.tick(); assertEquals(20,owner.playerTargetSpeed());
+                press(s,KeyEvent.VK_SHIFT); owner.tick(); assertTrue(owner.runRequested());
+                for(var l:s.getFocusListeners()) l.focusLost(new FocusEvent(s,FocusEvent.FOCUS_LOST));
+                press(s,KeyEvent.VK_SHIFT); press(s,KeyEvent.VK_D); owner.tick();
+                assertFalse(owner.runRequested()); assertEquals(0,owner.playerTargetSpeed());
+                release(s,KeyEvent.VK_SHIFT); release(s,KeyEvent.VK_D);
+                press(s,KeyEvent.VK_D); press(s,KeyEvent.VK_SHIFT); owner.tick(); assertTrue(owner.runRequested());
+                s.modeToolbar().pauseButton().doClick(); press(s,KeyEvent.VK_SHIFT); press(s,KeyEvent.VK_N);
+                assertFalse(owner.runRequested()); assertEquals(0,owner.playerTargetSpeed());
+                s.modeToolbar().pauseButton().doClick(); press(s,KeyEvent.VK_SHIFT); owner.tick(); assertFalse(owner.runRequested());
+                release(s,KeyEvent.VK_SHIFT); release(s,KeyEvent.VK_D);
+                press(s,KeyEvent.VK_SHIFT); owner.tick(); assertTrue(owner.runRequested());
+                s.modeToolbar().gameModeButton().doClick(); assertFalse(owner.runRequested());
+                s.modeToolbar().gameModeButton().doClick(); press(s,KeyEvent.VK_SHIFT); owner.tick(); assertFalse(owner.runRequested());
+                release(s,KeyEvent.VK_SHIFT); press(s,KeyEvent.VK_SHIFT); owner.tick(); assertTrue(owner.runRequested());
+                owner.removePlayer(); assertFalse(owner.runRequested());
+            }
+        });
+    }
     @Test void modeInputAndGravity() {
         for(int size:new int[]{4,8}) {
             var s=new FixedBlockSession(new World(80,80,World.Mode.BEDROCK_ENABLED),1,size);

@@ -22,7 +22,7 @@ public final class FixedBlockSession {
     private miningsim.player.PlayerSnapshot player;
     public enum GameMode { SANDBOX, PLAYER }
     private GameMode gameMode = GameMode.SANDBOX;
-    private boolean inputLeft, inputRight, jumpRequested;
+    private boolean inputLeft, inputRight, jumpRequested, runRequested;
     public enum PlayerSpawnResult { SPAWNED, ALREADY_PRESENT, INVALID_POSITION }
     /** Owner-thread administrative operation; no simulation tick or world mutation. */
     public PlayerSpawnResult spawnPlayer(double x, double y) {
@@ -41,11 +41,16 @@ public final class FixedBlockSession {
         if (mode == GameMode.PLAYER && player == null) return false;
         clearPlayerInput(); gameMode=mode; return true;
     }
-    public void clearPlayerInput() { inputLeft=false; inputRight=false; jumpRequested=false; }
+    public void clearPlayerInput() { inputLeft=false; inputRight=false; jumpRequested=false; runRequested=false; }
     public void playerInput(boolean left, boolean right, boolean jump) {
-        if (gameMode != GameMode.PLAYER || player == null) return;
-        inputLeft=left; inputRight=right; jumpRequested |= jump;
+        playerInput(left,right,jump,false);
     }
+    public void playerInput(boolean left, boolean right, boolean jump, boolean run) {
+        if (gameMode != GameMode.PLAYER || player == null) return;
+        inputLeft=left; inputRight=right; jumpRequested |= jump; runRequested=run;
+    }
+    public boolean runRequested() { return runRequested; }
+    public double playerTargetSpeed() { return miningsim.player.PlayerMovement.targetSpeed((inputRight?1:0)-(inputLeft?1:0),runRequested); }
     public FixedBlockSession(World world,long seed) { this(world,seed,FixedBlockWorld.DEFAULT_BLOCK_SIZE); }
     public FixedBlockSession(World world,long seed,int rockBlockSizeCells) { this(world,seed,rockBlockSizeCells,new Inventory(InventoryCapacity.unlimitedCapacity(),miningsim.item.BuiltInItemCatalog.registry())); }
     public FixedBlockSession(World world,long seed,int rockBlockSizeCells,Inventory inventory) { this(world,seed,rockBlockSizeCells,inventory,1); }
@@ -88,7 +93,7 @@ public final class FixedBlockSession {
     public boolean hasPendingCommands() { return !commands.isEmpty(); }
     public void tick() {
         applyCommands(); blocks.step(); mining.tick(); collectionController.tick(); dumpController.tick(); simulation.step(); cellularTicks++;
-        if (player!=null) player=miningsim.player.PlayerMovement.tick(world,player,(inputRight?1:0)-(inputLeft?1:0),jumpRequested);
+        if (player!=null) player=miningsim.player.PlayerMovement.tick(world,player,(inputRight?1:0)-(inputLeft?1:0),jumpRequested,runRequested);
         jumpRequested=false;
     }
     /** Rasterize a stroke segment in grid coordinates; points outside the world are ignored. */
