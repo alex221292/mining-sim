@@ -1,6 +1,8 @@
 # M7.3b Crouching & Dynamic Player Collider
 
-**IMPLEMENTED / PENDING MANUAL ACCEPTANCE.** M7.3a was accepted by the user, 10/10 PASS (8/8 at 4×4, 2/2 at 8×8). M7.3c swimming remains roadmap.
+**ACCEPTED.** User manual acceptance: 8/8 PASS, 0 FAIL. The 4×4 checks passed for crouching and geometry, speed and priorities, tunnel traversal, safe standing, collisions and step-up, jumping, and input cancellation and F3 (7/7). The 8×8 large-block tunnel check passed (1/1). There were no additional remarks. M7.3a was accepted 10/10 PASS (8/8 at 4×4, 2/2 at 8×8); together the stages passed 18/18, 0 FAIL.
+
+The accepted M7.3a and M7.3b are being integrated into main before M7.3c Swimming, the next stage, which is not implemented. M7.3 as a whole is not complete; repeated manual acceptance is not required.
 
 PLAYER controls: A/D move, Shift runs, held Ctrl crouches, Space jumps on a fresh press, P pauses/resumes and N single-steps while paused. Actual posture is independent of the requested modifier. Standing AABB is 6×18 cells, crouching 6×12, anchored at the centre of the feet. Spawn requires standing clearance. The existing axis sweeps, step-up (maximum two cells), world bounds and OVERLAP checks use the actual collider; AIR and WATER remain passable and exact contact is allowed. No world material is displaced.
 

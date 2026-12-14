@@ -1,6 +1,6 @@
 # Архитектура персонажа M7
 
-M7.2 и M7.2a **ACCEPTED — приняты**: первоначальная приёмка M7.2 — 102/104 PASS, все случаи повторной приёмки M7.2a пройдены, оба замечания по паузе в PLAYER закрыты. Калибровка и управление: [калибровка движения](m7-2a-movement-calibration_ru.md). [M7.3a бег](m7-3a-running_ru.md) принят (10/10); [M7.3b приседание](m7-3b-crouching_ru.md) реализовано и ожидает ручной приёмки; M7.3c остаётся в планах.
+M7.2 и M7.2a **ACCEPTED — приняты**: первоначальная приёмка M7.2 — 102/104 PASS, все случаи повторной приёмки M7.2a пройдены, оба замечания по паузе в PLAYER закрыты. Калибровка и управление: [калибровка движения](m7-2a-movement-calibration_ru.md). [M7.3a бег](m7-3a-running_ru.md) и [M7.3b приседание](m7-3b-crouching_ru.md) приняты (10/10 и 8/8 PASS, всего 18/18, 0 FAIL). Принято решение интегрировать оба этапа в main до следующего этапа M7.3c плавание, который ещё не реализован; M7.3 в целом не завершён.
 
 Roadmap: M7.1 Player Foundation; M7.2 Player Movement & Collision; M7.3 Advanced Locomotion; M7.4 Environmental Hazards; M7.5 Player Rendering & Camera; M7.6 Personal Inventory; M7.7 Player World Interaction; M7.8 Persistence & Integration. M8 — Equipment & Tool Usage; M9 — Construction & Mine Supports. Реализация и ограничения M7.2 описаны в [документе движения](m7-2-player-movement_ru.md); остальные будущие функции ниже пока только запланированы.
 

@@ -1,6 +1,6 @@
 # M7.3a Running
 
-**ACCEPTED.** User manual acceptance: 4×4 8/8 PASS, 8×8 2/2 PASS; total 10/10 PASS, 0 FAIL. M7.3b is implemented pending manual acceptance; M7.3c swimming remains roadmap.
+**ACCEPTED.** User manual acceptance: 4×4 8/8 PASS, 8×8 2/2 PASS; total 10/10 PASS, 0 FAIL. M7.3b is also accepted (8/8 PASS); both are being integrated into main before the next stage, M7.3c swimming, which is not implemented. M7.3 as a whole is not complete.
 
 In PLAYER, A/D walk, Shift+A/D run, Space jumps, P pauses/resumes and N advances one physical tick while paused. Shift alone does not move; A+D cancel. SANDBOX retains Shift+number material selection. The HUD shows the modifier; F3 shows run requested, signed target speed and actual velocity.
 
