@@ -16,7 +16,7 @@ Successful downward fixed-block movement checks its swept AABB against the curre
 
 ### M7.4b — Burial: accepted by the user
 
-Granular intersection of at least 50% immobilizes the player reversibly; CRUSHED takes priority. The world continues independently, with no material displacement. The user accepted the stage; manual case 6 was not performed and is covered headlessly. [Contract and acceptance](m7-4b-burial.md).
+Granular intersection of at least 50% immobilizes the player reversibly; CRUSHED takes priority. The world continues independently, with no material displacement. The user accepted the stage and manually checked BURIED → CRUSHED. [Contract and acceptance](m7-4b-burial.md).
 
 ### M7.4c — Integration: conditional
 
@@ -24,10 +24,10 @@ Create only if M7.4a/b review or acceptance identifies concrete cross-feature wo
 
 ## M7.5 — Player Rendering & Camera
 
-The following split is provisional; an approved specification may combine or reorder it.
+The approved camera stage precedes the new player appearance. Subsequent presentation and spawn scope remains provisional.
 
-- **M7.5a — Presentation:** replace or extend the temporary vector representation with agreed backend-independent player visual assets and rendering. Decide sprite source, states, scaling, anchor and a visual reference before BUILD. Presentation must not alter collider or physics. Verify poses, lifecycle display and camera scaling.
-- **M7.5b — Camera:** player-follow camera with the existing planned dead zone of 30% viewport width and 25% height; preserve SANDBOX free camera and shared world. Specify zoom, world edges, mode switches, spawn/removal and pause behavior. Verify both modes, resize and boundaries.
+- **M7.5a — Player Follow Camera:** implemented, awaiting user acceptance. [Contract](m7-5a-player-camera.md).
+- **M7.5b — Presentation:** proposed replacement or extension of the temporary vector representation; agree assets, states, scaling, anchor and visual reference before BUILD. Do not alter collider or physics.
 - **M7.5c — Spawn and presentation integration, if needed:** procedural surface auto-spawn is planned in M7 architecture; safe-location criteria, failure handling and timing require agreement. Avoid assuming that world pre-simulation already exists. Integrate here only if separately approved.
 
 Dependencies: M7.4 state model informs presentation; rendering remains independent of simulation and backend. Manual visual reference is required for visible UI/design changes.

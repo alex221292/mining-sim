@@ -1,0 +1,9 @@
+# M7.5a — Player Follow Camera
+
+Implemented; user GUI acceptance pending. This stage precedes the new player appearance; the temporary vector silhouette, player physics and hazards are unchanged. GPU rendering, sprites and animation are not included.
+
+In PLAYER the current AABB center is tracked in world cells. A centered dead zone occupies 30% of viewport width and 25% of height; each axis moves only by the distance needed to reach the nearest boundary, including while paused, BURIED or CRUSHED. No smoothing, wall-clock timing, world-edge camera bounds or physics changes are introduced. A non-positive viewport postpones following. Mode entry applies following immediately, without a physics tick.
+
+SANDBOX retains arrow pan, cursor-anchored wheel zoom, R reset and resize center preservation. Entering PLAYER saves the free view and returning restores it. PLAYER ignores arrow pan; wheel zoom is followed by dead-zone correction, R restores default zoom and centers on the current AABB, and resize preserves the viewport center before correction. Removal restores the free view; replacement sessions do not restore an old session's saved view. Rendering does not advance physics or change the player or world.
+
+Focused headless tests (PlayerCameraTest, CameraTest, PlayerMovementTest, PlayerCrouchingTest, PlayerSwimmingTest, PlayerSessionMovementTest, PlayerToolbarStabilizationTest, BurialTest and CrushingTest) passed, as did `gradlew.bat test build`, with Corretto 25.0.5 and Gradle 9.2.1. No benchmark or agent GUI run. User acceptance should check 4×4 horizontal/vertical movement, crouch, zoom, reset, resize, modes, pause/step, hazards and removal/spawn; check 8×8 horizontal/vertical follow and return to SANDBOX. The user subsequently manually checked BURIED → CRUSHED; no count or block size was supplied. Earlier M7.4b acceptance notes describe its status at that earlier time.

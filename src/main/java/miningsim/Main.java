@@ -87,6 +87,7 @@ public final class Main {
         private Renderer renderer = new Java2DRenderer(world.width(), world.height());
         private final BlockDamageMasks damageMasks = new BlockDamageMasks();
         private final Camera2D camera = new Camera2D();
+        private final miningsim.app.PlayerCamera playerCamera = new miningsim.app.PlayerCamera(camera);
         private final Timer timer;
         private final java.util.function.BiPredicate<String,String> replacementConfirmation;
         private Material brush = Material.SAND;
@@ -174,6 +175,9 @@ public final class Main {
             if(target!=null) target.enqueue(()-> { target.mining().stop(); target.collectionController().stop(); target.dumpController().stop(); target.blocks().releaseStroke(); });
         }
         private boolean playerMode() { return fixed!=null && fixed.gameMode()==FixedBlockSession.GameMode.PLAYER; }
+        private void updatePlayerCamera() {
+            playerCamera.update(fixed, playerMode(), fixed==null?null:fixed.player(), getWidth(), getHeight());
+        }
         private void sendPlayerInput(boolean jump) {
             var target=fixed;
             if(target==null || !playerMode() || control.paused()) return;
@@ -200,6 +204,7 @@ public final class Main {
             var next=playerMode()?FixedBlockSession.GameMode.SANDBOX:FixedBlockSession.GameMode.PLAYER;
             target.enqueue(()->target.setGameMode(next));
             fixedTickOwner.tick(target::applyCommandsAtSaveBarrier);
+            panLeft=panRight=panUp=panDown=false; updatePlayerCamera();
             syncModeToolbar(); requestFocusInWindow(); repaint();
         }
         private void togglePause() {
@@ -225,6 +230,7 @@ public final class Main {
             endInteraction(); interactionMode=next; syncModeToolbar(); repaint();
         }
         private void syncModeToolbar() {
+            updatePlayerCamera();
             modeToolbar.showMode(interactionMode, fixed!=null);
             modeToolbar.modalState(inventoryOverlay!=null && !catalogOpen, catalogOpen, fixed!=null);
             modeToolbar.playerState(spawningPlayer, fixed!=null && fixed.player()!=null, fixed!=null && inventoryOverlay==null);
@@ -316,6 +322,7 @@ public final class Main {
                     int width=getWidth(), height=getHeight();
                     camera.resizeViewport(viewportWidth,viewportHeight,width,height);
                     viewportWidth=width; viewportHeight=height;
+                    updatePlayerCamera();
                     if(pointerVisible) {
                         hoverX=(int)Math.floor(camera.screenToWorldX(pointerX));
                         hoverY=(int)Math.floor(camera.screenToWorldY(pointerY));
@@ -364,6 +371,7 @@ public final class Main {
                     if(inventoryOverlay!=null) return;
                     requestFocusInWindow();
                     camera.zoomAt(camera.zoom() * Math.pow(1.2, -e.getPreciseWheelRotation()), e.getX(), e.getY());
+                    updatePlayerCamera();
                     pointer(e);
                     if(left && pointerVisible && interactionMode==miningsim.app.InteractionMode.COLLECT) selectCollection(true,hoverX,hoverY);
                     if(left && pointerVisible && interactionMode==miningsim.app.InteractionMode.DUMP) selectDump(true,hoverX,hoverY);
@@ -415,7 +423,7 @@ public final class Main {
                             if(playerMode()) { if(!playerSpace && !blockedPlayerSpace) { playerSpace=true; if(!control.paused()) sendPlayerInput(true); } }
                             else togglePause();
                         }
-                        case KeyEvent.VK_N -> { if (control.singleStep()) { ticks++; if(interactionMode==miningsim.app.InteractionMode.DUMP) publishDumpSummary(); } }
+                        case KeyEvent.VK_N -> { if (control.singleStep()) { ticks++; updatePlayerCamera(); if(interactionMode==miningsim.app.InteractionMode.DUMP) publishDumpSummary(); } }
                         case KeyEvent.VK_F1 -> changeMode(miningsim.app.InteractionMode.EDIT);
                         case KeyEvent.VK_F2, KeyEvent.VK_M -> changeMode(miningsim.app.InteractionMode.MINING);
                         case KeyEvent.VK_F5, KeyEvent.VK_G -> changeMode(miningsim.app.InteractionMode.COLLECT);
@@ -429,11 +437,11 @@ public final class Main {
                         case KeyEvent.VK_F7 -> switchRockBlockSize();
                         case KeyEvent.VK_F8 -> generateWorld();
                         case KeyEvent.VK_F9 -> { oreOverlay=(oreOverlay+1)%5; repaint(); }
-                        case KeyEvent.VK_LEFT -> panLeft = true;
-                        case KeyEvent.VK_RIGHT -> panRight = true;
-                        case KeyEvent.VK_UP -> panUp = true;
-                        case KeyEvent.VK_DOWN -> panDown = true;
-                        case KeyEvent.VK_R -> camera.reset();
+                        case KeyEvent.VK_LEFT -> { if(!playerMode()) panLeft = true; }
+                        case KeyEvent.VK_RIGHT -> { if(!playerMode()) panRight = true; }
+                        case KeyEvent.VK_UP -> { if(!playerMode()) panUp = true; }
+                        case KeyEvent.VK_DOWN -> { if(!playerMode()) panDown = true; }
+                        case KeyEvent.VK_R -> { playerCamera.reset(fixed==null?null:fixed.player(),getWidth(),getHeight()); repaint(); }
                         default -> { }
                     }
                 }
@@ -518,7 +526,7 @@ public final class Main {
             var target=fixed; if(target==null || inventoryOverlay!=null) return;
             endInteraction(); target.enqueue(target::removePlayer);
             fixedTickOwner.tick(target::applyCommandsAtSaveBarrier);
-            spawningPlayer=false; playerMessage="Player removed"; syncModeToolbar(); requestFocusInWindow(); repaint();
+            updatePlayerCamera(); spawningPlayer=false; playerMessage="Player removed"; syncModeToolbar(); requestFocusInWindow(); repaint();
         }
 
         private void showOverlay(boolean catalog) {
@@ -762,7 +770,7 @@ public final class Main {
             long now = System.nanoTime();
             double secondsElapsed = Math.min((now - previous) / 1_000_000_000.0, 0.1);
             double panDistance = 400 * secondsElapsed / camera.zoom();
-            camera.pan(((panRight ? 1 : 0) - (panLeft ? 1 : 0)) * panDistance,
+            if(!playerMode()) camera.pan(((panRight ? 1 : 0) - (panLeft ? 1 : 0)) * panDistance,
                     ((panDown ? 1 : 0) - (panUp ? 1 : 0)) * panDistance);
             if(pointerVisible) {
                 int oldX=hoverX,oldY=hoverY;
@@ -776,8 +784,10 @@ public final class Main {
             boolean advanced=false;
             while (accumulator >= TICK) {
                 if (control.tick()) { ticks++; advanced=true; }
+                updatePlayerCamera();
                 accumulator -= TICK;
             }
+            updatePlayerCamera();
             if(advanced && interactionMode==miningsim.app.InteractionMode.DUMP) publishDumpSummary();
             if (now - statsStart >= 1_000_000_000L) {
                 double seconds = (now - statsStart) / 1_000_000_000.0;
