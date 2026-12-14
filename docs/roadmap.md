@@ -4,7 +4,7 @@
 
 This document is a planning draft, not an authorization to implement any milestone. Milestone and submilestone boundaries below are proposals unless already accepted; architecture, scope, acceptance and order must be agreed with the user before each BUILD session. Near-term details are more concrete than M8/M9. The current user request, actual code and tests, `PROJECT.md` and the applicable approved specification take precedence over this roadmap. Preserve established behavior unless an approved task explicitly changes it.
 
-M1–M6.4 and M7.1–M7.3 are complete and accepted; M7.3 passed 27/27 manual checks. M7.4a Crushing was implemented in local commit `be416c0` and the user confirmed the checks passed in this session; it has not been pushed. Some earlier milestone documents still say manual acceptance is pending and should be reconciled in a separate approved documentation update. Do not infer a detailed acceptance count.
+M1–M6.4 and M7.1–M7.3 are complete and accepted; M7.3 passed 27/27 manual checks. M7.4a Crushing and M7.4b Burial are accepted by the user. Some earlier milestone documents still say M7.4a manual acceptance is pending and should be reconciled in a separate approved documentation update. Do not infer a detailed acceptance count.
 
 General workflow: architecture discussion and a specific BUILD specification precede implementation; each new stage starts on a new ordinary branch from the agreed base. BUILD performs approved headless verification and creates a local commit before user manual acceptance; acceptance fixes are separate commits on that branch. Only the user performs GUI acceptance. Merge and push require explicit user permission. See `AGENTS.md` for authoritative instructions. For mechanics dependent on block size, manual checks cover 4×4 and 8×8, primarily 4×4 with representative 8×8 cases; automated coverage is not reduced.
 
@@ -55,6 +55,19 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 - **M7.8a — Format and ownership design:** decide the current format version and player section, permanent vs derived state, absent player, both inventories, globally unique item IDs, allocator and validation. Existing design proposes MSIM v8; that number is provisional until the persistence specification. Revisit persistence of hazard state and first-event diagnostics explicitly.
 - **M7.8b — Save/load:** implement the approved format with validation, integrity checks, atomic writes, safe rejection and no extra physics tick when restoring derived state. Pre-Alpha compatibility is best effort; preserve existing compatibility where it does not impede the work.
 - **M7.8c — Integration:** test round trips, malformed/unsupported data, invariants, both block sizes, modes, player lifecycle and inventory ownership; user verifies representative save/load scenarios. Player saving is currently refused until this work is implemented.
+
+## GPU Rendering & Visual Effects — after M7.8, before M8
+
+The user agreed to place a separate graphics stage here; its milestone designation and individual BUILD specifications remain to be agreed. M7.5 covers player presentation and camera, not migration of the entire renderer. The following slices are a provisional sequence, not approved implementation details:
+
+- **Audit and design:** establish the renderer/simulation boundary, compare backend options, agree visual references and measurement methodology. LWJGL + OpenGL is a candidate, not a final selection. Decide whether Java2D remains a full alternative backend or only a diagnostic one.
+- **GPU foundation:** introduce the agreed window/context and GPU world display, retaining CPU simulation and a way to compare with Java2D.
+- **Batching and texture atlas:** render blocks, materials, player and other visible elements efficiently using the agreed assets and data transfer approach.
+- **Shaders and lighting:** add an agreed minimal set of visual effects, such as lighting and darkening. Gameplay lighting and visibility rules remain independent of GPU implementation.
+- **Visual polish:** water, fog, particles and other effects only as separately agreed, with visual references; examples are not a commitment to implement all of them.
+- **Integration and performance:** verify representative scenes, dense workloads and both block sizes; measure FPS/rendering and simulation tick cost separately, documenting methodology and limitations.
+
+Simulation and authoritative gameplay remain headless and backend-independent; rendering and shaders do not advance physics or mutate game state. Confirm scope, acceptance and dependencies before each BUILD; this roadmap does not authorize implementation.
 
 ## M8 — Equipment & Tool Usage
 
