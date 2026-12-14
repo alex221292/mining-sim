@@ -100,7 +100,7 @@ class PlayerFoundationTest {
             for(int i=0;i<100;i++) { s.tick(); reference.tick(); }
             assertTrue(s.blocks().blocks().getFirst().y()>60, s.blocks().blocks().toString());
             assertEquals(reference.blocks().blocks().getFirst().y(),s.blocks().blocks().getFirst().y());
-            assertTrue(s.player().y()>60); // M7.2 adds gravity; it still does not support blocks.
+            assertEquals(PlayerSnapshot.Lifecycle.CRUSHED,s.player().lifecycle()); // M7.4a: the block still ignores the player.
         }
     }
 }

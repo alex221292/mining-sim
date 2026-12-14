@@ -6,7 +6,7 @@ public record PlayerSnapshot(double x, double y, Facing facing, Posture posture,
     public static final double WIDTH = 6, STANDING_HEIGHT = 18, CROUCHING_HEIGHT = 12;
     public enum Facing { LEFT, RIGHT }
     public enum Posture { STANDING, CROUCHING }
-    public enum Lifecycle { ACTIVE }
+    public enum Lifecycle { ACTIVE, CRUSHED }
     public enum LocomotionMode { NORMAL, SWIMMING }
 
     public PlayerSnapshot {

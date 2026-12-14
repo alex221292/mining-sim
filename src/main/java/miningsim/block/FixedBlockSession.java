@@ -20,6 +20,10 @@ public final class FixedBlockSession {
     private final ArrayDeque<Runnable> commands=new ArrayDeque<>();
     private long cellularTicks;
     private miningsim.player.PlayerSnapshot player;
+    /** First crushing move, in cells; tick is one-based and counts physical session ticks. */
+    public record Crushing(long blockId, int oldX, int oldY, int newX, int newY, int size, long tick) { }
+    private Crushing crushing;
+    public Crushing crushing() { return crushing; }
     private double playerImmersion;
     public enum GameMode { SANDBOX, PLAYER }
     private GameMode gameMode = GameMode.SANDBOX;
@@ -35,7 +39,7 @@ public final class FixedBlockSession {
         playerImmersion=miningsim.player.PlayerImmersion.calculate(world,x,y,initial.posture());
         return PlayerSpawnResult.SPAWNED;
     }
-    public void removePlayer() { player=null; gameMode=GameMode.SANDBOX; clearPlayerInput(); }
+    public void removePlayer() { player=null; crushing=null; gameMode=GameMode.SANDBOX; clearPlayerInput(); }
     public miningsim.player.PlayerSnapshot player() { return player; }
     public GameMode gameMode() { return gameMode; }
     public boolean setGameMode(GameMode mode) {
@@ -54,7 +58,7 @@ public final class FixedBlockSession {
         playerInput(left,right,false,false,jump,run,crouch);
     }
     public void playerInput(boolean left, boolean right, boolean up, boolean down, boolean jump, boolean run, boolean crouch) {
-        if (gameMode != GameMode.PLAYER || player == null) return;
+        if (gameMode != GameMode.PLAYER || player == null || player.lifecycle() == miningsim.player.PlayerSnapshot.Lifecycle.CRUSHED) return;
         inputLeft=left; inputRight=right; inputUp=up; inputDown=down;
         jumpRequested |= jump && player.locomotionMode() != miningsim.player.PlayerSnapshot.LocomotionMode.SWIMMING;
         runRequested=run; crouchRequested=crouch;
@@ -107,12 +111,21 @@ public final class FixedBlockSession {
     }
     public boolean hasPendingCommands() { return !commands.isEmpty(); }
     public void tick() {
-        applyCommands(); blocks.step(); mining.tick(); collectionController.tick(); dumpController.tick(); simulation.step(); cellularTicks++;
+        applyCommands(); blocks.step(this::onBlockMoved); mining.tick(); collectionController.tick(); dumpController.tick(); simulation.step(); cellularTicks++;
         if (player!=null) {
             player=miningsim.player.PlayerMovement.tick(world,player,playerDirectionX(),playerDirectionY(),jumpRequested,runRequested,crouchRequested);
             playerImmersion=miningsim.player.PlayerImmersion.calculate(world,player.x(),player.y(),player.posture());
         }
         jumpRequested=false;
+    }
+    private void onBlockMoved(long id, int oldX, int oldY, int newX, int newY, int size) {
+        var p=player;
+        if (p==null || p.lifecycle()!=miningsim.player.PlayerSnapshot.Lifecycle.ACTIVE) return;
+        if (oldX < p.maxX() && p.minX() < oldX+size && oldY < p.maxY() && p.minY() < newY+size) {
+            crushing=new Crushing(id,oldX,oldY,newX,newY,size,cellularTicks+1);
+            player=new miningsim.player.PlayerSnapshot(p.x(),p.y(),p.facing(),p.posture(),miningsim.player.PlayerSnapshot.Lifecycle.CRUSHED,0,0,false,p.overlap(),p.locomotionMode());
+            clearPlayerInput();
+        }
     }
     /** Rasterize a stroke segment in grid coordinates; points outside the world are ignored. */
     public void blockStroke(int x0,int y0,int x1,int y1,boolean erase) {

@@ -62,6 +62,9 @@ public final class PlayerMovement {
     }
 
     public static PlayerSnapshot tick(World world, PlayerSnapshot p, int direction, int vertical, boolean jump, boolean runRequested, boolean crouchRequested) {
+        if (p.lifecycle() == PlayerSnapshot.Lifecycle.CRUSHED)
+            return new PlayerSnapshot(p.x(), p.y(), p.facing(), p.posture(), p.lifecycle(), 0, 0, false,
+                    !PlayerPlacement.canPlace(world, p.x(), p.y(), p.posture()), p.locomotionMode());
         direction = Integer.compare(direction, 0);
         vertical = Integer.compare(vertical, 0);
         if (!PlayerPlacement.canPlace(world, p.x(), p.y(), p.posture()))

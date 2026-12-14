@@ -37,6 +37,10 @@ public final class FixedBlockWorld {
     private static final int[][] GRANULAR_RIGHT_FIRST={{1,0},{-1,0},{0,1},{0,-1}};
     public enum State { STATIC, FALLING }
     public enum MoveResult { MOVED, SUPPORTED, OBSTRUCTED }
+    /** Called after a successful move; coordinates and size are in world cells, Y down. */
+    @FunctionalInterface public interface MoveListener {
+        void moved(long id, int oldX, int oldY, int newX, int newY, int size);
+    }
     public enum Reason { NONE, PINNED, WAITING_FOR_FALL, SUPPORTED_BY_SOLID, BLOCKED_BY_STONE, WATER_DISPLACEMENT_BLOCKED, WATER_SEARCH_BUDGET_EXCEEDED, INVALID_OR_STALE_PLAN, GRANULAR_BUDGET, GRANULAR_NO_SPACE, GRANULAR_RADIUS_LIMIT, GRANULAR_SEARCH_LIMIT, GRANULAR_TICK_LIMIT, MIXED_WATER_GRANULAR }
     public record BlockDiagnostic(long id,Reason reason,int visits,int checks,int particles,int displacedSources,boolean cached,int stationaryTicks) { }
     public record TickDiagnostics(int waterAttempts,int moved,int maxVisits,int maxChecks) { }
@@ -600,7 +604,8 @@ public final class FixedBlockWorld {
         finally { hypotheticalRemoval=java.util.Set.of(); supportDiagnostics=old; for(int i=0;i<saved.length;i++) ordered.get(i).supportDistance=saved[i]; }
     }
     /** One block-cell down per fixed tick, with bounded atomic water displacement. */
-    public void step() {
+    public void step() { step(null); }
+    public void step(MoveListener listener) {
         long start=System.nanoTime(); waterAttempts=moved=maxVisits=maxChecks=0;
         granularAttempts=granularMoved=granularParticles=granularBudgetFailures=granularSpaceFailures=granularLimitFailures=granularMixedFailures=granularVisits=granularChecks=0;
         var ordered=new ArrayList<>(byCell.values()); ordered.sort(Comparator.<Entry>comparingInt(e->e.y).reversed().thenComparingLong(e->e.id));
@@ -621,8 +626,9 @@ public final class FixedBlockWorld {
             if(e.state==State.STATIC && !hasSolidObstacle(e.x,nextY) && e.unsupportedTicks<FALL_DELAY_TICKS) {
                 e.unsupportedTicks++; e.stationaryTicks=0; e.reason=Reason.WAITING_FOR_FALL; e.visits=e.checks=0; continue;
             }
+            int oldX=e.x, oldY=e.y;
             var result=move(e,nextY);
-            if(result==MoveResult.MOVED) { moved++; e.unsupportedTicks=0; e.stationaryTicks=0; e.movedThisTick=true; e.recheckingGranular=false; }
+            if(result==MoveResult.MOVED) { moved++; e.unsupportedTicks=0; e.stationaryTicks=0; e.movedThisTick=true; e.recheckingGranular=false; if(listener!=null) listener.moved(e.id,oldX,oldY,e.x,e.y,rockBlockSizeCells); }
             if(result==MoveResult.OBSTRUCTED) { obstructed++; if(granularSupport(e)) { e.state=State.STATIC; e.unsupportedTicks=0; e.recheckingGranular=false; stabilized=true; } }
             else if(result==MoveResult.SUPPORTED) { e.state=State.STATIC; e.unsupportedTicks=0; e.recheckingGranular=false; }
         }

@@ -857,6 +857,8 @@ public final class Main {
                 if(player!=null) {
                     g.drawString(String.format(Locale.ROOT,"Mode: %s | Immersion: %.1f%% | Input: %d %d | Target speed: %.2f",player.locomotionMode(),fixed.playerImmersion()*100,fixed.playerDirectionX(),fixed.playerDirectionY(),fixed.playerTargetSpeed()),8,445);
                     g.drawString(String.format(Locale.ROOT,"Run: %s | Crouch requested: %s | Collider: %.0f x %.0f | Stand blocked: %s",fixed.runRequested(),fixed.crouchRequested(),miningsim.player.PlayerSnapshot.WIDTH,player.height(),fixed.standBlocked()),8,460);
+                    var crushing=fixed.crushing();
+                    if(crushing!=null) g.drawString(String.format(Locale.ROOT,"CRUSHED: #%d (%d,%d)->(%d,%d) size %d tick %d",crushing.blockId(),crushing.oldX(),crushing.oldY(),crushing.newX(),crushing.newY(),crushing.size(),crushing.tick()),8,475);
                 }
                 if(world.contains(hoverX,hoverY) && world.get(hoverX,hoverY).isGrit()) {
                     var material=world.get(hoverX,hoverY);

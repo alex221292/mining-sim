@@ -1,5 +1,7 @@
 # Mining Sim — Project Specification
 
+**M7.4a Crushing implemented; manual acceptance pending.** Successful falling block sweeps irreversibly crush the intersected player without affecting block or material physics. See [contract and verification](docs/m7-4a-crushing.md).
+
 **M7.3 Advanced Locomotion: COMPLETE / ACCEPTED.** User manual acceptance: M7.3a Running 10/10 PASS (4×4: 8/8, 8×8: 2/2); M7.3b Crouching 8/8 PASS (4×4: 7/7, 8×8: 1/1); [M7.3c Swimming](docs/m7-3c-swimming.md) 9/9 PASS (4×4: 8/8, 8×8: 1/1). Total: 27/27 PASS, 0 FAIL. The next stage is M7.4 Environmental Hazards. [M7.3b details](docs/m7-3b-crouching.md).
 
 **M7.2 / M7.2a are ACCEPTED.** Initial M7.2 acceptance was 102/104 PASS: 51/52 for each block size; both pause-control issues in PLAYER were closed in M7.2a. The user passed all reacceptance cases and positively assessed jump visuals. P pauses in both modes, Space pauses in SANDBOX and jumps in PLAYER, and the toolbar Pause/Resume works. The calibrated 5-cell jump reaches 4.99829 cells in headless tests, with 35 ticks of flight at 60 TPS; a 4×4 block can be mounted, an 8×8 block cannot be mounted by an ordinary jump. See [acceptance and details](docs/m7-2a-movement-calibration.md) and [M7 roadmap](docs/m7-player-architecture.md). M8 and M9 remain unimplemented.
