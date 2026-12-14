@@ -14,12 +14,9 @@ General workflow: architecture discussion and a specific BUILD specification pre
 
 Successful downward fixed-block movement checks its swept AABB against the current player AABB; positive intersection causes irreversible `CRUSHED`, while touching does not. The first event is retained, player movement and input stop, and world simulation continues independently. Other solid overlaps remain `OVERLAP`. Details: [Crushing](m7-4a-crushing.md). Health, death and respawn are not implemented.
 
-### M7.4b — Burial: design required
+### M7.4b — Burial: implemented, manual acceptance pending
 
-- **Goal:** define and implement a gameplay-oriented response to burial by granular materials without making the player a material obstacle or losing matter.
-- **Dependencies:** accepted locomotion, cellular simulation and M7.4a. Define tick ordering relative to cellular movement and player update.
-- **Decisions before BUILD:** which materials count; collider sampling and threshold; state transitions, movement/input restrictions and possible escape; priority and interaction with `OVERLAP` and `CRUSHED`; diagnostics, reset and save behavior. No burial threshold, recovery or health/death rule is approved here.
-- **Acceptance to specify:** deterministic headless scenarios, material and ore conservation, transitions and overlap priority, pause/single-step, both block sizes and user GUI checks.
+Granular intersection of at least 50% immobilizes the player reversibly; CRUSHED takes priority. The world continues independently, with no material displacement. [Contract](m7-4b-burial.md); user acceptance remains outstanding.
 
 ### M7.4c — Integration: conditional
 

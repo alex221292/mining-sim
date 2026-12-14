@@ -1,5 +1,7 @@
 # Mining Sim — Project Specification
 
+**M7.4b Burial implemented; manual acceptance pending.** Granular intersection of at least 50% reversibly immobilizes the player; CRUSHED has priority. [Contract](docs/m7-4b-burial.md).
+
 **M7.4a Crushing implemented; manual acceptance pending.** Successful falling block sweeps irreversibly crush the intersected player without affecting block or material physics. See [contract and verification](docs/m7-4a-crushing.md).
 
 **M7.3 Advanced Locomotion: COMPLETE / ACCEPTED.** User manual acceptance: M7.3a Running 10/10 PASS (4×4: 8/8, 8×8: 2/2); M7.3b Crouching 8/8 PASS (4×4: 7/7, 8×8: 1/1); [M7.3c Swimming](docs/m7-3c-swimming.md) 9/9 PASS (4×4: 8/8, 8×8: 1/1). Total: 27/27 PASS, 0 FAIL. The next stage is M7.4 Environmental Hazards. [M7.3b details](docs/m7-3b-crouching.md).

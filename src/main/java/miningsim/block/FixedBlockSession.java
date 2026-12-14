@@ -25,6 +25,8 @@ public final class FixedBlockSession {
     private Crushing crushing;
     public Crushing crushing() { return crushing; }
     private double playerImmersion;
+    private double playerBurial;
+    public double playerBurial() { return playerBurial; }
     public enum GameMode { SANDBOX, PLAYER }
     private GameMode gameMode = GameMode.SANDBOX;
     private boolean inputLeft, inputRight, inputUp, inputDown, jumpRequested, runRequested, crouchRequested;
@@ -37,9 +39,10 @@ public final class FixedBlockSession {
         player=new miningsim.player.PlayerSnapshot(x,y,initial.facing(),initial.posture(),initial.lifecycle(),0,0,
                 miningsim.player.PlayerMovement.grounded(world,x,y),false);
         playerImmersion=miningsim.player.PlayerImmersion.calculate(world,x,y,initial.posture());
+        playerBurial=miningsim.player.PlayerBurial.calculate(world,x,y,initial.posture());
         return PlayerSpawnResult.SPAWNED;
     }
-    public void removePlayer() { player=null; crushing=null; gameMode=GameMode.SANDBOX; clearPlayerInput(); }
+    public void removePlayer() { player=null; crushing=null; playerBurial=0; gameMode=GameMode.SANDBOX; clearPlayerInput(); }
     public miningsim.player.PlayerSnapshot player() { return player; }
     public GameMode gameMode() { return gameMode; }
     public boolean setGameMode(GameMode mode) {
@@ -58,7 +61,7 @@ public final class FixedBlockSession {
         playerInput(left,right,false,false,jump,run,crouch);
     }
     public void playerInput(boolean left, boolean right, boolean up, boolean down, boolean jump, boolean run, boolean crouch) {
-        if (gameMode != GameMode.PLAYER || player == null || player.lifecycle() == miningsim.player.PlayerSnapshot.Lifecycle.CRUSHED) return;
+        if (gameMode != GameMode.PLAYER || player == null || player.lifecycle() != miningsim.player.PlayerSnapshot.Lifecycle.ACTIVE) return;
         inputLeft=left; inputRight=right; inputUp=up; inputDown=down;
         jumpRequested |= jump && player.locomotionMode() != miningsim.player.PlayerSnapshot.LocomotionMode.SWIMMING;
         runRequested=run; crouchRequested=crouch;
@@ -113,6 +116,15 @@ public final class FixedBlockSession {
     public void tick() {
         applyCommands(); blocks.step(this::onBlockMoved); mining.tick(); collectionController.tick(); dumpController.tick(); simulation.step(); cellularTicks++;
         if (player!=null) {
+            playerBurial=miningsim.player.PlayerBurial.calculate(world,player.x(),player.y(),player.posture());
+            if (player.lifecycle()!=miningsim.player.PlayerSnapshot.Lifecycle.CRUSHED) {
+                var lifecycle=playerBurial>=miningsim.player.PlayerBurial.THRESHOLD ? miningsim.player.PlayerSnapshot.Lifecycle.BURIED : miningsim.player.PlayerSnapshot.Lifecycle.ACTIVE;
+                if (lifecycle!=player.lifecycle()) {
+                    var p=player;
+                    player=new miningsim.player.PlayerSnapshot(p.x(),p.y(),p.facing(),p.posture(),lifecycle,0,0,false,p.overlap(),p.locomotionMode());
+                    clearPlayerInput();
+                }
+            }
             player=miningsim.player.PlayerMovement.tick(world,player,playerDirectionX(),playerDirectionY(),jumpRequested,runRequested,crouchRequested);
             playerImmersion=miningsim.player.PlayerImmersion.calculate(world,player.x(),player.y(),player.posture());
         }
@@ -120,7 +132,7 @@ public final class FixedBlockSession {
     }
     private void onBlockMoved(long id, int oldX, int oldY, int newX, int newY, int size) {
         var p=player;
-        if (p==null || p.lifecycle()!=miningsim.player.PlayerSnapshot.Lifecycle.ACTIVE) return;
+        if (p==null || p.lifecycle()==miningsim.player.PlayerSnapshot.Lifecycle.CRUSHED) return;
         if (oldX < p.maxX() && p.minX() < oldX+size && oldY < p.maxY() && p.minY() < newY+size) {
             crushing=new Crushing(id,oldX,oldY,newX,newY,size,cellularTicks+1);
             player=new miningsim.player.PlayerSnapshot(p.x(),p.y(),p.facing(),p.posture(),miningsim.player.PlayerSnapshot.Lifecycle.CRUSHED,0,0,false,p.overlap(),p.locomotionMode());
