@@ -106,6 +106,7 @@ public final class Main {
         private boolean playerLeft, playerRight, playerSpace, playerRun, blockedPlayerRun, shiftDown;
         private boolean playerCrouch, blockedPlayerCrouch, ctrlDown;
         private boolean blockedPlayerLeft, blockedPlayerRight, blockedPlayerSpace;
+        private boolean playerUp, playerDown, blockedPlayerUp, blockedPlayerDown;
         private boolean pauseKeyDown;
         private String playerMessage="";
         private miningsim.app.InteractionMode interactionMode=miningsim.app.InteractionMode.EDIT;
@@ -176,14 +177,16 @@ public final class Main {
         private void sendPlayerInput(boolean jump) {
             var target=fixed;
             if(target==null || !playerMode() || control.paused()) return;
-            boolean l=playerLeft, r=playerRight, run=playerRun, crouch=playerCrouch;
-            target.enqueue(()->target.playerInput(l,r,jump,run,crouch));
+            boolean l=playerLeft, r=playerRight, u=playerUp, d=playerDown, run=playerRun, crouch=playerCrouch;
+            target.enqueue(()->target.playerInput(l,r,u,d,jump,run,crouch));
         }
         private void clearPlayerInput() {
             blockedPlayerLeft |= playerLeft; blockedPlayerRight |= playerRight; blockedPlayerSpace |= playerSpace;
+            blockedPlayerUp |= playerUp; blockedPlayerDown |= playerDown;
             blockedPlayerRun |= shiftDown;
             blockedPlayerCrouch |= ctrlDown;
             playerLeft=playerRight=playerSpace=playerRun=playerCrouch=false;
+            playerUp=playerDown=false;
             var target=fixed;
             if(target!=null) {
                 target.enqueue(target::clearPlayerInput);
@@ -405,6 +408,8 @@ public final class Main {
                         case KeyEvent.VK_P -> { if(!pauseKeyDown) { pauseKeyDown=true; togglePause(); } }
                         case KeyEvent.VK_A -> { if(playerMode() && !control.paused() && !playerLeft && !blockedPlayerLeft) { playerLeft=true; sendPlayerInput(false); } }
                         case KeyEvent.VK_D -> { if(playerMode() && !control.paused() && !playerRight && !blockedPlayerRight) { playerRight=true; sendPlayerInput(false); } }
+                        case KeyEvent.VK_W -> { if(playerMode() && !control.paused() && !playerUp && !blockedPlayerUp) { playerUp=true; sendPlayerInput(false); } }
+                        case KeyEvent.VK_S -> { if(playerMode() && !control.paused() && !playerDown && !blockedPlayerDown) { playerDown=true; sendPlayerInput(false); } }
                         case KeyEvent.VK_SHIFT -> { if(!shiftDown) { shiftDown=true; if(playerMode() && !control.paused() && !blockedPlayerRun) { playerRun=true; sendPlayerInput(false); } else blockedPlayerRun=true; } }
                         case KeyEvent.VK_SPACE -> {
                             if(playerMode()) { if(!playerSpace && !blockedPlayerSpace) { playerSpace=true; if(!control.paused()) sendPlayerInput(true); } }
@@ -437,6 +442,8 @@ public final class Main {
                         case KeyEvent.VK_P -> pauseKeyDown=false;
                         case KeyEvent.VK_A -> { playerLeft=false; blockedPlayerLeft=false; sendPlayerInput(false); }
                         case KeyEvent.VK_D -> { playerRight=false; blockedPlayerRight=false; sendPlayerInput(false); }
+                        case KeyEvent.VK_W -> { playerUp=false; blockedPlayerUp=false; sendPlayerInput(false); }
+                        case KeyEvent.VK_S -> { playerDown=false; blockedPlayerDown=false; sendPlayerInput(false); }
                         case KeyEvent.VK_SHIFT -> { shiftDown=false; playerRun=false; blockedPlayerRun=false; sendPlayerInput(false); }
                         case KeyEvent.VK_CONTROL -> { ctrlDown=false; playerCrouch=false; blockedPlayerCrouch=false; sendPlayerInput(false); }
                         case KeyEvent.VK_SPACE -> { playerSpace=false; blockedPlayerSpace=false; }
@@ -829,7 +836,7 @@ public final class Main {
             g.setStroke(new BasicStroke(1));
             g.fillRect(0, 0, Math.min(getWidth(), 790), diagnostics ? 475 : 110);
             g.setColor(Color.WHITE);
-            g.drawString(playerMode()?"PLAYER | A/D: move | Shift: run | Ctrl: crouch | Space: jump | toolbar: Pause / SANDBOX":"SANDBOX | 2 Water 3 Stone block 4 Wood 7/8/9 rock blocks | Shift+1/3/5/6/7/8/9 granular", 8, 16);
+            g.drawString(playerMode()?"PLAYER | A/D: move | W/S: swim | Shift: run | Ctrl: crouch | Space: jump | toolbar: Pause / SANDBOX":"SANDBOX | 2 Water 3 Stone block 4 Wood 7/8/9 rock blocks | Shift+1/3/5/6/7/8/9 granular", 8, 16);
             String runState=session!=null && session.blocked()?"BLOCKED":control.paused()?"PAUSED":session!=null && session.failure()!=null?"RETRYING":"RUNNING";
             String tool=toolLabel();
             g.drawString("Mode: "+interactionMode+" (F1/F2/F5/F6) | Tool: "+tool+" | Material: " + (interactionMode==miningsim.app.InteractionMode.DUMP?(dumpMaterial==null?"None":miningsim.app.CollectionHud.materialName(dumpMaterial)):miningsim.app.CollectionHud.materialName(brush)) + " | " + runState + " | FPS: " + fps + " | TPS: " + tps, 8, 33);
@@ -847,7 +854,10 @@ public final class Main {
             if (diagnostics) {
                 var player=fixed==null?null:fixed.player();
                 g.drawString(player==null?"Game Mode: SANDBOX | Player: ABSENT":String.format(Locale.ROOT,"Game Mode: %s | Player: PRESENT | X %.2f Y %.2f | V %.2f %.2f | Grounded %s | %s | %s | %s | Overlap %s",fixed.gameMode(),player.x(),player.y(),player.velocityX(),player.velocityY(),player.grounded(),player.facing(),player.posture(),player.lifecycle(),player.overlap()),8,430);
-                if(player!=null) g.drawString(String.format(Locale.ROOT,"Run: %s | Crouch requested: %s | Collider: %.0f x %.0f | Stand blocked: %s | Target speed: %.2f",fixed.runRequested(),fixed.crouchRequested(),miningsim.player.PlayerSnapshot.WIDTH,player.height(),fixed.standBlocked(),fixed.playerTargetSpeed()),8,460);
+                if(player!=null) {
+                    g.drawString(String.format(Locale.ROOT,"Mode: %s | Immersion: %.1f%% | Input: %d %d | Target speed: %.2f",player.locomotionMode(),fixed.playerImmersion()*100,fixed.playerDirectionX(),fixed.playerDirectionY(),fixed.playerTargetSpeed()),8,445);
+                    g.drawString(String.format(Locale.ROOT,"Run: %s | Crouch requested: %s | Collider: %.0f x %.0f | Stand blocked: %s",fixed.runRequested(),fixed.crouchRequested(),miningsim.player.PlayerSnapshot.WIDTH,player.height(),fixed.standBlocked()),8,460);
+                }
                 if(world.contains(hoverX,hoverY) && world.get(hoverX,hoverY).isGrit()) {
                     var material=world.get(hoverX,hoverY);
                     g.drawString("Cursor: GRIT | substance: "+material.rockSubstance(),8,305);

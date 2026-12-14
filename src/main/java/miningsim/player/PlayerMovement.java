@@ -7,6 +7,7 @@ public final class PlayerMovement {
     public static final double DT = 1.0 / 60.0;
     private static final MovementConfig CONFIG = MovementConfig.DEFAULT;
     private static final double HALF_WIDTH = PlayerSnapshot.WIDTH / 2;
+    private static final double IMMERSION_EPSILON = 1e-12;
     private PlayerMovement() { }
 
     public static boolean grounded(World world, double x, double y) {
@@ -57,12 +58,23 @@ public final class PlayerMovement {
     }
 
     public static PlayerSnapshot tick(World world, PlayerSnapshot p, int direction, boolean jump, boolean runRequested, boolean crouchRequested) {
+        return tick(world, p, direction, 0, jump, runRequested, crouchRequested);
+    }
+
+    public static PlayerSnapshot tick(World world, PlayerSnapshot p, int direction, int vertical, boolean jump, boolean runRequested, boolean crouchRequested) {
         direction = Integer.compare(direction, 0);
+        vertical = Integer.compare(vertical, 0);
         if (!PlayerPlacement.canPlace(world, p.x(), p.y(), p.posture()))
-            return new PlayerSnapshot(p.x(), p.y(), p.facing(), p.posture(), p.lifecycle(), 0, 0, false, true);
+            return new PlayerSnapshot(p.x(), p.y(), p.facing(), p.posture(), p.lifecycle(), 0, 0, false, true, p.locomotionMode());
         var posture = crouchRequested ? PlayerSnapshot.Posture.CROUCHING :
                 PlayerPlacement.canPlace(world, p.x(), p.y()) ? PlayerSnapshot.Posture.STANDING : p.posture();
         double height = PlayerSnapshot.height(posture);
+        double immersion = PlayerImmersion.calculate(world, p.x(), p.y(), posture);
+        var mode = p.locomotionMode();
+        if (mode == PlayerSnapshot.LocomotionMode.NORMAL && immersion >= CONFIG.swimEnter() - IMMERSION_EPSILON) mode = PlayerSnapshot.LocomotionMode.SWIMMING;
+        else if (mode == PlayerSnapshot.LocomotionMode.SWIMMING && immersion <= CONFIG.swimExit() + IMMERSION_EPSILON) mode = PlayerSnapshot.LocomotionMode.NORMAL;
+        if (mode == PlayerSnapshot.LocomotionMode.SWIMMING)
+            return swim(world, p, posture, direction, vertical);
         boolean onGround = p.velocityY() >= 0 && grounded(world, p.x(), p.y());
         var facing = direction < 0 ? PlayerSnapshot.Facing.LEFT : direction > 0 ? PlayerSnapshot.Facing.RIGHT : p.facing();
         double target = targetSpeed(direction, runRequested, posture);
@@ -103,7 +115,25 @@ public final class PlayerMovement {
         y = movedY;
         boolean supported = nextVy >= 0 && grounded(world, x, y);
         if (supported) nextVy = 0;
-        return new PlayerSnapshot(x, y, facing, posture, p.lifecycle(), vx, nextVy, supported, false);
+        return new PlayerSnapshot(x, y, facing, posture, p.lifecycle(), vx, nextVy, supported, false, mode);
+    }
+
+    private static PlayerSnapshot swim(World world, PlayerSnapshot p, PlayerSnapshot.Posture posture, int direction, int vertical) {
+        double vx = p.velocityX(), vy = p.velocityY();
+        double speed = Math.hypot(vx, vy);
+        if (speed > CONFIG.swimSpeed()) { vx *= CONFIG.swimSpeed() / speed; vy *= CONFIG.swimSpeed() / speed; }
+        double length = Math.hypot(direction, vertical);
+        double tx = length == 0 ? 0 : direction * CONFIG.swimSpeed() / length;
+        double ty = length == 0 ? 0 : vertical * CONFIG.swimSpeed() / length;
+        double dx = tx - vx, dy = ty - vy, delta = Math.hypot(dx, dy);
+        double limit = (length == 0 ? CONFIG.swimDeceleration() : CONFIG.swimAcceleration()) * DT;
+        if (delta > 0) { double factor = Math.min(1, limit / delta); vx += dx * factor; vy += dy * factor; }
+        double x = sweepX(world, p.x(), p.y(), vx * DT, PlayerSnapshot.height(posture));
+        if (x != p.x() + vx * DT) vx = 0;
+        double y = sweepY(world, x, p.y(), vy * DT, PlayerSnapshot.height(posture));
+        if (y != p.y() + vy * DT) vy = 0;
+        var facing = direction < 0 ? PlayerSnapshot.Facing.LEFT : direction > 0 ? PlayerSnapshot.Facing.RIGHT : p.facing();
+        return new PlayerSnapshot(x, y, facing, posture, p.lifecycle(), vx, vy, vy >= 0 && grounded(world, x, y), false, PlayerSnapshot.LocomotionMode.SWIMMING);
     }
 
     public static double targetSpeed(int direction, boolean runRequested) {

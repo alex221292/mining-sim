@@ -20,9 +20,10 @@ public final class FixedBlockSession {
     private final ArrayDeque<Runnable> commands=new ArrayDeque<>();
     private long cellularTicks;
     private miningsim.player.PlayerSnapshot player;
+    private double playerImmersion;
     public enum GameMode { SANDBOX, PLAYER }
     private GameMode gameMode = GameMode.SANDBOX;
-    private boolean inputLeft, inputRight, jumpRequested, runRequested, crouchRequested;
+    private boolean inputLeft, inputRight, inputUp, inputDown, jumpRequested, runRequested, crouchRequested;
     public enum PlayerSpawnResult { SPAWNED, ALREADY_PRESENT, INVALID_POSITION }
     /** Owner-thread administrative operation; no simulation tick or world mutation. */
     public PlayerSpawnResult spawnPlayer(double x, double y) {
@@ -31,6 +32,7 @@ public final class FixedBlockSession {
         var initial=miningsim.player.PlayerSnapshot.standing(x,y);
         player=new miningsim.player.PlayerSnapshot(x,y,initial.facing(),initial.posture(),initial.lifecycle(),0,0,
                 miningsim.player.PlayerMovement.grounded(world,x,y),false);
+        playerImmersion=miningsim.player.PlayerImmersion.calculate(world,x,y,initial.posture());
         return PlayerSpawnResult.SPAWNED;
     }
     public void removePlayer() { player=null; gameMode=GameMode.SANDBOX; clearPlayerInput(); }
@@ -41,7 +43,7 @@ public final class FixedBlockSession {
         if (mode == GameMode.PLAYER && player == null) return false;
         clearPlayerInput(); gameMode=mode; return true;
     }
-    public void clearPlayerInput() { inputLeft=false; inputRight=false; jumpRequested=false; runRequested=false; crouchRequested=false; }
+    public void clearPlayerInput() { inputLeft=false; inputRight=false; inputUp=false; inputDown=false; jumpRequested=false; runRequested=false; crouchRequested=false; }
     public void playerInput(boolean left, boolean right, boolean jump) {
         playerInput(left,right,jump,false);
     }
@@ -49,13 +51,21 @@ public final class FixedBlockSession {
         playerInput(left,right,jump,run,false);
     }
     public void playerInput(boolean left, boolean right, boolean jump, boolean run, boolean crouch) {
+        playerInput(left,right,false,false,jump,run,crouch);
+    }
+    public void playerInput(boolean left, boolean right, boolean up, boolean down, boolean jump, boolean run, boolean crouch) {
         if (gameMode != GameMode.PLAYER || player == null) return;
-        inputLeft=left; inputRight=right; jumpRequested |= jump; runRequested=run; crouchRequested=crouch;
+        inputLeft=left; inputRight=right; inputUp=up; inputDown=down;
+        jumpRequested |= jump && player.locomotionMode() != miningsim.player.PlayerSnapshot.LocomotionMode.SWIMMING;
+        runRequested=run; crouchRequested=crouch;
     }
     public boolean runRequested() { return runRequested; }
     public boolean crouchRequested() { return crouchRequested; }
+    public int playerDirectionX() { return (inputRight?1:0)-(inputLeft?1:0); }
+    public int playerDirectionY() { return (inputDown?1:0)-(inputUp?1:0); }
+    public double playerImmersion() { return playerImmersion; }
     public boolean standBlocked() { return player != null && player.posture() == miningsim.player.PlayerSnapshot.Posture.CROUCHING && !miningsim.player.PlayerPlacement.canPlace(world, player.x(), player.y()); }
-    public double playerTargetSpeed() { return miningsim.player.PlayerMovement.targetSpeed((inputRight?1:0)-(inputLeft?1:0),runRequested,player == null ? miningsim.player.PlayerSnapshot.Posture.STANDING : player.posture()); }
+    public double playerTargetSpeed() { return player != null && player.locomotionMode() == miningsim.player.PlayerSnapshot.LocomotionMode.SWIMMING ? (playerDirectionX() == 0 && playerDirectionY() == 0 ? 0 : miningsim.player.MovementConfig.DEFAULT.swimSpeed()) : miningsim.player.PlayerMovement.targetSpeed(playerDirectionX(),runRequested,player == null ? miningsim.player.PlayerSnapshot.Posture.STANDING : player.posture()); }
     public FixedBlockSession(World world,long seed) { this(world,seed,FixedBlockWorld.DEFAULT_BLOCK_SIZE); }
     public FixedBlockSession(World world,long seed,int rockBlockSizeCells) { this(world,seed,rockBlockSizeCells,new Inventory(InventoryCapacity.unlimitedCapacity(),miningsim.item.BuiltInItemCatalog.registry())); }
     public FixedBlockSession(World world,long seed,int rockBlockSizeCells,Inventory inventory) { this(world,seed,rockBlockSizeCells,inventory,1); }
@@ -98,7 +108,10 @@ public final class FixedBlockSession {
     public boolean hasPendingCommands() { return !commands.isEmpty(); }
     public void tick() {
         applyCommands(); blocks.step(); mining.tick(); collectionController.tick(); dumpController.tick(); simulation.step(); cellularTicks++;
-        if (player!=null) player=miningsim.player.PlayerMovement.tick(world,player,(inputRight?1:0)-(inputLeft?1:0),jumpRequested,runRequested,crouchRequested);
+        if (player!=null) {
+            player=miningsim.player.PlayerMovement.tick(world,player,playerDirectionX(),playerDirectionY(),jumpRequested,runRequested,crouchRequested);
+            playerImmersion=miningsim.player.PlayerImmersion.calculate(world,player.x(),player.y(),player.posture());
+        }
         jumpRequested=false;
     }
     /** Rasterize a stroke segment in grid coordinates; points outside the world are ignored. */
