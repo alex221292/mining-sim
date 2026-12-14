@@ -14,9 +14,9 @@ General workflow: architecture discussion and a specific BUILD specification pre
 
 Successful downward fixed-block movement checks its swept AABB against the current player AABB; positive intersection causes irreversible `CRUSHED`, while touching does not. The first event is retained, player movement and input stop, and world simulation continues independently. Other solid overlaps remain `OVERLAP`. Details: [Crushing](m7-4a-crushing.md). Health, death and respawn are not implemented.
 
-### M7.4b — Burial: implemented, manual acceptance pending
+### M7.4b — Burial: accepted by the user
 
-Granular intersection of at least 50% immobilizes the player reversibly; CRUSHED takes priority. The world continues independently, with no material displacement. [Contract](m7-4b-burial.md); user acceptance remains outstanding.
+Granular intersection of at least 50% immobilizes the player reversibly; CRUSHED takes priority. The world continues independently, with no material displacement. The user accepted the stage; manual case 6 was not performed and is covered headlessly. [Contract and acceptance](m7-4b-burial.md).
 
 ### M7.4c — Integration: conditional
 

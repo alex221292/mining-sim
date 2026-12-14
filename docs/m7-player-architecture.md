@@ -1,6 +1,6 @@
 # M7 Player Architecture
 
-M7.2 and M7.2a are **ACCEPTED**: initial M7.2 acceptance was 102/104 PASS, and the user passed all M7.2a reacceptance cases, closing both PLAYER pause issues. Calibration and controls: [movement calibration](m7-2a-movement-calibration.md). M7.3 is **COMPLETE / ACCEPTED**: [M7.3a running](m7-3a-running.md) 10/10, [M7.3b crouching](m7-3b-crouching.md) 8/8, and [M7.3c swimming](m7-3c-swimming.md) 9/9 PASS; 27/27 PASS, 0 FAIL overall. [M7.4b Burial](m7-4b-burial.md) is implemented, awaiting manual acceptance.
+M7.2 and M7.2a are **ACCEPTED**: initial M7.2 acceptance was 102/104 PASS, and the user passed all M7.2a reacceptance cases, closing both PLAYER pause issues. Calibration and controls: [movement calibration](m7-2a-movement-calibration.md). M7.3 is **COMPLETE / ACCEPTED**: [M7.3a running](m7-3a-running.md) 10/10, [M7.3b crouching](m7-3b-crouching.md) 8/8, and [M7.3c swimming](m7-3c-swimming.md) 9/9 PASS; 27/27 PASS, 0 FAIL overall. [M7.4b Burial](m7-4b-burial.md) is accepted by the user; manual case 6 was not performed.
 
 Roadmap: M7.1 Player Foundation; M7.2 Player Movement & Collision; M7.3 Advanced Locomotion; M7.4 Environmental Hazards; M7.5 Player Rendering & Camera; M7.6 Personal Inventory; M7.7 Player World Interaction; M7.8 Persistence & Integration. M8 is Equipment & Tool Usage; M9 is Construction & Mine Supports. M7.2 implementation and its limitations are described in [movement](m7-2-player-movement.md); other future features below remain design only.
 

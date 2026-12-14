@@ -1,6 +1,6 @@
 # Архитектура персонажа M7
 
-M7.2 и M7.2a **ACCEPTED — приняты**: первоначальная приёмка M7.2 — 102/104 PASS, все случаи повторной приёмки M7.2a пройдены. M7.3 **COMPLETE / ACCEPTED — завершён и принят**: [M7.3a бег](m7-3a-running_ru.md) 10/10, [M7.3b приседание](m7-3b-crouching_ru.md) 8/8 и [M7.3c плавание](m7-3c-swimming_ru.md) 9/9 PASS; всего 27/27 PASS, 0 FAIL. [M7.4b Burial](m7-4b-burial_ru.md) реализован, ручная приёмка ожидается.
+M7.2 и M7.2a **ACCEPTED — приняты**: первоначальная приёмка M7.2 — 102/104 PASS, все случаи повторной приёмки M7.2a пройдены. M7.3 **COMPLETE / ACCEPTED — завершён и принят**: [M7.3a бег](m7-3a-running_ru.md) 10/10, [M7.3b приседание](m7-3b-crouching_ru.md) 8/8 и [M7.3c плавание](m7-3c-swimming_ru.md) 9/9 PASS; всего 27/27 PASS, 0 FAIL. [M7.4b Burial](m7-4b-burial_ru.md) принят пользователем; ручной кейс 6 не выполнялся.
 
 Roadmap: M7.1 Player Foundation; M7.2 Player Movement & Collision; M7.3 Advanced Locomotion; M7.4 Environmental Hazards; M7.5 Player Rendering & Camera; M7.6 Personal Inventory; M7.7 Player World Interaction; M7.8 Persistence & Integration. M8 — Equipment & Tool Usage; M9 — Construction & Mine Supports. Реализация и ограничения M7.2 описаны в [документе движения](m7-2-player-movement_ru.md); остальные будущие функции ниже пока только запланированы.
 

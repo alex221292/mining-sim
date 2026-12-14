@@ -1,6 +1,6 @@
 # Mining Sim — Project Specification
 
-**M7.4b Burial implemented; manual acceptance pending.** Granular intersection of at least 50% reversibly immobilizes the player; CRUSHED has priority. [Contract](docs/m7-4b-burial.md).
+**M7.4b Burial accepted by the user.** Granular intersection of at least 50% reversibly immobilizes the player; CRUSHED has priority. Manual case 6 was not performed; the transition is covered headlessly. [Contract and acceptance](docs/m7-4b-burial.md).
 
 **M7.4a Crushing implemented; manual acceptance pending.** Successful falling block sweeps irreversibly crush the intersected player without affecting block or material physics. See [contract and verification](docs/m7-4a-crushing.md).
 
