@@ -1,6 +1,6 @@
 # Mining Sim — Project Specification
 
-**M7.5a Player Follow Camera implemented; user acceptance pending.** Camera precedes the new player appearance. [Camera contract](docs/m7-5a-player-camera.md).
+**M7.5a Player Follow Camera:** all manual cases passed; a subsequent PLAYER zoom adjustment awaits visual confirmation. Camera precedes the new player appearance. [Camera contract](docs/m7-5a-player-camera.md).
 
 **M7.4b Burial accepted by the user.** Granular intersection of at least 50% reversibly immobilizes the player; CRUSHED has priority. The user manually checked BURIED → CRUSHED. [Contract and acceptance](docs/m7-4b-burial.md).
 

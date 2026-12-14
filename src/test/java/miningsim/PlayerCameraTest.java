@@ -28,7 +28,7 @@ class PlayerCameraTest {
         assertEquals(130,c.worldToScreenX(500),1e-9);
         assertEquals(125,c.worldToScreenY(491),1e-9);
         controller.reset(standing,200,200);
-        assertEquals(100,c.worldToScreenY(491),1e-9); assertEquals(2,c.zoom());
+        assertEquals(100,c.worldToScreenY(491),1e-9); assertEquals(PlayerCamera.MIN_PLAYER_ZOOM,c.zoom());
         var crouched=new PlayerSnapshot(500,500,standing.facing(),PlayerSnapshot.Posture.CROUCHING,PlayerSnapshot.Lifecycle.BURIED);
         controller.reset(crouched,200,200); assertEquals(100,c.worldToScreenY(494),1e-9);
         controller.update(session,false,crouched,200,200); assertEquals(saved,c.view());
@@ -40,6 +40,19 @@ class PlayerCameraTest {
         controller.update(a,true,PlayerSnapshot.standing(500,500),200,200);
         var previous=c.view(); controller.update(new Object(),false,null,200,200);
         assertEquals(previous,c.view());
+    }
+    @Test void playerZoomIsLimitedButSandboxAndCloserViewsArePreserved() {
+        var c=new Camera2D(); var controller=new PlayerCamera(c); var session=new Object();
+        var player=PlayerSnapshot.standing(100,100);
+        controller.update(session,true,player,200,200);
+        assertEquals(9,c.zoom());
+        controller.zoomAt(1,30,40); controller.update(session,true,player,200,200);
+        assertEquals(9,c.zoom());
+        controller.zoomAt(12,30,40); assertEquals(12,c.zoom());
+        controller.update(session,false,player,200,200); assertEquals(2,c.zoom());
+        controller.zoomAt(12,0,0);
+        controller.update(session,true,player,200,200); assertEquals(12,c.zoom());
+        controller.update(session,false,player,200,200); assertEquals(12,c.zoom());
     }
     @Test void uiModeSwitchResetAndRemovalDoNotTick() throws Exception {
         javax.swing.SwingUtilities.invokeAndWait(()-> {

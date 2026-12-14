@@ -370,7 +370,7 @@ public final class Main {
                 @Override public void mouseWheelMoved(MouseWheelEvent e) {
                     if(inventoryOverlay!=null) return;
                     requestFocusInWindow();
-                    camera.zoomAt(camera.zoom() * Math.pow(1.2, -e.getPreciseWheelRotation()), e.getX(), e.getY());
+                    playerCamera.zoomAt(camera.zoom() * Math.pow(1.2, -e.getPreciseWheelRotation()), e.getX(), e.getY());
                     updatePlayerCamera();
                     pointer(e);
                     if(left && pointerVisible && interactionMode==miningsim.app.InteractionMode.COLLECT) selectCollection(true,hoverX,hoverY);
