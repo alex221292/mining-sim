@@ -1,6 +1,6 @@
 # M7.5a — Player Follow Camera
 
-The user passed all manual cases; a subsequent PLAYER zoom adjustment awaits visual confirmation. This stage precedes the new player appearance; the temporary vector silhouette, player physics and hazards are unchanged. GPU rendering, sprites and animation are not included.
+Accepted by the user: all manual cases passed, and the subsequent PLAYER zoom adjustment works and was accepted. This stage precedes the new player appearance; the temporary vector silhouette, player physics and hazards are unchanged. GPU rendering, sprites and animation are not included.
 
 In PLAYER the current AABB center is tracked in world cells. A centered dead zone occupies 30% of viewport width and 25% of height; each axis moves only by the distance needed to reach the nearest boundary, including while paused, BURIED or CRUSHED. No smoothing, wall-clock timing, world-edge camera bounds or physics changes are introduced. A non-positive viewport postpones following. Mode entry applies following immediately, without a physics tick.
 
