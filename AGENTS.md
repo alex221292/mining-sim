@@ -8,7 +8,7 @@ Build Mining Sim incrementally as a deterministic, testable Java simulation game
 
 Before implementing a feature:
 
-1. Read `PROJECT.md`, this file, and relevant existing documentation, especially the current milestone's EN/RU documents.
+1. Read `PROJECT.md`, this file, `docs/roadmap.md`, and relevant existing documentation, especially the current milestone's EN/RU documents.
 2. Inspect the actual code, tests, and Git status. Do not assume APIs or repository state from previous conversations.
 3. Resolve the requested scope and acceptance criteria from the latest explicit user request. Use `PROJECT.md` for product context and established decisions; use current code and tests to establish implementation contracts.
 4. Preserve existing behavior unless the requested milestone explicitly changes it. Call out conflicting specifications rather than silently choosing a destructive interpretation.
@@ -26,7 +26,7 @@ When the user requests implementation of a complete milestone or a specified set
 5. Repeat until all requested acceptance criteria are satisfied.
 6. Run regression tests and the requested build; measure performance when required.
 7. Update documentation and its Russian translation.
-8. Review the diff and commit if the user explicitly requested a commit and the milestone is complete.
+8. Review the diff and commit at the agreed BUILD milestone boundary when implementation and authorized verification are complete, before user manual acceptance.
 9. Only then provide a final completion report.
 
 **A successful intermediate build is a checkpoint, not a completion condition.** Do not replace unfinished work with a summary of what remains. Do not voluntarily narrow the user's requested milestone, invent a smaller deliverable, or request confirmation between routine implementation phases.
@@ -159,6 +159,7 @@ A green build does not by itself prove the requested feature works. Check the ac
 
 - Update relevant project and milestone documentation when behavior or architecture changes.
 - Keep English primary documentation and corresponding `_ru.md` translation synchronized. Create a Russian translation for new primary milestone documentation.
+- Keep `docs/roadmap.md` and `docs/roadmap_ru.md` synchronized with user-approved milestone and submilestone additions, scope or ordering changes, implementation status, and acceptance results. Update them as part of the relevant authorized task; distinguish proposed, implemented, and user-accepted work, and do not invent decisions or acceptance results. A roadmap update never authorizes implementation of another stage.
 - Record controls, units, invariants, limitations, benchmarks, and exact verification commands where relevant.
 - Mark incomplete or experimental behavior honestly. Do not claim GUI testing, numerical correctness, or benchmark results without actually verifying them.
 - Keep `AGENTS.md` itself in English as the authoritative repository-wide agent instructions.
@@ -181,11 +182,13 @@ Support and tests for older versions are not mandatory in new milestones unless 
 
 ## Git and milestone completion
 
-- Create a commit only when requested by the user or explicitly required by the active milestone specification.
+- Begin each new milestone or submilestone on a new ordinary branch from the agreed base, without a worktree or clone. Preserve existing work and check Git status before switching.
+- Architecture sessions discuss decisions, prepare specifications, review implementation and prepare manual acceptance; they do not implement code. BUILD sessions implement the approved scope.
+- For an approved BUILD milestone, create a local commit after implementation, review and authorized automated verification, before user manual acceptance. Commit acceptance fixes separately on the same branch. Do not commit unrelated planning or other work without a user request.
 - Before committing, inspect `git status` and the diff. Stage only files belonging to the requested task.
 - Do not commit an incomplete milestone under a message implying completion.
 - If the user requests incremental commits, use the agreed milestone/submilestone boundary. Otherwise do not invent a new boundary merely because one internal component is finished.
-- Do not push unless the user requested it or the active task explicitly includes pushing.
+- Merge and push only with the user's explicit permission; successful manual acceptance alone does not grant permission.
 - Use the milestone-specific commit message when provided. Report the actual commit SHA, not an invented or anticipated one.
 - Do not claim tests or benchmarks were executed unless they were.
 

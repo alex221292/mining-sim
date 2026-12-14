@@ -1,0 +1,90 @@
+# Mining Sim — development roadmap
+
+## Status and use
+
+This document is a planning draft, not an authorization to implement any milestone. Milestone and submilestone boundaries below are proposals unless already accepted; architecture, scope, acceptance and order must be agreed with the user before each BUILD session. Near-term details are more concrete than M8/M9. The current user request, actual code and tests, `PROJECT.md` and the applicable approved specification take precedence over this roadmap. Preserve established behavior unless an approved task explicitly changes it.
+
+M1–M6.4 and M7.1–M7.3 are complete and accepted; M7.3 passed 27/27 manual checks. M7.4a Crushing was implemented in local commit `be416c0` and the user confirmed the checks passed in this session; it has not been pushed. Some earlier milestone documents still say manual acceptance is pending and should be reconciled in a separate approved documentation update. Do not infer a detailed acceptance count.
+
+General workflow: architecture discussion and a specific BUILD specification precede implementation; each new stage starts on a new ordinary branch from the agreed base. BUILD performs approved headless verification and creates a local commit before user manual acceptance; acceptance fixes are separate commits on that branch. Only the user performs GUI acceptance. Merge and push require explicit user permission. See `AGENTS.md` for authoritative instructions. For mechanics dependent on block size, manual checks cover 4×4 and 8×8, primarily 4×4 with representative 8×8 cases; automated coverage is not reduced.
+
+## M7.4 — Environmental Hazards
+
+### M7.4a — Crushing: implemented and user-accepted
+
+Successful downward fixed-block movement checks its swept AABB against the current player AABB; positive intersection causes irreversible `CRUSHED`, while touching does not. The first event is retained, player movement and input stop, and world simulation continues independently. Other solid overlaps remain `OVERLAP`. Details: [Crushing](m7-4a-crushing.md). Health, death and respawn are not implemented.
+
+### M7.4b — Burial: design required
+
+- **Goal:** define and implement a gameplay-oriented response to burial by granular materials without making the player a material obstacle or losing matter.
+- **Dependencies:** accepted locomotion, cellular simulation and M7.4a. Define tick ordering relative to cellular movement and player update.
+- **Decisions before BUILD:** which materials count; collider sampling and threshold; state transitions, movement/input restrictions and possible escape; priority and interaction with `OVERLAP` and `CRUSHED`; diagnostics, reset and save behavior. No burial threshold, recovery or health/death rule is approved here.
+- **Acceptance to specify:** deterministic headless scenarios, material and ore conservation, transitions and overlap priority, pause/single-step, both block sizes and user GUI checks.
+
+### M7.4c — Integration: conditional
+
+Create only if M7.4a/b review or acceptance identifies concrete cross-feature work not reasonably covered by M7.4b. Specify its scope separately; do not use it as an automatic cleanup milestone.
+
+## M7.5 — Player Rendering & Camera
+
+The following split is provisional; an approved specification may combine or reorder it.
+
+- **M7.5a — Presentation:** replace or extend the temporary vector representation with agreed backend-independent player visual assets and rendering. Decide sprite source, states, scaling, anchor and a visual reference before BUILD. Presentation must not alter collider or physics. Verify poses, lifecycle display and camera scaling.
+- **M7.5b — Camera:** player-follow camera with the existing planned dead zone of 30% viewport width and 25% height; preserve SANDBOX free camera and shared world. Specify zoom, world edges, mode switches, spawn/removal and pause behavior. Verify both modes, resize and boundaries.
+- **M7.5c — Spawn and presentation integration, if needed:** procedural surface auto-spawn is planned in M7 architecture; safe-location criteria, failure handling and timing require agreement. Avoid assuming that world pre-simulation already exists. Integrate here only if separately approved.
+
+Dependencies: M7.4 state model informs presentation; rendering remains independent of simulation and backend. Manual visual reference is required for visible UI/design changes.
+
+## M7.6 — Personal Inventory
+
+- **M7.6a — Ownership and capacity:** introduce a separate initially empty player inventory, planned at 50 kg, 40 L and 20 slots, sharing the existing item registry and instance ID allocator. Define ownership, capacity accounting and lifecycle independently of sandbox inventory. Test exact bulk fractions and unique IDs.
+- **M7.6b — Access and presentation:** design access and selection for player inventory and the planned sandbox catalog target; agree UI and reference before BUILD. Specify mode, pause and absent-player behavior; preserve existing sandbox inventory.
+- **M7.6c — Integration, if needed:** validate resource and unique-item ownership through supported operations. Transfers and item interactions are not implicitly authorized; define them separately if required.
+
+Dependencies: existing M6.4 inventory contracts. Persistence of player inventory belongs to M7.8 unless explicitly agreed otherwise. No duplicated item instances.
+
+## M7.7 — Player World Interaction
+
+- **M7.7a — Reach and accessibility:** implement agreed character-relative reach, line of sight and exposed block-surface checks. Existing M7 design proposes reach 15 cells and interaction origin 13 cells above standing feet or 8 crouched. Define exact geometry, boundaries, obstruction and failure feedback before BUILD.
+- **M7.7b — Mining:** apply player accessibility rules to mining with temporary unequipped interaction, preserving sandbox behavior, progress, substance, ore and conservation. Define rates and input semantics separately.
+- **M7.7c — Collect:** collect accessible exposed upper-layer cells only; AIR or WATER above, determined before each tick, without repeatedly digging down a column in one tick. Player inventory and capacity apply; sandbox collection remains unrestricted. Validate per-cell accessibility and conservation.
+- **M7.7d — Dump:** apply per-cell reach/accessibility and forbid dumping into the player collider; preserve inventory/world atomicity, identity and sandbox behavior. Define obstruction and partial-operation policy before BUILD.
+- **M7.7e — Integration, if needed:** interactions with locomotion, hazards, pause and mode changes, only for concrete outstanding gaps.
+
+Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 8×8, boundaries, mode transitions and deterministic behavior. Tools and wear belong to M8, not these temporary interactions.
+
+## M7.8 — Persistence & Integration
+
+- **M7.8a — Format and ownership design:** decide the current format version and player section, permanent vs derived state, absent player, both inventories, globally unique item IDs, allocator and validation. Existing design proposes MSIM v8; that number is provisional until the persistence specification. Revisit persistence of hazard state and first-event diagnostics explicitly.
+- **M7.8b — Save/load:** implement the approved format with validation, integrity checks, atomic writes, safe rejection and no extra physics tick when restoring derived state. Pre-Alpha compatibility is best effort; preserve existing compatibility where it does not impede the work.
+- **M7.8c — Integration:** test round trips, malformed/unsupported data, invariants, both block sizes, modes, player lifecycle and inventory ownership; user verifies representative save/load scenarios. Player saving is currently refused until this work is implemented.
+
+## M8 — Equipment & Tool Usage
+
+Provisional design slices, not approved gameplay rules:
+
+- **M8a — Equipment model:** equipment references concrete uniquely owned item instances, without copying or duplication. Agree slots, ownership transfers and unequip behavior before BUILD.
+- **M8b — Tool use:** define tool eligibility and interaction with mining and collection, including rates and failure feedback. Preserve matter, ore and instance identity.
+- **M8c — Durability:** wear occurs only for useful work. Define precisely what counts as useful work, granularity, exhaustion and failed/cancelled operations before BUILD.
+- **M8d — Integration:** UI, persistence and regression scenarios as specifically agreed. No crafting or repair is implied.
+
+Dependencies: M7.6–M7.8 and item-instance foundation. Verify deterministic behavior and conservation under capacity limits and interrupted operations.
+
+## M9 — Construction & Structural Supports
+
+Provisional research and implementation slices:
+
+- **M9a — Design:** define gameplay purpose, support types, placement, ownership, interaction with the existing block support model and failure rules. Future trees, machinery and supports must allow passing by them within the planned 2.5D model; do not equate render occupancy with player collision.
+- **M9b — Placement and removal:** after approval, implement bounded, validated operations with explicit material consumption and recovery rules; no duplication or silent loss.
+- **M9c — Support behavior:** integrate only the agreed structural effects, deterministic updates and collapse consequences. Do not replace the accepted support model with a speculative engineering solver.
+- **M9d — Integration:** player interaction, equipment, persistence and representative construction scenarios as specified later.
+
+Dependencies: agreed M7/M8 interaction and ownership contracts. Exact construction mechanics, recipes and structural parameters remain open.
+
+## Cross-cutting deferred decisions
+
+- Exposed upper-layer shovel collection is a future PLAYER rule, not permission to change SANDBOX collection now.
+- Preserve passage around future trees, equipment and supports in 2.5D; exact collision policy remains to be designed.
+- Equipment uses concrete unique item instances; wear only for useful work.
+- Pre-Alpha save compatibility is best effort, but current-format correctness, validation, integrity, atomic writes and safe rejection are mandatory.
+- Use fixed ticks, deterministic ordering, bounded work, matter/ore conservation and backend-independent headless game logic throughout. Each future specification must identify unresolved choices rather than presenting proposals as accepted behavior.
