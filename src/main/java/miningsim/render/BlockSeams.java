@@ -7,7 +7,9 @@ import java.awt.image.BufferedImage;
 /** Decorative cached block-edge masks; world coordinates select a stable variant. */
 public final class BlockSeams {
     private static final int SIZE = 96;
-    private static final Color OUTLINE = new Color(36, 43, 48, 105);
+    private static final Color OUTLINE = new Color(36, 43, 48, 65);
+    private static final Color SHADOW = new Color(33, 37, 39, 100);
+    private static final Color HIGHLIGHT = new Color(235, 231, 220, 65);
     private static final BufferedImage[] MASKS = createMasks();
 
     private static BufferedImage[] createMasks() {
@@ -18,25 +20,34 @@ public final class BlockSeams {
             // A continuous, muted outline preserves block readability at small zoom.
             g.setColor(OUTLINE);
             g.drawRect(0, 0, SIZE - 1, SIZE - 1);
-            for (int p = 4; p < SIZE - 4; p += 4) {
-                int h = (p * 37 + variant * 53) ^ (p * 11 + variant * 17) >>> 2;
-                int length = 2 + (h & 3);
-                int inset = 1 + ((h >>> 3) & 1);
-                g.setColor(new Color(38, 42, 44, 50 + ((h >>> 5) & 31)));
-                g.drawLine(p, inset, Math.min(SIZE - 2, p + length), inset);
-                g.drawLine(inset, p, inset, Math.min(SIZE - 2, p + length));
-                g.drawLine(p, SIZE - 1 - inset, Math.min(SIZE - 2, p + length), SIZE - 1 - inset);
-                g.drawLine(SIZE - 1 - inset, p, SIZE - 1 - inset, Math.min(SIZE - 2, p + length));
-                if ((h & 4) != 0) {
-                    g.setColor(new Color(235, 231, 220, 35));
-                    g.drawLine(p, inset + 2, Math.min(SIZE - 2, p + length), inset + 2);
-                    g.drawLine(inset + 2, p, inset + 2, Math.min(SIZE - 2, p + length));
+            // Uneven low-relief bands remain visible when a 96px mask is reduced
+            // to a typical 4x4 block on screen. They never reach the block centre.
+            for (int p = 0; p < SIZE; p += 8) {
+                for (int edge = 0; edge < 4; edge++) {
+                    int h = (p * 37 + variant * 53 + edge * 71) ^ ((p * 11 + variant * 17 + edge * 19) >>> 2);
+                    int depth = 3 + (h & 7);
+                    g.setColor(SHADOW);
+                    edgeStrip(g, edge, p, 8, 0, depth);
+                    if ((h & 8) != 0) {
+                        g.setColor(HIGHLIGHT);
+                        edgeStrip(g, edge, p + 1, 6, depth, 3);
+                    }
                 }
             }
             g.dispose();
             masks[variant] = image;
         }
         return masks;
+    }
+
+    private static void edgeStrip(Graphics2D g, int edge, int start, int length, int inset, int depth) {
+        switch (edge) {
+            case 0 -> g.fillRect(start, inset, length, depth);
+            case 1 -> g.fillRect(start, SIZE - inset - depth, length, depth);
+            case 2 -> g.fillRect(inset, start, depth, length);
+            case 3 -> g.fillRect(SIZE - inset - depth, start, depth, length);
+            default -> throw new IllegalArgumentException("Invalid edge");
+        }
     }
 
     /** Coordinates are block origin in world cells; size is the on-screen square in pixels. */

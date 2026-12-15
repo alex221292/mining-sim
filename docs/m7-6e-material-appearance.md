@@ -29,6 +29,8 @@ Same machine, JVM and fixture before and after. `gradlew.bat materialAppearanceB
 
 After M7.6e acceptance, the user approved a generated visual concept for softer stone seams. The concept is a reference, not a game asset. Four Java2D edge masks are procedurally prepared once; block world origin selects a deterministic variant. A translucent outline remains visible at small zoom, with subdued irregular shading close to the edges. Masks are drawn over the ore overlay and below mining cracks; they do not alter block shape, physics, IDs or saves. The mask is scaled to the current screen square, so fine details may disappear at low zoom. Headless `gradlew.bat test --tests miningsim.render.BlockSeamsTest --tests miningsim.render.BlockDamageTest --tests miningsim.render.MaterialAppearanceTest` and `gradlew.bat test build` passed on Corretto 25.0.5+10-LTS. GUI and seam overlay performance were not measured. The previous benchmarks exclude this overlay and cannot establish its cost.
 
+After the user observed that the first seam version was too subtle in a 4×4 world, the cached masks were revised with wider irregular shadow bands and short highlights, while reducing the straight outline's opacity. The centre remains clear. The same focused tests and `gradlew.bat test build` passed again. This revision awaits user visual acceptance; GUI and performance were not measured.
+
 ## Manual acceptance
 
 The user passed the five abbreviated M7.6e cases for rocks and mining, granular motion, camera and environment, saves and representative 8×8 checks. For the new seams, check readability and appearance on different rocks, cracks and F9, and pan/zoom. The user decides whether the seam follow-up is acceptable.

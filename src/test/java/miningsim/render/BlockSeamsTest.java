@@ -24,6 +24,20 @@ class BlockSeamsTest {
         }
     }
 
+    @Test void visibleIrregularBandDoesNotFillBlockCentre() {
+        var image = new BufferedImage(48, 48, BufferedImage.TYPE_INT_ARGB);
+        var g = image.createGraphics();
+        BlockSeams.draw(g, 8, 16, 0, 0, 48);
+        int marked = 0, clear = 0;
+        for (int x = 4; x < 44; x++) {
+            if ((image.getRGB(x, 3) >>> 24) == 0) clear++; else marked++;
+        }
+        assertTrue(marked > 0);
+        assertTrue(clear > 0);
+        assertEquals(0, image.getRGB(24, 24) >>> 24);
+        g.dispose();
+    }
+
     @Test void damageRemainsVisibleOverSeams() {
         for (int size : new int[]{32, 64}) {
             var image = new BufferedImage(size, size, BufferedImage.TYPE_INT_RGB);
