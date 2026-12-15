@@ -88,6 +88,8 @@ public final class FixedBlockWorld {
         yOffset=Math.floorMod(world.height()-1,rockBlockSizeCells);
     }
     public int rockBlockSizeCells() { return rockBlockSizeCells; }
+    /** Identity check for read-only queries pairing this registry with its authoritative world. */
+    public boolean ownsWorld(World candidate) { return world == candidate; }
     public int yOffset() { return yOffset; }
     private long key(int x,int y) { return (long)y*world.width()+x; }
     public int snapX(int x) { return Math.floorDiv(x,rockBlockSizeCells)*rockBlockSizeCells; }

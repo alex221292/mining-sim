@@ -1,0 +1,13 @@
+# M7.7a — Player Reach & Accessibility
+
+Implemented headless geometry query; architectural review pending. No GUI acceptance is required for this stage. PLAYER mining, cursor feedback, Collect and Dump are not connected.
+
+`BlockAccessibility.check` runs on the simulation owner thread against the current `World`, its `FixedBlockWorld`, a current `PlayerSnapshot`, a selected block snapshot, a face and an exact point. A block snapshot's ID and position are checked against the current registry; select again after movement. Registry and world identity must match. This query does not mutate state, advance ticks or cache results. M7.7b must query again in the relevant physics tick; a result is never a future authorization. Lifecycle, pause, overlays and mining eligibility are deliberately outside this geometric contract; Collect/Dump geometry is not defined here.
+
+Coordinates are doubles in world cells (one cell = 0.1 m), Y down. Origin is feet centre minus 13 cells standing or 8 crouching. Reach is Euclidean to the selected surface point, inclusive at 15 cells. A face point must be finite, on the current square AABB face, strictly between its corners, and within `[0,width) × [0,height)`. Corners are invalid. The adjacent exterior cell at the point, selected using floor on the tangential coordinate, must be AIR or WATER; outside the world is blocked. Origin must also be inside the world. AIR and WATER alone transmit interaction; every other material blocks it.
+
+Priority: invalid input, stale target, invalid face/point or outside origin gives `INVALID_TARGET`; then `OUT_OF_REACH`; then a closed face or blocked line gives `BLOCKED`; otherwise `ACCESSIBLE`. This ordering applies even when several conditions hold. Null arguments fail safely. Snapshot construction itself rejects nonfinite player coordinates.
+
+The bounded grid traversal checks cells entered before the endpoint, including target-block cells on the way to a far face, but not the cell entered only at the endpoint. At an exact grid corner, the two side cells touched only at that point block passage if both are opaque; one open side permits passage, while the diagonally entered cell is always checked. A ray exactly on a grid line uses the floor-side cell, and at its initial boundary chooses the cell in the direction of travel. Other point-only tangencies do not block. The loop is capped at 64 crossings, failing closed; reach bounds ordinary work well below this cap. Numerical comparisons are exact double comparisons, without geometric epsilon.
+
+Verification: focused accessibility, movement, crouching, fixed-block and sandbox mining tests and `gradlew.bat test build` on Corretto 25.0.5. No benchmark or GUI was run.
