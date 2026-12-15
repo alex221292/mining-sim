@@ -35,7 +35,28 @@ class WorldBackgroundTest {
             for(int x=0;x<c.width();x++) {
                 assertEquals(WorldGenerator.layers(c,x).surface(),loaded.geologyProfile().surface(x));
                 assertEquals(WorldGenerator.layers(c,x).stoneTop(),loaded.geologyProfile().stoneTop(x));
+                assertEquals(p.visualStoneTop(x),loaded.geologyProfile().visualStoneTop(x));
             }
+        }
+    }
+    @Test void visualContourSmoothsStepsWithoutRockAboveOriginalBoundary() {
+        int[] surface=new int[80],stone=new int[80];
+        java.util.Arrays.fill(stone,0,40,16); java.util.Arrays.fill(stone,40,80,24);
+        var profile=new GeologyProfile(100,surface,stone);
+        for(int x=0;x<80;x++) {
+            assertTrue(profile.visualStoneTop(x)>=stone[x]);
+            assertTrue(profile.visualStoneTop(x)<=stone[x]+16);
+            assertEquals(0,profile.rockOpacity(x,stone[x]-0.001));
+            if(x>0) assertTrue(Math.abs(profile.visualStoneTop(x)-profile.visualStoneTop(x-1))<=0.5);
+        }
+        assertTrue(profile.visualStoneTop(39)>stone[39]);
+        assertEquals(stone[0],profile.visualStoneTop(0));
+        java.util.Arrays.fill(stone,40,80,90);
+        var cliff=new GeologyProfile(100,surface,stone);
+        for(int x=0;x<80;x++) {
+            assertTrue(cliff.visualStoneTop(x)>=stone[x]);
+            assertTrue(cliff.visualStoneTop(x)<=stone[x]+16);
+            assertEquals(0,cliff.rockOpacity(x,stone[x]-0.001));
         }
     }
     @Test void invalidProfileAndCorruptPersistenceAreRejected() throws Exception {
