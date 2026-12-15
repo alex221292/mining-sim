@@ -1,5 +1,7 @@
 # Mining Sim — Project Specification
 
+**M7.5b Player Presentation implemented; user visual acceptance pending.** Static miner sprites replace the vector silhouette without changing player physics or camera. [Details](docs/m7-5b-player-presentation.md).
+
 **M7.5a Player Follow Camera accepted by the user.** All manual cases passed and the subsequent PLAYER zoom adjustment was accepted. Camera precedes the new player appearance. [Camera contract](docs/m7-5a-player-camera.md).
 
 **M7.4b Burial accepted by the user.** Granular intersection of at least 50% reversibly immobilizes the player; CRUSHED has priority. The user manually checked BURIED → CRUSHED. [Contract and acceptance](docs/m7-4b-burial.md).

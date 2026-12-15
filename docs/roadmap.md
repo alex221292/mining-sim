@@ -24,10 +24,10 @@ Create only if M7.4a/b review or acceptance identifies concrete cross-feature wo
 
 ## M7.5 — Player Rendering & Camera
 
-The approved camera stage precedes the new player appearance. Subsequent presentation and spawn scope remains provisional.
+The accepted camera stage precedes the implemented presentation. Spawn scope remains provisional.
 
 - **M7.5a — Player Follow Camera:** accepted by the user; all manual cases passed and the subsequent PLAYER zoom adjustment was accepted. [Contract](m7-5a-player-camera.md).
-- **M7.5b — Presentation:** proposed replacement or extension of the temporary vector representation; agree assets, states, scaling, anchor and visual reference before BUILD. Do not alter collider or physics.
+- **M7.5b — Presentation:** implemented; user visual acceptance pending. Static posture sprites and foot anchoring do not change collider or physics. [Details](m7-5b-player-presentation.md).
 - **M7.5c — Spawn and presentation integration, if needed:** procedural surface auto-spawn is planned in M7 architecture; safe-location criteria, failure handling and timing require agreement. Avoid assuming that world pre-simulation already exists. Integrate here only if separately approved.
 
 Dependencies: M7.4 state model informs presentation; rendering remains independent of simulation and backend. Manual visual reference is required for visible UI/design changes.

@@ -941,16 +941,12 @@ public final class Main {
             g.setColor(color); g.setStroke(CURSOR_INNER); g.draw(new java.awt.geom.Rectangle2D.Double(sx,sy,width*z,height*z));
         }
         private void drawPlayer(Graphics2D g,miningsim.player.PlayerSnapshot p) {
-            var v=(Graphics2D)g.create();
-            v.translate(camera.worldToScreenX(p.minX()),camera.worldToScreenY(p.minY())); v.scale(camera.zoom(),camera.zoom()*p.height()/miningsim.player.PlayerSnapshot.STANDING_HEIGHT);
-            v.setColor(new Color(235,190,20)); v.fill(new java.awt.geom.Rectangle2D.Double(1,0,4,2));
-            v.setColor(new Color(220,165,115)); v.fill(new java.awt.geom.Rectangle2D.Double(1.5,2,3,3));
-            v.setColor(Color.BLACK); v.fill(new java.awt.geom.Rectangle2D.Double(p.facing()==miningsim.player.PlayerSnapshot.Facing.RIGHT?4:1.5,3,0.5,0.5));
-            v.setColor(new Color(53,91,130)); v.fill(new java.awt.geom.Rectangle2D.Double(1,5,4,6));
-            v.fill(new java.awt.geom.Rectangle2D.Double(0,5,1,6)); v.fill(new java.awt.geom.Rectangle2D.Double(5,5,1,6));
-            v.setColor(new Color(43,54,67)); v.fill(new java.awt.geom.Rectangle2D.Double(1,11,1.7,5)); v.fill(new java.awt.geom.Rectangle2D.Double(3.3,11,1.7,5));
-            v.setColor(new Color(75,48,30)); v.fill(new java.awt.geom.Rectangle2D.Double(0.7,16,2,2)); v.fill(new java.awt.geom.Rectangle2D.Double(3.3,16,2,2)); v.dispose();
+            PlayerImages.INSTANCE.draw(g,p,camera.worldToScreenX(p.x()),camera.worldToScreenY(p.y()),camera.zoom());
             if(diagnostics) { g.setColor(Color.CYAN); g.setStroke(CURSOR_INNER); g.draw(new java.awt.geom.Rectangle2D.Double(camera.worldToScreenX(p.minX()),camera.worldToScreenY(p.minY()),miningsim.player.PlayerSnapshot.WIDTH*camera.zoom(),p.height()*camera.zoom())); int x=(int)Math.round(camera.worldToScreenX(p.x())),y=(int)Math.round(camera.worldToScreenY(p.y())); g.drawLine(x-3,y,x+3,y); g.drawLine(x,y-3,x,y+3); }
+        }
+
+        private static final class PlayerImages {
+            private static final miningsim.render.PlayerPresentation INSTANCE = new miningsim.render.PlayerPresentation();
         }
 
         private void drawCollectionHud(Graphics2D g) {
