@@ -1,6 +1,6 @@
 # Mining Sim — Project Specification
 
-**M7.6b Personal Inventory UI:** implemented; user manual acceptance pending. I / Inventory opens the inventory for the current game mode. The sandbox-only Item Catalog can target sandbox or the current player inventory; stale targets are rejected on the owner thread. [Contract](docs/m7-6b-personal-inventory-ui.md).
+**M7.6b Personal Inventory UI:** all 12 user manual cases passed; a subsequent capacity-summary alignment fix awaits visual verification. I / Inventory opens the inventory for the current game mode. The sandbox-only Item Catalog can target sandbox or the current player inventory; stale targets are rejected on the owner thread. [Contract](docs/m7-6b-personal-inventory-ui.md).
 
 **M7.6a Personal Inventory Foundation implemented; all proposed user manual checks passed.** Player inventory is separate, initially empty and limited to 50 kg, 40 L and 20 slots; session ownership prevents duplicate individual IDs. Player persistence remains future work. [Contract](docs/m7-6a-personal-inventory.md).
 

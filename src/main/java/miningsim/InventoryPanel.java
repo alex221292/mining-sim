@@ -52,7 +52,7 @@ final class InventoryPanel extends JPanel {
         capacity=capacities();
         setBackground(BG);
         setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(GREEN), BorderFactory.createEmptyBorder(10, 10, 10, 10)));
-        var header = new JPanel(new BorderLayout()); header.setBackground(BG);
+        var header = new JPanel(new BorderLayout()); header.setBackground(BG); header.setAlignmentX(LEFT_ALIGNMENT);
         var title = label(titleText); title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD, 22f));
         title.setIcon(new ToolIcon(ToolIcon.Shape.BACKPACK,28));
         var x = button("X"); x.addActionListener(e -> close.run());
@@ -127,7 +127,7 @@ final class InventoryPanel extends JPanel {
             var bar = new javax.swing.JProgressBar(0, 1000);
             bar.setValue(limit == 0 ? 0 : (int)Math.min(1000, 1000.0 * n / limit));
             bar.setForeground(GREEN); bar.setBackground(CELL); bar.setBorderPainted(false);
-            bar.setMaximumSize(new Dimension(Integer.MAX_VALUE, 8)); panel.add(bar);
+            bar.setAlignmentX(LEFT_ALIGNMENT); bar.setMaximumSize(new Dimension(Integer.MAX_VALUE, 8)); panel.add(bar);
         }
     }
 

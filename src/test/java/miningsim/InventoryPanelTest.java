@@ -116,6 +116,23 @@ class InventoryPanelTest {
         root.invalidate();
         for(var child:root.getComponents()) if(child instanceof Container c) invalidateTree(c);
     }
+    @Test void playerCapacityUsesFullWidthWithoutUnnecessaryWrapping() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var inventory=new Inventory(miningsim.block.FixedBlockSession.PLAYER_CAPACITY,miningsim.item.BuiltInItemCatalog.registry());
+            var panel=new InventoryPanel(inventory.view(),"Player Inventory",()->{});
+            for(int width:new int[]{1000,760,480,360}) {
+                panel.setSize(width,600);
+                for(var listener:panel.getComponentListeners()) listener.componentResized(new java.awt.event.ComponentEvent(panel,java.awt.event.ComponentEvent.COMPONENT_RESIZED));
+                layoutTree(panel); invalidateTree(panel); layoutTree(panel); invalidateTree(panel); layoutTree(panel);
+                for(String name:new String[]{"Mass:","Volume:","Slots:"}) {
+                    var value=descendants(panel).stream().filter(c->c instanceof JLabel l && l.getText().startsWith(name)).map(c->(JLabel)c).findFirst().orElseThrow();
+                    int needed=value.getFontMetrics(value.getFont()).stringWidth(value.getText())+value.getIcon().getIconWidth()+4;
+                    assertTrue(value.getWidth()>=needed,"unnecessary wrapping at "+width+": "+name+" width="+value.getWidth()+" needed="+needed);
+                    assertTrue(value.getHeight()>=value.getPreferredSize().height,"clipped at "+width+": "+name);
+                }
+            }
+        });
+    }
     @Test void sevenMaterialsWrapWithoutHorizontalScrollingAtWideAndNarrowSizes() throws Exception {
         SwingUtilities.invokeAndWait(()-> {
             var inventory=new Inventory(InventoryCapacity.unlimitedCapacity(),new ItemRegistry(List.of()));
