@@ -851,7 +851,6 @@ public final class Main {
                 }
             }
             if(fixed!=null) {
-                g.setColor(new Color(0x45515d));
                 for(var block:fixed.blocks().blocks()) {
                     int x=(int)Math.round(camera.worldToScreenX(block.x())),y=(int)Math.round(camera.worldToScreenY(block.y()));
                     int size=(int)Math.round(fixed.blocks().rockBlockSizeCells()*camera.zoom());
@@ -865,11 +864,11 @@ public final class Main {
                                 g.setColor(new Color(255,190,20,alpha)); g.fillRect(x,y,size,size);
                             }
                         }
+                        miningsim.render.BlockSeams.draw(g,block.x(),block.y(),x,y,size);
                         int work=fixed.mining().accumulatedWork(block.id());
                         var blockMaterial=world.get(block.x(),block.y());
                         if(work>0 && blockMaterial.isFixedRock() && blockMaterial.rockSubstance().equals(block.substance()))
                             damageMasks.draw(g,BlockDamage.stage(work,Mining.requiredWork(blockMaterial,fixed.blocks().rockBlockSizeCells())),x,y,size);
-                        g.setColor(new Color(0x45515d)); g.drawRect(x,y,size,size);
                     }
                 }
             }

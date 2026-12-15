@@ -1,6 +1,6 @@
 # Mining Sim — Project Specification
 
-**M7.6e Rock & Granular Material Appearance implemented experimentally; user visual acceptance pending.** Deterministic world-aligned renderer palettes and cached patterns do not affect physics or MSIM v8. [Contract and measurements](docs/m7-6e-material-appearance.md).
+**M7.6e Rock & Granular Material Appearance accepted by the user:** all five abbreviated manual cases passed. A subsequent experimental block seam styling follow-up awaits visual acceptance. Deterministic renderer patterns do not affect physics or MSIM v8. [Contract and measurements](docs/m7-6e-material-appearance.md).
 
 **M7.6d World Background accepted by the user.** The final smoothed, unblended sky/rock boundary met the user's expectations. Procedural sessions retain original geology for static sky and natural-rock backgrounds; MSIM v8 persists the optional profile. No physics or player persistence change. [Contract and measurements](docs/m7-6d-world-background.md).
 
