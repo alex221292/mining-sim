@@ -24,11 +24,11 @@ Create only if M7.4a/b review or acceptance identifies concrete cross-feature wo
 
 ## M7.5 — Player Rendering & Camera
 
-The accepted camera stage precedes the accepted presentation. Procedural spawn is implemented, pending user acceptance.
+The camera, presentation and procedural spawn stages are accepted by the user.
 
 - **M7.5a — Player Follow Camera:** accepted by the user; all manual cases passed and the subsequent PLAYER zoom adjustment was accepted. [Contract](m7-5a-player-camera.md).
 - **M7.5b — Presentation:** accepted by the user; 12/12 manual cases passed. Static posture sprites and foot anchoring do not change collider or physics. [Details](m7-5b-player-presentation.md).
-- **M7.5c — Procedural Player Spawn:** implemented; user reported all acceptance cases passed but found a granular-overlap lock on seed 357355. An escape fix is implemented; user reacceptance is pending. F8 searches for an open-sky supported position without a physics tick; failure publishes the world without a player. [Contract](m7-5c-procedural-player-spawn.md).
+- **M7.5c — Procedural Player Spawn:** accepted by the user after all manual cases passed following the granular-overlap escape fix for seed 357355. F8 searches for an open-sky supported position without a physics tick; failure publishes the world without a player. [Contract](m7-5c-procedural-player-spawn.md).
 
 Dependencies: M7.4 state model informs presentation; rendering remains independent of simulation and backend. Manual visual reference is required for visible UI/design changes.
 

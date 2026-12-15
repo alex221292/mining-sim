@@ -1,6 +1,6 @@
 # Mining Sim — Project Specification
 
-**M7.5c Procedural Player Spawn implemented; user manual acceptance pending.** F8 prepares a paused SANDBOX world with an open-sky player when a suitable surface exists. [Contract](docs/m7-5c-procedural-player-spawn.md).
+**M7.5c Procedural Player Spawn accepted by the user.** All manual cases passed after the granular-overlap escape fix. F8 prepares a paused SANDBOX world with an open-sky player when a suitable surface exists. [Contract](docs/m7-5c-procedural-player-spawn.md).
 
 **M7.5b Player Presentation accepted by the user: 12/12 manual cases passed.** Static miner sprites replace the vector silhouette without changing player physics or camera. [Details](docs/m7-5b-player-presentation.md).
 
