@@ -37,7 +37,7 @@ Dependencies: M7.4 state model informs presentation; rendering remains independe
 - **M7.6a — Personal Inventory Foundation:** implemented; all proposed user manual checks passed, primarily regression. Nonempty inventory cases remain headless until M7.6b. Separate initially empty player inventory at 50 kg, 40 L and 20 slots; shared registry and allocator, session-wide individual ownership, and explicit deletion confirmation. [Contract](m7-6a-personal-inventory.md).
 - **M7.6b — Personal Inventory UI & Catalog Target: accepted by the user.** All 12 manual cases passed and the subsequent capacity-summary alignment fix was visually accepted. Mode-specific read-only inventory and sandbox catalog targeting with owner-thread stale-target rejection. [Contract](m7-6b-personal-inventory-ui.md).
 - **M7.6c — Integration, if needed:** validate resource and unique-item ownership through supported operations. Transfers and item interactions are not implicitly authorized; define them separately if required.
-- **M7.6d — World Background:** implemented; user visual acceptance pending. The user positively assessed the smoothed contour and requested a sharp, unblended edge; that revision awaits visual verification. Original geology profile, static sky/rock presentation and MSIM v8; [contract](m7-6d-world-background.md).
+- **M7.6d — World Background: accepted by the user.** The final smoothed contour with a sharp, unblended edge met the user's expectations. Original geology profile, static sky/rock presentation and MSIM v8; [contract](m7-6d-world-background.md).
 
 Dependencies: existing M6.4 inventory contracts. Persistence of player inventory belongs to M7.8 unless explicitly agreed otherwise. No duplicated item instances.
 
