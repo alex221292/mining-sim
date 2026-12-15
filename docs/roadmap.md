@@ -34,7 +34,7 @@ Dependencies: M7.4 state model informs presentation; rendering remains independe
 
 ## M7.6 — Personal Inventory
 
-- **M7.6a — Personal Inventory Foundation:** implemented; user manual acceptance pending. Separate initially empty player inventory at 50 kg, 40 L and 20 slots; shared registry and allocator, session-wide individual ownership, and explicit deletion confirmation. [Contract](m7-6a-personal-inventory.md).
+- **M7.6a — Personal Inventory Foundation:** implemented; all proposed user manual checks passed, primarily regression. Nonempty inventory cases remain headless until M7.6b. Separate initially empty player inventory at 50 kg, 40 L and 20 slots; shared registry and allocator, session-wide individual ownership, and explicit deletion confirmation. [Contract](m7-6a-personal-inventory.md).
 - **M7.6b — Access and presentation:** design access and selection for player inventory and the planned sandbox catalog target; agree UI and reference before BUILD. Specify mode, pause and absent-player behavior; preserve existing sandbox inventory.
 - **M7.6c — Integration, if needed:** validate resource and unique-item ownership through supported operations. Transfers and item interactions are not implicitly authorized; define them separately if required.
 
