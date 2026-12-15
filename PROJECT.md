@@ -1,5 +1,7 @@
 # Mining Sim — Project Specification
 
+**M7.6d World Background implemented; user visual acceptance pending.** Procedural sessions retain original geology for static sky and natural-rock backgrounds; MSIM v8 persists the optional profile. No physics or player persistence change. [Contract and measurements](docs/m7-6d-world-background.md).
+
 **M7.6b Personal Inventory UI accepted by the user:** all 12 manual cases passed, and the subsequent capacity-summary alignment fix was visually accepted. I / Inventory opens the inventory for the current game mode. The sandbox-only Item Catalog can target sandbox or the current player inventory; stale targets are rejected on the owner thread. [Contract](docs/m7-6b-personal-inventory-ui.md).
 
 **M7.6a Personal Inventory Foundation implemented; all proposed user manual checks passed.** Player inventory is separate, initially empty and limited to 50 kg, 40 L and 20 slots; session ownership prevents duplicate individual IDs. Player persistence remains future work. [Contract](docs/m7-6a-personal-inventory.md).

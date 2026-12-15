@@ -1,5 +1,7 @@
 # M6.4c.2 — Runtime Integration & Persistence
 
+Current-format update: M7.6d extends this inventory layout in MSIM v8 with an optional original geology profile; see [M7.6d](m7-6d-world-background.md).
+
 Fixed-block sessions own one owner-thread `Inventory` for bulk collection and dumping; these operations retain the existing candidate and tick ordering. A cell is moved only after the world, observer, revision and inventory checks succeed; no callback runs between the validated publications. JVM-fatal failures are outside this contract. The inventory tracks shared integer mass and volume budgets; bulk consumes no item slots. Existing HUD summaries do not copy fractions. Full inventory snapshots are used for persistence.
 
 MSIM v7 records capacity, exact bulk fractions, indexed item slots with typed state, and the session allocator checkpoint; derived physical totals are recomputed. Loading items requires the matching `ItemRegistry` via the stream or path overload; the UI uses the active fixed session's registry, which is empty by default. Definitions are not saved and no built-in ordinary items are supplied yet. A session binds its inventory to one owner and only admits already allocated instance IDs; duplicate currently owned IDs are rejected. The session allocator retains exhaustion and never reissues an ID. Historical readers currently remain, but MSIM v1–v6 compatibility and migration are not required under the Pre-Alpha policy. CRC, validation, atomic writes and isolated load publication remain mandatory.

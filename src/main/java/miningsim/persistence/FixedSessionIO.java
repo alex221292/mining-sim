@@ -16,9 +16,9 @@ import miningsim.item.*;
 import miningsim.block.Inventory;
 import miningsim.block.InventoryCapacity;
 
-/** MSIM v7 fixed-block sessions; historical readers remain available. Streams remain caller-owned. */
+/** MSIM v8 fixed-block sessions; historical readers remain available. Streams remain caller-owned. */
 public final class FixedSessionIO {
-    private static final int MAGIC=0x4d53494d, VERSION=7;
+    private static final int MAGIC=0x4d53494d, VERSION=8;
     private static int rockCode(Material m) {
         return switch(m) { case STONE -> 0; case GRANITE -> 1; case LIMESTONE -> 2; case MARBLE -> 3; default -> throw new IllegalArgumentException("Invalid rock material"); };
     }
@@ -100,6 +100,9 @@ public final class FixedSessionIO {
                 if(charge.isPresent()) { out.writeByte(2); out.writeLong(charge.get().millijoules()); }
             }
         }
+        var profile=session.geologyProfile();
+        out.writeInt(profile==null?0:profile.width());
+        if(profile!=null) for(int x=0;x<profile.width();x++) { out.writeInt(profile.surface(x)); out.writeInt(profile.stoneTop(x)); }
         out.flush(); var raw=new DataOutputStream(output); raw.writeInt((int)crc.getValue()); raw.flush();
     }
     /** Owner-thread save barrier: later commands stay queued and cannot change these bytes. */
@@ -122,7 +125,7 @@ public final class FixedSessionIO {
             if(header.readInt()!=MAGIC) throw new IOException("Invalid MSIM magic");
             int version=header.readInt(); input.reset();
             if(version==1) { var world=WorldIO.read(input); return new Loaded(world,null); }
-            if(version!=2 && version!=3 && version!=4 && version!=5 && version!=6 && version!=VERSION) throw new IOException("Unsupported MSIM version: "+version);
+            if(version<2 || version>VERSION) throw new IOException("Unsupported MSIM version: "+version);
             var crc=new CRC32(); var in=new DataInputStream(new CheckedInputStream(input,crc));
             in.readInt(); in.readInt(); int width=in.readInt(),height=in.readInt(),mode=in.readInt(),size=in.readInt(),count=in.readInt(); long nextId=in.readLong();
             dimensions(width,height);
@@ -247,6 +250,17 @@ public final class FixedSessionIO {
                     inventory.restoreSlots(slots);
                 } catch(IllegalArgumentException | ArithmeticException | NullPointerException ex) { throw new IOException("Invalid inventory",ex); }
             }
+            miningsim.world.GeologyProfile geology=null;
+            if(version>=8) {
+                int length=in.readInt();
+                if(length!=0 && length!=width) throw new IOException("Invalid geology profile length");
+                if(length!=0) {
+                    int[] surface=new int[length], stone=new int[length];
+                    for(int x=0;x<length;x++) { surface[x]=in.readInt(); stone[x]=in.readInt(); }
+                    try { geology=new miningsim.world.GeologyProfile(height,surface,stone); }
+                    catch(IllegalArgumentException ex) { throw new IOException("Invalid geology profile",ex); }
+                }
+            }
             long actual=crc.getValue(); var raw=new DataInputStream(input); long expected=Integer.toUnsignedLong(raw.readInt());
             if(actual!=expected) throw new IOException("MSIM checksum mismatch");
             if(raw.read()!=-1) throw new IOException("Unexpected trailing data after MSIM checksum");
@@ -255,6 +269,7 @@ public final class FixedSessionIO {
             catch(IllegalArgumentException | IllegalStateException ex) { throw new IOException("Invalid inventory allocator",ex); }
             try { session.blocks().restoreState(new FixedBlockWorld.SavedState(nextId,records)); }
             catch(IllegalArgumentException | IllegalStateException ex) { throw new IOException("Invalid fixed-block state: "+ex.getMessage(),ex); }
+            if(geology!=null) session.installGeologyProfile(geology);
             // Mouse strokes do not survive session replacement; release their temporary pins.
             session.blocks().releaseStroke();
             return new Loaded(world,session);

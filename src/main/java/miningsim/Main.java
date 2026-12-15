@@ -835,7 +835,7 @@ public final class Main {
         @Override protected void paintComponent(Graphics graphics) {
             super.paintComponent(graphics);
             Graphics2D g = (Graphics2D) graphics.create();
-            renderer.render(g, world, camera, getWidth(), getHeight());
+            renderer.render(g, world, camera, getWidth(), getHeight(), fixed==null?null:fixed.geologyProfile());
             if(oreOverlay>0) {
                 var visible=camera.visibleCells(getWidth(),getHeight(),world.width(),world.height());
                 var ore=miningsim.resource.OreId.values()[oreOverlay-1];

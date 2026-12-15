@@ -37,6 +37,7 @@ Dependencies: M7.4 state model informs presentation; rendering remains independe
 - **M7.6a — Personal Inventory Foundation:** implemented; all proposed user manual checks passed, primarily regression. Nonempty inventory cases remain headless until M7.6b. Separate initially empty player inventory at 50 kg, 40 L and 20 slots; shared registry and allocator, session-wide individual ownership, and explicit deletion confirmation. [Contract](m7-6a-personal-inventory.md).
 - **M7.6b — Personal Inventory UI & Catalog Target: accepted by the user.** All 12 manual cases passed and the subsequent capacity-summary alignment fix was visually accepted. Mode-specific read-only inventory and sandbox catalog targeting with owner-thread stale-target rejection. [Contract](m7-6b-personal-inventory-ui.md).
 - **M7.6c — Integration, if needed:** validate resource and unique-item ownership through supported operations. Transfers and item interactions are not implicitly authorized; define them separately if required.
+- **M7.6d — World Background:** implemented; user visual acceptance pending. Original geology profile, static sky/rock presentation and MSIM v8; [contract](m7-6d-world-background.md).
 
 Dependencies: existing M6.4 inventory contracts. Persistence of player inventory belongs to M7.8 unless explicitly agreed otherwise. No duplicated item instances.
 
@@ -52,7 +53,7 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 
 ## M7.8 — Persistence & Integration
 
-- **M7.8a — Format and ownership design:** decide the current format version and player section, permanent vs derived state, absent player, both inventories, globally unique item IDs, allocator and validation. Existing design proposes MSIM v8; that number is provisional until the persistence specification. Revisit persistence of hazard state and first-event diagnostics explicitly.
+- **M7.8a — Format and ownership design:** decide the future format version and player section, permanent vs derived state, absent player, both inventories, globally unique item IDs, allocator and validation. MSIM v8 is used by M7.6d; the future version remains provisional. Revisit persistence of hazard state and first-event diagnostics explicitly.
 - **M7.8b — Save/load:** implement the approved format with validation, integrity checks, atomic writes, safe rejection and no extra physics tick when restoring derived state. Pre-Alpha compatibility is best effort; preserve existing compatibility where it does not impede the work.
 - **M7.8c — Integration:** test round trips, malformed/unsupported data, invariants, both block sizes, modes, player lifecycle and inventory ownership; user verifies representative save/load scenarios. Player saving is currently refused until this work is implemented.
 

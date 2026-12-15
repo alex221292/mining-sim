@@ -8,6 +8,15 @@ import miningsim.world.World;
 /** Commands, block motion, then cellular simulation, all on one owner thread. */
 public final class FixedBlockSession {
     private final World world;
+    private miningsim.world.GeologyProfile geologyProfile;
+    /** Optional immutable original geology; assigned once before session publication. */
+    public miningsim.world.GeologyProfile geologyProfile() { return geologyProfile; }
+    public void installGeologyProfile(miningsim.world.GeologyProfile profile) {
+        java.util.Objects.requireNonNull(profile);
+        if (geologyProfile != null || profile.width() != world.width() || profile.height() != world.height())
+            throw new IllegalArgumentException("Invalid or already installed geology profile");
+        geologyProfile = profile;
+    }
     private final FixedBlockWorld blocks;
     private final Simulation simulation;
     private final Mining mining;
