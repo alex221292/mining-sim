@@ -6,4 +6,6 @@ Coordinates are integer cells, Y down, anchored at the centre of the feet. Candi
 
 This is initial placement only, not a guarantee against later collapse, water or moving ground. No pre-simulation is performed. Load, Clear, reference scenes and manual Spawn do not run this search. MSIM v7 is unchanged: saving with a player is refused safely; remove the player before saving. No respawn, health, death or player persistence is added.
 
+Acceptance fix: an ACTIVE player with at most 1% granular intersection may move horizontally at crouch speed to escape, without increasing the intersection or entering any new non-passable cell. A fully enclosed grain can temporarily keep the same intersection area as the player moves past it. Static overlap and larger granular overlap still block movement; BURIED and CRUSHED rules are unchanged. This does not move or remove material and does not guarantee escape in both directions. The reported 4×4 seed 357355 is covered by a headless regression test. User reacceptance is pending.
+
 Manual acceptance remains for the user: check F8, PLAYER movement, repeated and different seeds, manual Spawn/Remove, save rejection and cancellation on 4×4, and representative spawning and movement on 8×8. The no-site case is covered headlessly.

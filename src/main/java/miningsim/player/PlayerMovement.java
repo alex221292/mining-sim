@@ -1,6 +1,7 @@
 package miningsim.player;
 
 import miningsim.world.World;
+import miningsim.world.Material;
 
 /** Local, deterministic axis sweeps in cells; world bounds are solid. */
 public final class PlayerMovement {
@@ -8,6 +9,7 @@ public final class PlayerMovement {
     private static final MovementConfig CONFIG = MovementConfig.DEFAULT;
     private static final double HALF_WIDTH = PlayerSnapshot.WIDTH / 2;
     private static final double IMMERSION_EPSILON = 1e-12;
+    private static final double MAX_ESCAPE_BURIAL = 0.01;
     private PlayerMovement() { }
 
     public static boolean grounded(World world, double x, double y) {
@@ -68,7 +70,7 @@ public final class PlayerMovement {
         direction = Integer.compare(direction, 0);
         vertical = Integer.compare(vertical, 0);
         if (!PlayerPlacement.canPlace(world, p.x(), p.y(), p.posture()))
-            return new PlayerSnapshot(p.x(), p.y(), p.facing(), p.posture(), p.lifecycle(), 0, 0, false, true, p.locomotionMode());
+            return escapeGranularOverlap(world,p,direction);
         var posture = crouchRequested ? PlayerSnapshot.Posture.CROUCHING :
                 PlayerPlacement.canPlace(world, p.x(), p.y()) ? PlayerSnapshot.Posture.STANDING : p.posture();
         double height = PlayerSnapshot.height(posture);
@@ -119,6 +121,34 @@ public final class PlayerMovement {
         boolean supported = nextVy >= 0 && grounded(world, x, y);
         if (supported) nextVy = 0;
         return new PlayerSnapshot(x, y, facing, posture, p.lifecycle(), vx, nextVy, supported, false, mode);
+    }
+
+    /** Escape a tiny granular overlap without entering any new obstacle or increasing overlap. */
+    private static PlayerSnapshot escapeGranularOverlap(World w, PlayerSnapshot p, int direction) {
+        double height=PlayerSnapshot.height(p.posture());
+        double area=PlayerBurial.calculate(w,p.x(),p.y(),p.posture());
+        double x=p.x(), vx=0;
+        if (area>0 && area<=MAX_ESCAPE_BURIAL && direction!=0) {
+            double candidate=x+direction*CONFIG.crouchSpeed()*DT;
+            if (escapeClear(w,x,p.y(),candidate,height) &&
+                    PlayerBurial.calculate(w,candidate,p.y(),p.posture())<=area+1e-12) {
+                x=candidate; vx=direction*CONFIG.crouchSpeed();
+            }
+        }
+        var facing=direction<0?PlayerSnapshot.Facing.LEFT:direction>0?PlayerSnapshot.Facing.RIGHT:p.facing();
+        return new PlayerSnapshot(x,p.y(),facing,p.posture(),p.lifecycle(),vx,0,
+                grounded(w,x,p.y()),!PlayerPlacement.canPlace(w,x,p.y(),p.posture()),p.locomotionMode());
+    }
+
+    private static boolean escapeClear(World w,double oldX,double y,double newX,double height) {
+        double left=newX-HALF_WIDTH,right=newX+HALF_WIDTH,top=y-height;
+        if(left<0 || right>w.width() || top<0 || y>w.height()) return false;
+        for(int cy=(int)Math.floor(top);cy<Math.ceil(y);cy++) for(int cx=(int)Math.floor(left);cx<Math.ceil(right);cx++) {
+            var material=w.get(cx,cy);
+            if(PlayerPlacement.passable(material)) continue;
+            if(material.category()!=Material.Category.GRANULAR || cx+1<=oldX-HALF_WIDTH || cx>=oldX+HALF_WIDTH) return false;
+        }
+        return true;
     }
 
     private static PlayerSnapshot swim(World world, PlayerSnapshot p, PlayerSnapshot.Posture posture, int direction, int vertical) {
