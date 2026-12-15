@@ -25,7 +25,7 @@ class WorldBackgroundTest {
             var session=WorldGenerator.generate(c).session(); var p=session.geologyProfile();
             for(int x=0;x<c.width();x++) {
                 var l=WorldGenerator.layers(c,x); assertEquals(l.surface(),p.surface(x)); assertEquals(l.stoneTop(),p.stoneTop(x));
-                assertEquals(0,p.rockOpacity(x,l.stoneTop()-0.01));
+                assertFalse(p.rockAt(x,l.stoneTop()-0.01));
             }
             session.world().set(0,0,Material.WATER);
             session.blocks().removeAt(0,128-size);
@@ -46,7 +46,9 @@ class WorldBackgroundTest {
         for(int x=0;x<80;x++) {
             assertTrue(profile.visualStoneTop(x)>=stone[x]);
             assertTrue(profile.visualStoneTop(x)<=stone[x]+16);
-            assertEquals(0,profile.rockOpacity(x,stone[x]-0.001));
+            assertFalse(profile.rockAt(x,stone[x]-0.001));
+            assertFalse(profile.rockAt(x,profile.visualStoneTop(x)-0.001));
+            assertTrue(profile.rockAt(x,profile.visualStoneTop(x)));
             if(x>0) assertTrue(Math.abs(profile.visualStoneTop(x)-profile.visualStoneTop(x-1))<=0.5);
         }
         assertTrue(profile.visualStoneTop(39)>stone[39]);
@@ -56,7 +58,7 @@ class WorldBackgroundTest {
         for(int x=0;x<80;x++) {
             assertTrue(cliff.visualStoneTop(x)>=stone[x]);
             assertTrue(cliff.visualStoneTop(x)<=stone[x]+16);
-            assertEquals(0,cliff.rockOpacity(x,stone[x]-0.001));
+            assertFalse(cliff.rockAt(x,stone[x]-0.001));
         }
     }
     @Test void invalidProfileAndCorruptPersistenceAreRejected() throws Exception {
@@ -83,6 +85,24 @@ class WorldBackgroundTest {
         assertNull(FixedSessionIO.read(new ByteArrayInputStream(v7)).fixed().geologyProfile());
         assertNull(FixedSessionIO.read(new ByteArrayInputStream(v8)).fixed().geologyProfile());
     }
+    @Test void renderedBoundarySelectsUnmixedSkyOrRockAtEveryCell() {
+        int[] surface=new int[32], stone=new int[32], allSky=new int[32], allRock=new int[32];
+        java.util.Arrays.fill(stone,0,16,8); java.util.Arrays.fill(stone,16,32,16);
+        java.util.Arrays.fill(allSky,33);
+        var stepped=new GeologyProfile(33,surface,stone);
+        var sky=new GeologyProfile(33,surface,allSky); var rock=new GeologyProfile(33,surface,allRock);
+        var world=new World(32,33,World.Mode.BEDROCK_ENABLED); var camera=new Camera2D();
+        var renderer=new Java2DRenderer(32,33);
+        var image=new BufferedImage(64,66,BufferedImage.TYPE_INT_RGB); var g=image.createGraphics();
+        renderer.render(g,world,camera,64,66,sky); int[] skyPixels=image.getRGB(0,0,64,66,null,0,64);
+        renderer.render(g,world,camera,64,66,rock); int[] rockPixels=image.getRGB(0,0,64,66,null,0,64);
+        renderer.render(g,world,camera,64,66,stepped);
+        for(int y=0;y<32;y++) for(int x=0;x<32;x++) {
+            int index=2*y*64+2*x;
+            assertEquals(stepped.rockAt(x,y+0.5)?rockPixels[index]:skyPixels[index],image.getRGB(x*2,y*2));
+        }
+        g.dispose();
+    }
     @Test void airUnderLooseLayersIsSkyWhileExcavatedRockIsBackground() {
         int[] surface=new int[32],stone=new int[32]; java.util.Arrays.fill(surface,8); java.util.Arrays.fill(stone,16);
         var profile=new GeologyProfile(33,surface,stone);
@@ -96,7 +116,7 @@ class WorldBackgroundTest {
         int loose=img.getRGB(8,20),deep=img.getRGB(8,52);
         renderer.render(g,world,camera,64,66,null);
         assertNotEquals(img.getRGB(8,20),loose); assertNotEquals(loose,deep);
-        assertEquals(0,profile.rockOpacity(4,10.5)); assertEquals(1,profile.rockOpacity(4,26.5));
+        assertFalse(profile.rockAt(4,10.5)); assertTrue(profile.rockAt(4,26.5));
         g.dispose();
     }
     @Test void renderingIsStableAndDoesNotMutateWorld() {

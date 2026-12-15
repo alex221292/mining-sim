@@ -27,12 +27,11 @@ public final class Java2DRenderer implements Renderer {
         return image.getRGB(mirror(x*4,image.getWidth()),mirror(y*4,image.getHeight()));
     }
     private static int background(miningsim.world.GeologyProfile profile,int x,int y) {
-        int sky=texture(SKY,x,y); double opacity=profile.rockOpacity(x,y+0.5);
-        if(opacity==0) return sky;
+        if(!profile.rockAt(x,y+0.5)) return texture(SKY,x,y);
         int rock=texture(ROCK,x,y), result=0xff000000;
         for(int shift=0;shift<=16;shift+=8) {
-            int s=(sky>>shift)&255, r=(rock>>shift)&255;
-            result|=((int)Math.round(s*(1-opacity)+r*0.72*opacity))<<shift;
+            int r=(rock>>shift)&255;
+            result|=((int)Math.round(r*0.72))<<shift;
         }
         return result;
     }

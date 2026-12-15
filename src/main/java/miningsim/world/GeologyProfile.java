@@ -31,9 +31,6 @@ public final class GeologyProfile {
     public int stoneTop(int x) { return stoneTop[x]; }
     /** Derived visual boundary, in cells, never above the original rock boundary. */
     public double visualStoneTop(int x) { return visualStoneTop[x]; }
-    /** Rock opacity in [0,1], with a downward-only eight-cell smooth transition. */
-    public double rockOpacity(int x, double y) {
-        double t = Math.max(0, Math.min(1, (y - visualStoneTop[x]) / 8.0));
-        return t * t * (3 - 2 * t);
-    }
+    /** At and below the visual boundary the background is rock; above it is sky. */
+    public boolean rockAt(int x, double y) { return y >= visualStoneTop[x]; }
 }
