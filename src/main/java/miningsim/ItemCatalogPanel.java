@@ -34,11 +34,20 @@ final class ItemCatalogPanel extends JPanel {
 
     ItemCatalogPanel(ItemRegistry registry, Inventory.View view, Runnable close,
             BiFunction<ItemId, Integer, ItemSpawn.Result> spawn, java.util.function.Supplier<Inventory.View> refresh) {
+        this(registry, view, close, false, (player,id,n) -> spawn.apply(id,n), player -> refresh.get());
+    }
+    @FunctionalInterface interface TargetSpawn { ItemSpawn.Result apply(boolean player, ItemId id, int quantity); }
+    ItemCatalogPanel(ItemRegistry registry, Inventory.View view, Runnable close, boolean playerAvailable,
+            TargetSpawn spawn, java.util.function.Function<Boolean,Inventory.View> refresh) {
         super(new BorderLayout(8, 8)); setBackground(BG);
         setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(GREEN), BorderFactory.createEmptyBorder(10,10,10,10)));
         var header = new JPanel(new BorderLayout()); header.setBackground(BG);
         var title = label("Item Catalog — Sandbox only"); title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD, 21f));
-        var x = new JButton("X"); x.addActionListener(e -> close.run()); header.add(title, BorderLayout.CENTER); header.add(x, BorderLayout.EAST);
+        var target = new javax.swing.JComboBox<String>(); target.addItem("Sandbox"); if(playerAvailable) target.addItem("Player");
+        target.setName("catalog.target"); target.setBackground(CELL); target.setForeground(FG);
+        var controls = new JPanel(); controls.setBackground(BG); controls.add(label("Target:")); controls.add(target);
+        var x = new JButton("X"); x.addActionListener(e -> close.run()); controls.add(x); header.add(title, BorderLayout.CENTER); header.add(controls, BorderLayout.EAST);
+        target.addActionListener(e -> { var current=refresh.apply(target.getSelectedIndex()==1); if(current!=null) updateCapacity(current); result.setText(" "); });
         var top = column(); top.add(header);
         var capacity = new JPanel(new GridLayout(0,3,8,2)); capacity.setBackground(BG);
         capacity.add(mass); capacity.add(volume); capacity.add(slots); top.add(capacity);
@@ -86,13 +95,15 @@ final class ItemCatalogPanel extends JPanel {
         });
         add.addActionListener(e -> {
             int n = parsedQuantity(); if (selected == null || n == 0) return;
-            var r = spawn.apply(selected.id(), n); updateCapacity(refresh.get());
+            boolean player=target.getSelectedIndex()==1;
+            var r = spawn.apply(player, selected.id(), n); var current=refresh.apply(player); if(current!=null) updateCapacity(current);
             String why = switch(r.reason()) {
                 case NO_SLOTS -> "no free slots";
                 case NO_MASS -> "mass capacity reached";
                 case NO_VOLUME -> "volume capacity reached";
                 case OVERFLOW -> "inventory accounting limit reached";
                 case ID_EXHAUSTED -> "item IDs exhausted";
+                case STALE_TARGET -> "target is no longer available";
                 default -> "invalid request";
             };
             result.setText(r.added() == r.requested() ? "Added " + r.added() + " " + selected.displayName() + "."

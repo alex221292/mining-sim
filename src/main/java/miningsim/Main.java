@@ -469,7 +469,6 @@ public final class Main {
         }
 
         void toggleInventory() {
-            if(playerMode()) return;
             if(inventoryOverlay!=null) {
                 if(catalogOpen) { showOverlay(false); return; }
                 closeOverlay(); return;
@@ -543,7 +542,8 @@ public final class Main {
             if(inventoryOverlay!=null) remove(inventoryOverlay);
             catalogOpen=catalog;
             var target=fixed; var view=new miningsim.block.Inventory.View[1];
-            fixedTickOwner.tick(()->view[0]=target.inventory().view());
+            var playerInventory=new miningsim.block.Inventory[1];
+            fixedTickOwner.tick(()-> { playerInventory[0]=target.playerInventory(); view[0]=(!catalog && playerMode() && playerInventory[0]!=null ? playerInventory[0] : target.inventory()).view(); });
             var overlay=new JPanel(null) {
                 @Override protected void paintComponent(Graphics g) { g.setColor(new Color(0,0,0,175)); g.fillRect(0,0,getWidth(),getHeight()); }
                 @Override public void doLayout() {
@@ -553,13 +553,13 @@ public final class Main {
             };
             overlay.setOpaque(false); overlay.setFocusable(true);
             overlay.addMouseListener(new MouseAdapter() { }); overlay.addMouseWheelListener(e -> e.consume());
-            if(catalog) overlay.add(new ItemCatalogPanel(target.inventory().registry(), view[0], this::closeOverlay,
-                    (id,quantity)-> {
+            if(catalog) overlay.add(new ItemCatalogPanel(target.inventory().registry(), view[0], this::closeOverlay, playerInventory[0]!=null,
+                    (player,id,quantity)-> {
                         var result=new miningsim.block.ItemSpawn.Result[1];
-                        fixedTickOwner.tick(()-> { if(fixed==target) result[0]=target.spawnItem(id,quantity); });
-                        return result[0]!=null ? result[0] : new miningsim.block.ItemSpawn.Result(quantity,0,quantity,miningsim.block.ItemSpawn.Reason.INVALID_REQUEST);
-                    }, ()-> { var current=new miningsim.block.Inventory.View[1]; fixedTickOwner.tick(()->current[0]=target.inventory().view()); return current[0]; }));
-            else overlay.add(new InventoryPanel(view[0],this::closeOverlay));
+                        fixedTickOwner.tick(()-> { if(fixed==target) { target.applyCommandsAtSaveBarrier(); result[0]=player ? target.spawnPlayerItem(playerInventory[0],id,quantity) : target.spawnItem(id,quantity); } });
+                        return result[0]!=null ? result[0] : new miningsim.block.ItemSpawn.Result(quantity,0,quantity,miningsim.block.ItemSpawn.Reason.STALE_TARGET);
+                    }, player -> { var current=new miningsim.block.Inventory.View[1]; fixedTickOwner.tick(()-> { if(fixed==target && (!player || target.playerInventory()==playerInventory[0] && target.player()!=null)) current[0]=(player ? playerInventory[0] : target.inventory()).view(); }); return current[0]; }));
+            else overlay.add(new InventoryPanel(view[0],playerMode()?"Player Inventory":"Sandbox Inventory",this::closeOverlay));
             inventoryOverlay=overlay; add(overlay); syncModeToolbar();
             setTreeEnabled(materialPalette,false); setTreeEnabled(dumpPalette,false);
             doLayout(); revalidate(); repaint(); overlay.requestFocusInWindow();

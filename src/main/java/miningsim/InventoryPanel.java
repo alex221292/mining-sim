@@ -44,13 +44,16 @@ final class InventoryPanel extends JPanel {
     private final JPanel capacity;
 
     InventoryPanel(Inventory.View view, Runnable close) {
+        this(view, "Inventory", close);
+    }
+    InventoryPanel(Inventory.View view, String titleText, Runnable close) {
         super(new BorderLayout(8, 8));
         this.view = view;
         capacity=capacities();
         setBackground(BG);
         setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(GREEN), BorderFactory.createEmptyBorder(10, 10, 10, 10)));
         var header = new JPanel(new BorderLayout()); header.setBackground(BG);
-        var title = label("Inventory"); title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD, 22f));
+        var title = label(titleText); title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD, 22f));
         title.setIcon(new ToolIcon(ToolIcon.Shape.BACKPACK,28));
         var x = button("X"); x.addActionListener(e -> close.run());
         header.add(title, BorderLayout.CENTER); header.add(x, BorderLayout.EAST);

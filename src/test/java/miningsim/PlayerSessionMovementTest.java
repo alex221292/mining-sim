@@ -132,6 +132,7 @@ class PlayerSessionMovementTest {
             for(var l:s.getMouseListeners()) l.mousePressed(click);
             owner.applyCommandsAtSaveBarrier(); assertEquals(before,owner.world().mutationRevision());
             s.toggleInventory(); assertFalse(s.modeToolbar().button(miningsim.app.InteractionMode.EDIT).isEnabled());
+            s.toggleInventory(); // PLAYER inventory is now available; close it before movement checks.
             key(s,KeyEvent.KEY_PRESSED,KeyEvent.VK_D);
             for(var l:s.getFocusListeners()) l.focusLost(new FocusEvent(s,FocusEvent.FOCUS_LOST));
             key(s,KeyEvent.KEY_PRESSED,KeyEvent.VK_D); // OS repeat while key has not been released

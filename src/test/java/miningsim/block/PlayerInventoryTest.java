@@ -10,6 +10,20 @@ import org.junit.jupiter.api.Test;
 
 class PlayerInventoryTest {
     private FixedBlockSession session() { return new FixedBlockSession(new World(64,65,World.Mode.BEDROCK_ENABLED),1,4); }
+    @Test void catalogTargetUsesSharedAllocatorAndRejectsRetiredInventory() {
+        var s=session(); s.spawnPlayer(20,30); var p=s.playerInventory();
+        var id=new ItemId("miningsim:headlamp");
+        var result=s.spawnPlayerItem(p,id,100);
+        assertEquals(20,result.added()); assertEquals(ItemSpawn.Reason.NO_SLOTS,result.reason());
+        assertTrue(s.inventory().isEmpty()); assertEquals(21,s.itemAllocatorState());
+        assertTrue(s.removePlayer(s.playerRemovalConsent())); s.spawnPlayer(20,30);
+        long allocator=s.itemAllocatorState();
+        assertEquals(ItemSpawn.Reason.STALE_TARGET,s.spawnPlayerItem(p,id,1).reason());
+        assertEquals(allocator,s.itemAllocatorState()); assertTrue(s.playerInventory().isEmpty()); assertTrue(s.inventory().isEmpty());
+        assertEquals(1,s.spawnItem(id,1).added());
+        assertEquals(1,s.spawnPlayerItem(s.playerInventory(),id,1).added());
+        assertNotEquals(s.inventory().view().slots().getFirst().instance().instanceId(),s.playerInventory().view().slots().getFirst().instance().instanceId());
+    }
     @Test void spawnAndRemovalLifecycle() {
         var s=session();
         assertEquals(FixedBlockSession.PlayerSpawnResult.INVALID_POSITION,s.spawnPlayer(0,0));

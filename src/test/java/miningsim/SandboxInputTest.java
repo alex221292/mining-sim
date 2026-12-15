@@ -8,11 +8,58 @@ import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import javax.swing.SwingUtilities;
 import miningsim.world.Material;
+import miningsim.block.FixedBlockSession;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Exercises the installed Swing listeners without opening a window or starting the timer. */
 class SandboxInputTest {
+    @Test void playerInventoryAndCatalogTargetAreModeAware() throws Exception {
+        onEdt(() -> {
+            var s=sandbox(4); var session=s.fixedSession();
+            key(s,KeyEvent.VK_K,0);
+            var noPlayer=(ItemCatalogPanel)((javax.swing.JPanel)s.getComponent(0)).getComponent(0);
+            var all=new java.util.ArrayList<java.awt.Component>(); collectComponents(noPlayer,all);
+            var combo=all.stream().filter(javax.swing.JComboBox.class::isInstance).map(javax.swing.JComboBox.class::cast).findFirst().orElseThrow();
+            assertEquals(1,combo.getItemCount()); assertEquals("Sandbox",combo.getSelectedItem());
+            key(s,KeyEvent.VK_K,0);
+            assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,session.spawnPlayer(20,30));
+            key(s,KeyEvent.VK_K,0); var catalog=(ItemCatalogPanel)((javax.swing.JPanel)s.getComponent(0)).getComponent(0);
+            all.clear(); collectComponents(catalog,all);
+            combo=all.stream().filter(javax.swing.JComboBox.class::isInstance).map(javax.swing.JComboBox.class::cast).findFirst().orElseThrow();
+            assertEquals(2,combo.getItemCount()); combo.setSelectedIndex(1);
+            all.stream().filter(c->c instanceof javax.swing.JButton b && b.getText().contains("Headlamp")).map(javax.swing.JButton.class::cast).findFirst().orElseThrow().doClick();
+            all.stream().filter(c->c instanceof javax.swing.JButton b && b.getText().equals("Add to inventory")).map(javax.swing.JButton.class::cast).findFirst().orElseThrow().doClick();
+            assertEquals(1,session.playerInventory().usage().occupiedSlots()); assertTrue(session.inventory().isEmpty());
+            key(s,KeyEvent.VK_K,0); s.modeToolbar().gameModeButton().doClick();
+            key(s,KeyEvent.VK_K,0); assertEquals(0,s.getComponentCount());
+            key(s,KeyEvent.VK_I,0); var panel=(InventoryPanel)((javax.swing.JPanel)s.getComponent(0)).getComponent(0);
+            all.clear(); collectComponents(panel,all);
+            assertTrue(all.stream().anyMatch(c->c instanceof javax.swing.JLabel l && l.getText().equals("Player Inventory")));
+            var grid=all.stream().filter(c->"inventory.slots".equals(c.getName())).map(javax.swing.JPanel.class::cast).findFirst().orElseThrow();
+            assertEquals(20,grid.getComponentCount()); assertEquals(0,session.cellularTicks());
+            key(s,KeyEvent.VK_ESCAPE,0);
+            var button=java.util.Arrays.stream(s.modeToolbar().getComponents()).filter(c->c instanceof javax.swing.JToggleButton b && b.getToolTipText()!=null && b.getToolTipText().contains("Inventory")).map(javax.swing.JToggleButton.class::cast).findFirst().orElseThrow();
+            assertTrue(button.isEnabled()); button.doClick(); assertInstanceOf(InventoryPanel.class,((javax.swing.JPanel)s.getComponent(0)).getComponent(0));
+            assertEquals(0,session.cellularTicks());
+        });
+    }
+    @Test void oldCatalogCannotPopulateReplacementPlayer() throws Exception {
+        onEdt(() -> {
+            var s=sandbox(4); var session=s.fixedSession(); session.spawnPlayer(20,30);
+            key(s,KeyEvent.VK_K,0);
+            var catalog=(ItemCatalogPanel)((javax.swing.JPanel)s.getComponent(0)).getComponent(0);
+            var all=new java.util.ArrayList<java.awt.Component>(); collectComponents(catalog,all);
+            var combo=all.stream().filter(javax.swing.JComboBox.class::isInstance).map(javax.swing.JComboBox.class::cast).findFirst().orElseThrow();
+            combo.setSelectedIndex(1);
+            all.stream().filter(c->c instanceof javax.swing.JButton b && b.getText().contains("Headlamp")).map(javax.swing.JButton.class::cast).findFirst().orElseThrow().doClick();
+            assertTrue(session.removePlayer(session.playerRemovalConsent())); session.spawnPlayer(20,30);
+            long id=session.itemAllocatorState();
+            all.stream().filter(c->c instanceof javax.swing.JButton b && b.getText().equals("Add to inventory")).map(javax.swing.JButton.class::cast).findFirst().orElseThrow().doClick();
+            assertTrue(session.playerInventory().isEmpty()); assertTrue(session.inventory().isEmpty()); assertEquals(id,session.itemAllocatorState());
+            assertTrue(all.stream().anyMatch(c->c instanceof javax.swing.JLabel l && l.getText().contains("target is no longer available")));
+        });
+    }
     @Test void playerInventoryRemovalAndReplacementConfirmation() throws Exception {
         onEdt(()-> {
             for (int action=0; action<3; action++) {

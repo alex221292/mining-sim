@@ -44,7 +44,7 @@ final class ModeToolbar extends JPanel {
     void sandboxEnabled(boolean enabled) {
         if (!enabled) {
             buttons.values().forEach(b -> b.setEnabled(false));
-            inventory.setEnabled(false); catalog.setEnabled(false);
+            catalog.setEnabled(false);
             spawnPlayer.setEnabled(false); removePlayer.setEnabled(false);
         }
     }

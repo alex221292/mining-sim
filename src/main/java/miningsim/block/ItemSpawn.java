@@ -8,7 +8,7 @@ import miningsim.item.StoragePolicy;
 /** Bounded owner-thread sandbox insertion using the inventory's capacity rules. */
 public final class ItemSpawn {
     public static final int MAX_QUANTITY = 1000;
-    public enum Reason { SUCCESS, INVALID_REQUEST, UNKNOWN_ITEM, NO_MASS, NO_VOLUME, NO_SLOTS, OVERFLOW, ID_EXHAUSTED }
+    public enum Reason { SUCCESS, INVALID_REQUEST, UNKNOWN_ITEM, NO_MASS, NO_VOLUME, NO_SLOTS, OVERFLOW, ID_EXHAUSTED, STALE_TARGET }
     public record Result(int requested, int added, int remainder, Reason reason) { }
     private ItemSpawn() { }
 
