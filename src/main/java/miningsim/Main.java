@@ -657,17 +657,25 @@ public final class Main {
                 Long seed=text==null?null:text.isBlank()?java.util.concurrent.ThreadLocalRandom.current().nextLong():Long.parseLong(text.trim());
                 var generated=WorldGenerator.prepare(seed==null?null:WorldGenerationConfig.preset(seed,rockBlockSizeCells));
                 if(generated==null) return;
-                var nextFixed=generated.session(); var nextWorld=nextFixed.world();
-                var nextControl=fixedControl(nextFixed); nextControl.togglePause();
-                var nextRenderer=new Java2DRenderer(nextWorld.width(),nextWorld.height());
-                if(session!=null) session.retire();
-                world=nextWorld; fixed=nextFixed; session=null; structural=null; control=nextControl; renderer=nextRenderer;
-                publishDumpSummary(); syncModeToolbar();
-                generationSeed=seed; sceneIndex=-1; sceneName=""; left=right=strokeStarted=false;
-                camera.reset(); camera.pan(0,Math.max(0,generated.config().baseSurfaceHeight()-getHeight()/(4.0*camera.zoom())));
+                boolean spawned=publishGenerated(generated);
+                if(!spawned) JOptionPane.showMessageDialog(this,"No suitable open surface was found. You can spawn the player manually.","Player spawn",JOptionPane.INFORMATION_MESSAGE);
             } catch(IllegalArgumentException | IllegalStateException e) {
                 JOptionPane.showMessageDialog(this,e.getMessage(),"Generation failed",JOptionPane.ERROR_MESSAGE);
             } finally { previous=System.nanoTime(); accumulator=0; if(running) timer.start(); requestFocusInWindow(); repaint(); }
+        }
+
+        boolean publishGenerated(WorldGenerator.Generated generated) {
+            var nextFixed=generated.session(); var nextWorld=nextFixed.world();
+            boolean spawned=miningsim.player.ProceduralPlayerSpawn.spawn(nextFixed);
+            var nextControl=fixedControl(nextFixed); nextControl.togglePause();
+            var nextRenderer=new Java2DRenderer(nextWorld.width(),nextWorld.height());
+            if(session!=null) session.retire();
+            world=nextWorld; fixed=nextFixed; session=null; structural=null; control=nextControl; renderer=nextRenderer;
+            publishDumpSummary(); syncModeToolbar();
+            generationSeed=generated.config().seed(); sceneIndex=-1; sceneName=""; left=right=strokeStarted=false;
+            camera.reset(); camera.pan(0,Math.max(0,generated.config().baseSurfaceHeight()-getHeight()/(4.0*camera.zoom())));
+            playerMessage=spawned?"Player spawned on surface":"No open surface spawn found; place player manually";
+            return spawned;
         }
 
         private void switchRockBlockSize() {

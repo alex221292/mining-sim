@@ -1,0 +1,9 @@
+# M7.5c — Procedural Player Spawn
+
+Implemented; user manual acceptance pending. F8 prepares a generated session and searches before publication, without a physics tick. The paused session opens in SANDBOX; switch to PLAYER to follow and control the player. Manual Spawn and Remove remain available. Cancel or generation failure does not publish the prepared session. If no position exists, the generated world is still published without a player and a message explains that manual placement is available.
+
+Coordinates are integer cells, Y down, anchored at the centre of the feet. Candidates are ordered by distance from the world centre in X, smaller X first on ties, then top to bottom. The half-open standing 6×18 collider must fit entirely inside the world. Its cells and all cells above its width up to the world top must be AIR. All six cells in the support row at feet Y must be in bounds and non-passable according to `PlayerPlacement.passable`; ordinary placement is also checked. Touching the support is permitted. The first non-AIR cell per column is scanned once: any lower surface necessarily has an obstruction overhead. Work is bounded by world dimensions; the search does not alter materials, blocks, IDs or ore.
+
+This is initial placement only, not a guarantee against later collapse, water or moving ground. No pre-simulation is performed. Load, Clear, reference scenes and manual Spawn do not run this search. MSIM v7 is unchanged: saving with a player is refused safely; remove the player before saving. No respawn, health, death or player persistence is added.
+
+Manual acceptance remains for the user: check F8, PLAYER movement, repeated and different seeds, manual Spawn/Remove, save rejection and cancellation on 4×4, and representative spawning and movement on 8×8. The no-site case is covered headlessly.
