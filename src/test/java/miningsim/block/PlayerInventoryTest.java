@@ -1,0 +1,90 @@
+package miningsim.block;
+
+import static org.junit.jupiter.api.Assertions.*;
+import miningsim.item.*;
+import miningsim.resource.OreComposition;
+import miningsim.resource.OreId;
+import miningsim.world.Material;
+import miningsim.world.World;
+import org.junit.jupiter.api.Test;
+
+class PlayerInventoryTest {
+    private FixedBlockSession session() { return new FixedBlockSession(new World(64,65,World.Mode.BEDROCK_ENABLED),1,4); }
+    @Test void spawnAndRemovalLifecycle() {
+        var s=session();
+        assertEquals(FixedBlockSession.PlayerSpawnResult.INVALID_POSITION,s.spawnPlayer(0,0));
+        assertNull(s.playerInventory());
+        assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(20,30));
+        var p=s.playerInventory();
+        assertEquals(FixedBlockSession.PLAYER_CAPACITY,p.capacity());
+        assertTrue(p.isEmpty());
+        assertSame(s.inventory().registry(),p.registry());
+        assertNotSame(s.inventory(),p);
+        var ore=OreComposition.of(new OreComposition.Component(OreId.IRON,42));
+        assertEquals(Inventory.Status.SUCCESS,p.addBulk(Material.GRANITE_GRIT,ore,2).status());
+        assertEquals(2,p.count(Material.GRANITE_GRIT,ore));
+        assertEquals(0,p.usage().occupiedSlots());
+        var stale=s.playerRemovalConsent();
+        p.addBulk(Material.SAND,OreComposition.EMPTY,1);
+        assertFalse(s.removePlayer(stale));
+        s.removePlayer(); assertNotNull(s.player());
+        assertTrue(s.removePlayer(s.playerRemovalConsent()));
+        assertNull(s.playerInventory());
+        assertEquals(Inventory.Status.INVALID_REQUEST,p.addBulk(Material.SAND,OreComposition.EMPTY,1).status());
+        assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(20,30));
+        assertTrue(s.playerInventory().isEmpty());
+    }
+    @Test void instanceOwnershipIsSharedAndAtomic() {
+        var s=session(); s.spawnPlayer(20,30);
+        var a=s.inventory(); var b=s.playerInventory();
+        var def=a.registry().require(new ItemId("miningsim:iron_pickaxe"));
+        var first=new ItemInstance(a.registry(),s.allocateItemId(),def.id(),def.initialState());
+        var second=new ItemInstance(a.registry(),s.allocateItemId(),def.id(),def.initialState());
+        assertEquals(Inventory.Status.SUCCESS,a.addInstance(first).status());
+        var beforeA=a.snapshot(); var beforeB=b.snapshot(); long allocator=s.itemAllocatorState();
+        assertEquals(Inventory.Status.ID_CONFLICT,b.addInstance(first).status());
+        assertEquals(beforeA,a.snapshot()); assertEquals(beforeB,b.snapshot()); assertEquals(allocator,s.itemAllocatorState());
+        assertEquals(Inventory.Status.SUCCESS,b.addInstance(second).status());
+        assertEquals(Inventory.Status.ID_CONFLICT,a.addInstance(second).status());
+        assertEquals(Inventory.Status.SUCCESS,a.removeInstance(0).status());
+        assertEquals(Inventory.Status.SUCCESS,b.addInstance(first).status());
+        assertEquals(Inventory.Status.ID_CONFLICT,b.addInstance(first).status());
+    }
+    @Test void massVolumeAndSlotsShareBudgets() {
+        var s=session(); s.spawnPlayer(20,30); var p=s.playerInventory();
+        var plate=p.registry().require(new ItemId("miningsim:steel_plate"));
+        assertEquals(Inventory.Status.SUCCESS,p.addStack(plate,2).status());
+        assertEquals(7_850_000,p.usage().totalMassMg());
+        assertEquals(1_000_000,p.usage().totalVolumeMm3());
+        assertEquals(1,p.usage().occupiedSlots());
+        assertEquals(Inventory.Status.PARTIAL,p.addBulk(Material.SAND,OreComposition.EMPTY,100).status());
+        assertTrue(p.usage().totalMassMg()<=50_000_000);
+        assertTrue(p.usage().totalVolumeMm3()<=40_000_000);
+        assertEquals(1,p.usage().occupiedSlots());
+    }
+    @Test void slotLimitAndDeterministicReplay() {
+        Inventory.Snapshot previous=null;
+        for(int run=0;run<2;run++) {
+            var s=session(); s.spawnPlayer(20,30); var p=s.playerInventory();
+            var def=p.registry().require(new ItemId("miningsim:headlamp"));
+            for(int i=0;i<20;i++) {
+                var item=new ItemInstance(p.registry(),s.allocateItemId(),def.id(),def.initialState());
+                assertEquals(Inventory.Status.SUCCESS,p.addInstance(item).status());
+            }
+            var item=new ItemInstance(p.registry(),s.allocateItemId(),def.id(),def.initialState());
+            assertEquals(Inventory.Status.NO_SLOTS,p.addInstance(item).status());
+            if(previous!=null) assertEquals(previous,p.snapshot());
+            previous=p.snapshot();
+        }
+    }
+    @Test void saveWithPlayerAndContentsIsRejectedWithoutMutation() {
+        var s=session(); s.spawnPlayer(20,30);
+        s.playerInventory().addBulk(Material.SAND,OreComposition.EMPTY,1);
+        s.inventory().addBulk(Material.SOIL,OreComposition.EMPTY,1);
+        var player=s.playerInventory().snapshot(); var sandbox=s.inventory().snapshot();
+        var output=new java.io.ByteArrayOutputStream();
+        assertThrows(java.io.IOException.class,()->miningsim.persistence.FixedSessionIO.write(s,output));
+        assertEquals(0,output.size());
+        assertEquals(player,s.playerInventory().snapshot()); assertEquals(sandbox,s.inventory().snapshot());
+    }
+}

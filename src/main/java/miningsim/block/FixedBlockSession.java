@@ -12,6 +12,9 @@ public final class FixedBlockSession {
     private final Simulation simulation;
     private final Mining mining;
     private final Inventory inventory;
+    private final java.util.Map<Long, Inventory> itemOwners = new java.util.HashMap<>();
+    private Inventory playerInventory;
+    public static final InventoryCapacity PLAYER_CAPACITY = InventoryCapacity.limited(50_000_000L, 40_000_000L, 20);
     private miningsim.item.ItemIdAllocator itemIds = new miningsim.item.ItemIdAllocator();
     private final MaterialCollection collection;
     private final CollectionController collectionController;
@@ -35,14 +38,26 @@ public final class FixedBlockSession {
     public PlayerSpawnResult spawnPlayer(double x, double y) {
         if (player != null) return PlayerSpawnResult.ALREADY_PRESENT;
         if (!miningsim.player.PlayerPlacement.canPlace(world,x,y)) return PlayerSpawnResult.INVALID_POSITION;
+        var newInventory = new Inventory(PLAYER_CAPACITY, inventory.registry());
+        newInventory.bindInstanceAdmission(id -> itemIds.state()==0 || id<itemIds.state());
+        newInventory.bindOwners(itemOwners);
         var initial=miningsim.player.PlayerSnapshot.standing(x,y);
         player=new miningsim.player.PlayerSnapshot(x,y,initial.facing(),initial.posture(),initial.lifecycle(),0,0,
                 miningsim.player.PlayerMovement.grounded(world,x,y),false);
         playerImmersion=miningsim.player.PlayerImmersion.calculate(world,x,y,initial.posture());
         playerBurial=miningsim.player.PlayerBurial.calculate(world,x,y,initial.posture());
+        playerInventory=newInventory;
         return PlayerSpawnResult.SPAWNED;
     }
-    public void removePlayer() { player=null; crushing=null; playerBurial=0; gameMode=GameMode.SANDBOX; clearPlayerInput(); }
+    public record RemovalConsent(Inventory inventory, Inventory.Snapshot contents) { }
+    public Inventory playerInventory() { return playerInventory; }
+    public RemovalConsent playerRemovalConsent() { return playerInventory == null ? null : new RemovalConsent(playerInventory, playerInventory.snapshot()); }
+    /** Refuse stale consent, including a different player, without changing session state. */
+    public boolean removePlayer(RemovalConsent consent) {
+        if (playerInventory == null || consent == null || consent.inventory() != playerInventory || !consent.contents().equals(playerInventory.snapshot())) return false;
+        playerInventory.retire(); playerInventory=null; player=null; crushing=null; playerBurial=0; gameMode=GameMode.SANDBOX; clearPlayerInput(); return true;
+    }
+    public void removePlayer() { if (playerInventory != null && playerInventory.isEmpty()) removePlayer(playerRemovalConsent()); }
     public miningsim.player.PlayerSnapshot player() { return player; }
     public GameMode gameMode() { return gameMode; }
     public boolean setGameMode(GameMode mode) {
@@ -83,6 +98,7 @@ public final class FixedBlockSession {
         collection=new MaterialCollection(world,blocks,inventory); collectionController=new CollectionController(collection);
         dump=new MaterialDump(world,blocks,inventory); dumpController=new DumpController(dump);
         inventory.bindInstanceAdmission(id -> itemIds.state()==0 || id<itemIds.state());
+        inventory.bindOwners(itemOwners);
     }
     public World world() { return world; }
     public FixedBlockWorld blocks() { return blocks; }

@@ -39,6 +39,8 @@ class BurialTest {
             var w=new World(80,81,World.Mode.BEDROCK_ENABLED);
             var s=new FixedBlockSession(w,19,size);
             assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(30,50));
+            s.playerInventory().addBulk(Material.SAND,miningsim.resource.OreComposition.EMPTY,1);
+            var inventoryBefore=s.playerInventory().snapshot();
             s.setGameMode(FixedBlockSession.GameMode.PLAYER);
             s.playerInput(false,true,true,true,true);
             s.setGameMode(mode);
@@ -48,6 +50,7 @@ class BurialTest {
             for(int y=31;y<50;y++) { w.set(26,y,Material.WOOD); w.set(33,y,Material.WOOD); }
             s.tick();
             assertEquals(PlayerSnapshot.Lifecycle.BURIED,s.player().lifecycle());
+            assertEquals(inventoryBefore,s.playerInventory().snapshot());
             var p=s.player();
             assertEquals(0,p.velocityX()); assertEquals(0,p.velocityY());
             assertEquals(PlayerSnapshot.Posture.STANDING,p.posture());
@@ -65,7 +68,7 @@ class BurialTest {
             for(int y=31;y<50;y++) w.set(33,y,Material.AIR);
             s.playerInput(false,true,false); s.tick();
             assertTrue(s.player().x()>p.x());
-            s.removePlayer(); assertNull(s.player());
+            assertTrue(s.removePlayer(s.playerRemovalConsent())); assertNull(s.player());
             assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(50,50));
         }
     }

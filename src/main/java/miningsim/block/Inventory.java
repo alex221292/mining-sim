@@ -36,6 +36,8 @@ public final class Inventory {
     private final NavigableMap<Integer, Slot> slots = new TreeMap<>();
     private long bulkMass, bulkVolume, itemMass, itemVolume;
     private java.util.function.LongPredicate instanceAdmission;
+    private java.util.Map<Long, Inventory> owners;
+    private boolean retired;
 
     public Inventory(InventoryCapacity capacity, ItemRegistry registry) {
         this.capacity = java.util.Objects.requireNonNull(capacity);
@@ -64,6 +66,17 @@ public final class Inventory {
             throw new IllegalArgumentException("Unallocated instance ID");
         instanceAdmission = java.util.Objects.requireNonNull(admission);
     }
+    void bindOwners(java.util.Map<Long, Inventory> owners) {
+        for (var slot : slots.values()) if (slot.instance() != null && owners.containsKey(slot.instance().instanceId()))
+            throw new IllegalArgumentException("Instance already owned");
+        this.owners = owners;
+        for (var slot : slots.values()) if (slot.instance() != null) owners.put(slot.instance().instanceId(), this);
+    }
+    void retire() {
+        if (owners != null) for (var slot : slots.values()) if (slot.instance() != null) owners.remove(slot.instance().instanceId(), this);
+        slots.clear(); bulk.clear(); bulkMass = bulkVolume = itemMass = itemVolume = 0; retired = true;
+    }
+    public boolean isEmpty() { return bulk.count() == 0 && slots.isEmpty(); }
     /** Owner-thread lookup used by single-cell transfers; no fraction snapshot is created. */
     public long bulkCount(Material material) { return material == null ? 0 : bulk.count(material); }
     OreComposition firstBulkFraction(Material material) { return bulk.firstFraction(material); }
@@ -77,6 +90,7 @@ public final class Inventory {
     public CollectedMaterialStore.Summary summary() { return bulk.summary(); }
     /** Compatibility helper for owner-thread bulk population; all capacity checks still apply. */
     public void restoreFraction(Material material, OreComposition ore, long amount) {
+        if (retired) throw new IllegalStateException("Retired inventory");
         if (material == null || ore == null || amount <= 0 || !(material == Material.SAND || material == Material.GRAVEL || material == Material.SOIL || material.isGrit())
                 || !material.isGrit() && !ore.components().isEmpty()
                 || amount > massRoom() / PhysicalMaterials.cellMassMg(material)
@@ -88,7 +102,7 @@ public final class Inventory {
         bulk.restoreFraction(material, ore, amount);
         bulkMass += mass; bulkVolume += volume;
     }
-    public void clearBulk() { bulk.clear(); bulkMass = 0; bulkVolume = 0; }
+    public void clearBulk() { if (retired) throw new IllegalStateException("Retired inventory"); bulk.clear(); bulkMass = 0; bulkVolume = 0; }
     void removeFirstBulkCell(Material material, OreComposition ore) {
         bulk.remove(material, ore);
         bulkMass -= PhysicalMaterials.cellMassMg(material);
@@ -155,6 +169,7 @@ public final class Inventory {
         return Status.SUCCESS;
     }
     public AddResult addBulk(Material material, OreComposition ore, long amount) {
+        if (retired) return rejected(Status.INVALID_REQUEST, amount);
         if (material == null || ore == null || amount <= 0 ||
                 !(material == Material.SAND || material == Material.GRAVEL || material == Material.SOIL || material.isGrit()) ||
                 (!material.isGrit() && !ore.components().isEmpty())) return rejected(Status.INVALID_REQUEST, amount);
@@ -209,6 +224,7 @@ public final class Inventory {
         return !capacity.unlimited() && index >= capacity.itemSlots() ? -1 : index;
     }
     public AddResult addStack(ItemDefinition definition, long amount) {
+        if (retired) return rejected(Status.INVALID_REQUEST, amount);
         if (definition == null || amount <= 0 || definition.storagePolicy() != StoragePolicy.STACKABLE)
             return rejected(Status.INVALID_REQUEST, amount);
         if (!compatible(definition)) return rejected(Status.INCOMPATIBLE_DEFINITION, amount);
@@ -245,9 +261,11 @@ public final class Inventory {
         return result(amount, accepted, reason);
     }
     public AddResult addInstance(ItemInstance instance) {
+        if (retired) return rejected(Status.INVALID_REQUEST, 1);
         if (instance == null) return rejected(Status.INVALID_REQUEST, 1);
         if (!compatible(instance.definition())) return rejected(Status.INCOMPATIBLE_DEFINITION, 1);
         if (instanceAdmission != null && !instanceAdmission.test(instance.instanceId())) return rejected(Status.INVALID_REQUEST, 1);
+        if (owners != null && owners.containsKey(instance.instanceId())) return rejected(Status.ID_CONFLICT, 1);
         for (var slot : slots.values()) if (slot.instance() != null && slot.instance().instanceId() == instance.instanceId())
             return rejected(Status.ID_CONFLICT, 1);
         int index = freeSlot();
@@ -255,6 +273,7 @@ public final class Inventory {
         Status reason = physicalReason(instance.massMilligrams(), instance.volumeMm3());
         if (reason != Status.SUCCESS) return rejected(reason, 1);
         slots.put(index, new Slot(index, null, instance));
+        if (owners != null) owners.put(instance.instanceId(), this);
         itemMass += instance.massMilligrams(); itemVolume += instance.volumeMm3();
         return result(1, 1, Status.SUCCESS);
     }
@@ -287,6 +306,7 @@ public final class Inventory {
         var slot = slots.get(index);
         if (slot == null || slot.instance() == null) return new Removal<>(Status.NOT_FOUND, null);
         var instance = slot.instance(); slots.remove(index);
+        if (owners != null) owners.remove(instance.instanceId(), this);
         itemMass -= instance.massMilligrams(); itemVolume -= instance.volumeMm3();
         return new Removal<>(Status.SUCCESS, instance);
     }

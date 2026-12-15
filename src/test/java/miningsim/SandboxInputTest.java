@@ -13,6 +13,39 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Exercises the installed Swing listeners without opening a window or starting the timer. */
 class SandboxInputTest {
+    @Test void playerInventoryRemovalAndReplacementConfirmation() throws Exception {
+        onEdt(()-> {
+            for (int action=0; action<3; action++) {
+                final int choice=action;
+                var messages=new java.util.ArrayList<String>();
+                var s=new Main.Sandbox(false,4,(message,title)-> { messages.add(message); return choice!=0; });
+                s.setSize(800,600);
+                var session=s.fixedSession();
+                s.modeToolbar().spawnPlayerButton().doClick();
+                mouse(s,MouseEvent.MOUSE_PRESSED,100,100,MouseEvent.BUTTON1);
+                session.playerInventory().addBulk(Material.SAND,miningsim.resource.OreComposition.EMPTY,1);
+                if(action<2) s.modeToolbar().removePlayerButton().doClick(); else key(s,KeyEvent.VK_C,0);
+                assertTrue(messages.get(0).contains("player inventory"));
+                if(action==0) { assertNotNull(session.player()); assertEquals(1,session.playerInventory().count()); }
+                if(action==1) { assertNull(session.player()); assertEquals(0,session.inventory().count()); }
+                if(action==2) assertNotSame(session,s.fixedSession());
+            }
+        });
+    }
+    @Test void stalePlayerRemovalConsentIsRejectedAfterDialog() throws Exception {
+        onEdt(()-> {
+            var holder=new Main.Sandbox[1];
+            holder[0]=new Main.Sandbox(false,4,(message,title)-> {
+                holder[0].fixedSession().enqueue(()->holder[0].fixedSession().playerInventory().addBulk(Material.SAND,miningsim.resource.OreComposition.EMPTY,1));
+                return true;
+            });
+            var s=holder[0]; s.setSize(800,600);
+            s.modeToolbar().spawnPlayerButton().doClick(); mouse(s,MouseEvent.MOUSE_PRESSED,100,100,MouseEvent.BUTTON1);
+            var session=s.fixedSession(); session.playerInventory().addBulk(Material.SOIL,miningsim.resource.OreComposition.EMPTY,1);
+            s.modeToolbar().removePlayerButton().doClick();
+            assertNotNull(session.player()); assertEquals(2,session.playerInventory().count());
+        });
+    }
     @Test void playerSpawnCancellationAtFocusModalModeAndReplacement() throws Exception {
         onEdt(()-> {
             for(int kind=0;kind<4;kind++) {

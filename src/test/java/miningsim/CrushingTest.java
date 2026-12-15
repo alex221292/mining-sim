@@ -24,6 +24,16 @@ class CrushingTest {
         for(int i=0;i<FixedBlockWorld.FALL_DELAY_TICKS;i++) s.blocks().step();
         return id;
     }
+    @Test void crushingPreservesPlayerInventory() {
+        for(int size:new int[]{4,8}) {
+            var s=session(size,26,33);
+            s.playerInventory().addBulk(Material.SAND,OreComposition.EMPTY,2);
+            var before=s.playerInventory().snapshot();
+            ready(s,24,32); s.tick();
+            assertEquals(PlayerSnapshot.Lifecycle.CRUSHED,s.player().lifecycle());
+            assertEquals(before,s.playerInventory().snapshot());
+        }
+    }
     @Test void strictSweptBoundariesAndFirstEvent() {
         for(int size:new int[]{4,8}) {
             int x=24,y=32;

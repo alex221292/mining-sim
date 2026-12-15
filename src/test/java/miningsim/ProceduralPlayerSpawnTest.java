@@ -53,6 +53,7 @@ class ProceduralPlayerSpawnTest {
         for(int x=0;x<w.width();x++) w.set(x,0,Material.WATER);
         revision=w.mutationRevision();
         assertFalse(ProceduralPlayerSpawn.spawn(s)); assertNull(s.player());
+        assertNull(s.playerInventory());
         assertEquals(FixedBlockSession.GameMode.SANDBOX,s.gameMode());
         assertEquals(0,s.cellularTicks()); assertEquals(revision,w.mutationRevision());
         assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(4,20));
@@ -68,6 +69,8 @@ class ProceduralPlayerSpawnTest {
                 assertTrue(panel.publishGenerated(generated));
                 assertSame(generated.session(),panel.fixedSession());
                 assertNotNull(panel.fixedSession().player());
+                assertTrue(panel.fixedSession().playerInventory().isEmpty());
+                assertEquals(FixedBlockSession.PLAYER_CAPACITY,panel.fixedSession().playerInventory().capacity());
                 assertEquals(FixedBlockSession.GameMode.SANDBOX,panel.fixedSession().gameMode());
                 assertEquals(0,panel.fixedSession().cellularTicks());
                 assertTrue(panel.modeToolbar().pauseButton().getText().contains("RESUME"));

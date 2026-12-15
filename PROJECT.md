@@ -1,5 +1,7 @@
 # Mining Sim — Project Specification
 
+**M7.6a Personal Inventory Foundation implemented; manual acceptance pending.** Player inventory is separate, initially empty and limited to 50 kg, 40 L and 20 slots; session ownership prevents duplicate individual IDs. Player persistence and inventory UI remain future work. [Contract](docs/m7-6a-personal-inventory.md).
+
 **M7.5c Procedural Player Spawn accepted by the user.** All manual cases passed after the granular-overlap escape fix. F8 prepares a paused SANDBOX world with an open-sky player when a suitable surface exists. [Contract](docs/m7-5c-procedural-player-spawn.md).
 
 **M7.5b Player Presentation accepted by the user: 12/12 manual cases passed.** Static miner sprites replace the vector silhouette without changing player physics or camera. [Details](docs/m7-5b-player-presentation.md).

@@ -524,9 +524,19 @@ public final class Main {
         }
         private void removePlayer() {
             var target=fixed; if(target==null || inventoryOverlay!=null) return;
-            endInteraction(); target.enqueue(target::removePlayer);
-            fixedTickOwner.tick(target::applyCommandsAtSaveBarrier);
-            updatePlayerCamera(); spawningPlayer=false; playerMessage="Player removed"; syncModeToolbar(); requestFocusInWindow(); repaint();
+            boolean running=timer.isRunning(); timer.stop();
+            try {
+                var consent=new FixedBlockSession.RemovalConsent[1];
+                fixedTickOwner.tick(()-> { target.applyCommandsAtSaveBarrier(); consent[0]=target.playerRemovalConsent(); });
+                if(consent[0]==null) return;
+                if(!emptyPlayerConsent(consent[0]) && !confirmReplacement("Remove the player and permanently delete all contents of the player inventory?", "Remove player")) return;
+                boolean[] removed={false};
+                target.enqueue(()->removed[0]=target.removePlayer(consent[0]));
+                fixedTickOwner.tick(target::applyCommandsAtSaveBarrier);
+                if(!removed[0]) { playerMessage="Player inventory changed; removal cancelled"; repaint(); return; }
+                endInteraction(); fixedTickOwner.tick(target::applyCommandsAtSaveBarrier);
+                updatePlayerCamera(); spawningPlayer=false; playerMessage="Player removed"; syncModeToolbar(); requestFocusInWindow(); repaint();
+            } finally { if(running) timer.start(); }
         }
 
         private void showOverlay(boolean catalog) {
@@ -620,7 +630,24 @@ public final class Main {
             return snapshot[0];
         }
         private boolean confirmReplacement(String message,String title) {
-            return replacementConfirmation!=null?replacementConfirmation.test(message,title):JOptionPane.showConfirmDialog(this,message,title,JOptionPane.YES_NO_OPTION,JOptionPane.WARNING_MESSAGE)==JOptionPane.YES_OPTION;
+            var target=fixed;
+            var consent=new FixedBlockSession.RemovalConsent[1];
+            if(target!=null && !title.equals("Remove player")) {
+                fixedTickOwner.tick(()-> { target.applyCommandsAtSaveBarrier(); consent[0]=target.playerRemovalConsent(); });
+                if(consent[0]!=null && !emptyPlayerConsent(consent[0])) message += " The player and all contents of the player inventory will also be deleted.";
+            }
+            boolean confirmed=replacementConfirmation!=null?replacementConfirmation.test(message,title):JOptionPane.showConfirmDialog(this,message,title,JOptionPane.YES_NO_OPTION,JOptionPane.WARNING_MESSAGE)==JOptionPane.YES_OPTION;
+            if(!confirmed || target==null || title.equals("Remove player")) return confirmed;
+            boolean[] unchanged={false};
+            fixedTickOwner.tick(()-> {
+                target.applyCommandsAtSaveBarrier();
+                var now=target.playerRemovalConsent();
+                unchanged[0]=fixed==target && (consent[0]==null ? now==null : now!=null && consent[0].inventory()==now.inventory() && consent[0].contents().equals(now.contents()));
+            });
+            return unchanged[0];
+        }
+        private static boolean emptyPlayerConsent(FixedBlockSession.RemovalConsent consent) {
+            return consent.contents().usage().occupiedSlots()==0 && consent.contents().bulk().stacks().isEmpty();
         }
         private boolean fixedHasPersistentContent(FixedBlockSession target) {
             boolean[] hasContent = new boolean[1];
