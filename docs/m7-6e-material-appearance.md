@@ -1,6 +1,6 @@
 # M7.6e — Rock & Granular Material Appearance
 
-**M7.6e accepted by the user:** all five abbreviated manual cases passed, and the user liked the appearance. Supplied references guided the palettes, not image assets. No images were extracted, copied, generated or added. Existing M7.6d backgrounds and original-geology boundary are unchanged. The subsequent seam styling is experimental and awaits separate user visual acceptance.
+**M7.6e accepted by the user:** all five abbreviated manual cases passed, and the user liked the appearance. Supplied references guided the palettes, not image assets. No images were extracted, copied, generated or added. Existing M7.6d backgrounds and original-geology boundary are unchanged. The subsequent revised seam styling was also accepted by the user.
 
 The renderer precomputes a 64×64 color tile per rock or granular material from deterministic integer hashes and existing base colors. Rock uses low-amplitude two-cell patches and fine variation, granite adds light speckles, marble subtle diagonal markings; gravel has more coarse variation. Sand, soil and four separately colored rock GRIT forms use low-contrast granular variation. Pattern selection uses world cell coordinates and material identity, not time, camera, rendering order, block ID or game state. Colors are cosmetic; no cell, ore, block, simulation or persistence data are added or changed. Water and non-target colors are unchanged. Periodicity and stationary wallpaper through moving material require user assessment. No connected-region analysis or ore flecks are used.
 
@@ -8,7 +8,7 @@ The existing one-pixel-per-cell buffer limits detail; nearest-neighbor scaling c
 
 ## Verification
 
-Windows Corretto 25.0.5+10-LTS: `gradlew.bat test --tests miningsim.render.MaterialAppearanceTest --tests miningsim.render.BlockDamageTest --tests miningsim.generation.WorldBackgroundTest` and `gradlew.bat test build` passed. Tests cover palette variation and identity, world alignment, repeat/pan/zoom, edges, both block sizes, ore and block identity, unchanged serialized session and save/load, damage masks, background and water. Existing full-suite tests provide regression coverage. GUI was not launched; visual appearance, outline/crack readability, F3/F9 and moving wallpaper require user acceptance.
+Windows Corretto 25.0.5+10-LTS: `gradlew.bat test --tests miningsim.render.MaterialAppearanceTest --tests miningsim.render.BlockDamageTest --tests miningsim.generation.WorldBackgroundTest` and `gradlew.bat test build` passed. Tests cover palette variation and identity, world alignment, repeat/pan/zoom, edges, both block sizes, ore and block identity, unchanged serialized session and save/load, damage masks, background and water. Existing full-suite tests provide regression coverage. The agent did not launch the GUI; subsequent user acceptance is recorded below.
 
 ## Headless rendering measurements
 
@@ -29,8 +29,8 @@ Same machine, JVM and fixture before and after. `gradlew.bat materialAppearanceB
 
 After M7.6e acceptance, the user approved a generated visual concept for softer stone seams. The concept is a reference, not a game asset. Four Java2D edge masks are procedurally prepared once; block world origin selects a deterministic variant. A translucent outline remains visible at small zoom, with subdued irregular shading close to the edges. Masks are drawn over the ore overlay and below mining cracks; they do not alter block shape, physics, IDs or saves. The mask is scaled to the current screen square, so fine details may disappear at low zoom. Headless `gradlew.bat test --tests miningsim.render.BlockSeamsTest --tests miningsim.render.BlockDamageTest --tests miningsim.render.MaterialAppearanceTest` and `gradlew.bat test build` passed on Corretto 25.0.5+10-LTS. GUI and seam overlay performance were not measured. The previous benchmarks exclude this overlay and cannot establish its cost.
 
-After the user observed that the first seam version was too subtle in a 4×4 world, the cached masks were revised with wider irregular shadow bands and short highlights, while reducing the straight outline's opacity. The centre remains clear. The same focused tests and `gradlew.bat test build` passed again. This revision awaits user visual acceptance; GUI and performance were not measured.
+After the user observed that the first seam version was too subtle in a 4×4 world, the cached masks were revised with wider irregular shadow bands and short highlights, while reducing the straight outline's opacity. The centre remains clear. The same focused tests and `gradlew.bat test build` passed again. The user accepted this revision; the agent did not launch the GUI or measure performance.
 
 ## Manual acceptance
 
-The user passed the five abbreviated M7.6e cases for rocks and mining, granular motion, camera and environment, saves and representative 8×8 checks. For the new seams, check readability and appearance on different rocks, cracks and F9, and pan/zoom. The user decides whether the seam follow-up is acceptable.
+The user passed the five abbreviated M7.6e cases for rocks and mining, granular motion, camera and environment, saves and representative 8×8 checks. The user subsequently accepted the revised seams; no individual seam test results or count were reported.
