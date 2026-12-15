@@ -16,6 +16,14 @@ tasks.register('worldBackgroundBenchmark', JavaExec) {
     systemProperty 'java.awt.headless', 'true'
 }
 
+tasks.register('materialAppearanceBenchmark', JavaExec) {
+    group = 'verification'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'miningsim.benchmark.MaterialAppearanceBenchmark'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+    systemProperty 'java.awt.headless', 'true'
+}
+
 dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
