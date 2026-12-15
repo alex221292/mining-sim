@@ -1,6 +1,6 @@
 # M7.5b — Player Presentation
 
-Implemented; user visual acceptance pending. Two static right-facing PNGs replace the vector silhouette. Actual snapshot posture selects the frame and facing mirrors it. ACTIVE, BURIED and CRUSHED use the same presentation. The helmet lamp is artwork only; there is no gameplay light, animation or equipment connection.
+Accepted by the user: all 12 manual cases passed (10 for 4×4 and 2 for 8×8). Two static right-facing PNGs replace the vector silhouette. Actual snapshot posture selects the frame and facing mirrors it. ACTIVE, BURIED and CRUSHED use the same presentation. The helmet lamp is artwork only; there is no gameplay light, animation or equipment connection.
 
 ## Resources and attribution
 
@@ -12,6 +12,6 @@ Images are cached after first use in the rendering layer. Missing, unreadable, m
 
 ## Verification and limitations
 
-Focused headless tests cover assets, posture, mirroring, lifecycle, collision dimensions, rendering-independent movement and loading errors, as well as existing player, hazard and camera regression tests. GUI is not run by the agent; the user must check 4×4 including zoom, movement, crouch, water, hazards, F3 and camera/modes, and representative 8×8 posture/facing/feet cases. Visual quality and sprite/collider alignment await user acceptance. No benchmark was requested.
+Focused headless tests cover assets, posture, mirroring, lifecycle, collision dimensions, rendering-independent movement and loading errors, as well as existing player, hazard and camera regression tests. The agent did not run the GUI; the user reported all 12 manual cases passed, covering 4×4 zoom, movement, crouch, water, hazards, F3 and camera/modes, and 8×8 posture/facing/feet cases. No benchmark was requested.
 
 With Corretto 25.0.5 and Gradle 9.2.1, the focused `test` run passed for `PlayerPresentationTest`, `PlayerCameraTest`, `CameraTest`, `PlayerMovementTest`, `PlayerCrouchingTest`, `PlayerSwimmingTest`, `PlayerSessionMovementTest`, `PlayerFoundationTest`, `PlayerToolbarStabilizationTest`, `BurialTest` and `CrushingTest`. `gradlew.bat test build` passed; an earlier attempt timed out after 120 seconds and was repeated with a longer timeout.
