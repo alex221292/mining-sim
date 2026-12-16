@@ -1,6 +1,6 @@
 # Mining Sim — Project Specification
 
-**M7.7d Player Dump implemented; user manual acceptance pending.** Personal bulk material can be discharged into accessible air cells; [contract and verification](docs/m7-7d-player-dump.md).
+**M7.7d Player Dump:** the user passed all 12 manual cases for the original 12-tick implementation. The subsequent reduction of PLAYER Collect and Dump to 6 ticks is pending manual verification; [contract](docs/m7-7d-player-dump.md).
 
 **M7.7c Player Collect accepted by the user:** all 12 original manual cases passed; the later single-cell cursor and 12-tick delay adjustment was also accepted. [Contract](docs/m7-7c-player-collect.md).
 

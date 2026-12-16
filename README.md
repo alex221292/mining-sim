@@ -2,7 +2,7 @@
 
 Current sandbox editing controls and manual checks: [M6.2c.1a precision editing](docs/m6-2c1a-precision-editing.md). B switches brush/pen; fixed rocks use a grid-aligned block preview. Paused edits are queued until a step, resume, or save barrier.
 
-In PLAYER, F2/M selects Mining, F5/G Collect and F6 Dump. Hold left mouse to use the selected action; Collect and Dump target one cell and take 12 physical ticks. Dump requires an explicit personal-inventory material selection. Mining is the default when entering PLAYER; Edit remains sandbox-only. See [Player Dump](docs/m7-7d-player-dump.md).
+In PLAYER, F2/M selects Mining, F5/G Collect and F6 Dump. Hold left mouse to use the selected action; Collect and Dump target one cell and take 6 physical ticks. Dump requires an explicit personal-inventory material selection. Mining is the default when entering PLAYER; Edit remains sandbox-only. See [Player Dump](docs/m7-7d-player-dump.md).
 
 M4.7: fixed-block-сцены сохраняются в MSIM v2; MSIM v1 загружается отдельно в LEGACY-режиме. Состояние RNG не сохраняется, поэтому точное продолжение replay не гарантировано. Подробнее: `docs/m4-7-fixed-block-persistence_ru.md`.
 

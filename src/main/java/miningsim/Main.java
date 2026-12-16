@@ -995,9 +995,9 @@ public final class Main {
             }
             if(interactionMode==miningsim.app.InteractionMode.COLLECT && fixed!=null) {
                 if(!playerMode()) drawCollectionHud(g);
-                else { var reason=fixed.playerCollectResult(); g.setColor(Color.WHITE); g.drawString(reason==null?"COLLECT | 1 cell / 12 ticks | reach 15":reason==miningsim.block.MaterialCollection.Result.NO_MASS?"COLLECT | inventory mass limit":"COLLECT | inventory volume limit",8,118); }
+                else { var reason=fixed.playerCollectResult(); g.setColor(Color.WHITE); g.drawString(reason==null?"COLLECT | 1 cell / "+FixedBlockSession.PLAYER_COLLECT_TICKS+" ticks | reach 15":reason==miningsim.block.MaterialCollection.Result.NO_MASS?"COLLECT | inventory mass limit":"COLLECT | inventory volume limit",8,118); }
             }
-            if(interactionMode==miningsim.app.InteractionMode.DUMP && fixed!=null) { g.setColor(Color.WHITE); g.drawString("DUMP | "+(dumpMaterial==null?"No material selected":miningsim.app.CollectionHud.materialName(dumpMaterial))+" | "+dumpCount(dumpMaterial)+" cells | "+(playerMode()?"1 cell / 12 ticks":"radius 3 | 4 cells/tick"),8,118); }
+            if(interactionMode==miningsim.app.InteractionMode.DUMP && fixed!=null) { g.setColor(Color.WHITE); g.drawString("DUMP | "+(dumpMaterial==null?"No material selected":miningsim.app.CollectionHud.materialName(dumpMaterial))+" | "+dumpCount(dumpMaterial)+" cells | "+(playerMode()?"1 cell / "+FixedBlockSession.PLAYER_DUMP_TICKS+" ticks":"radius 3 | 4 cells/tick"),8,118); }
             if(!playerMessage.isEmpty()) { g.setColor(Color.WHITE); g.drawString(playerMessage,8,getHeight()-26); }
             g.dispose();
             frames++;

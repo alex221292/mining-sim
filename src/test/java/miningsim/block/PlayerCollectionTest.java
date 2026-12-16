@@ -12,16 +12,17 @@ import org.junit.jupiter.api.Test;
 class PlayerCollectionTest {
     private static void collectTicks(FixedBlockSession s) { for(int i=0;i<FixedBlockSession.PLAYER_COLLECT_TICKS;i++) s.tick(); }
     @Test void delayedSingleCellAndRetargetReset() {
+        assertEquals(6,FixedBlockSession.PLAYER_COLLECT_TICKS);
         for(int size:new int[]{4,8}) {
             var w=new World(64,65,World.Mode.BEDROCK_ENABLED); var s=new FixedBlockSession(w,42,size);
             assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64)); s.setGameMode(FixedBlockSession.GameMode.PLAYER);
             for(int x=23;x<=26;x++) w.set(x,61,Material.WOOD);
             w.set(24,60,Material.SOIL); w.set(25,60,Material.SOIL);
             s.playerCollectPress(24,60);
-            for(int i=0;i<11;i++) s.tick();
+            for(int i=0;i<FixedBlockSession.PLAYER_COLLECT_TICKS-1;i++) s.tick();
             assertEquals(0,s.playerInventory().count());
             s.playerCollectAim(25,60);
-            for(int i=0;i<11;i++) s.tick();
+            for(int i=0;i<FixedBlockSession.PLAYER_COLLECT_TICKS-1;i++) s.tick();
             assertEquals(0,s.playerInventory().count()); s.tick();
             assertEquals(1,s.playerInventory().count()); assertEquals(Material.SOIL,w.get(24,60));
             assertEquals(Material.AIR,w.get(25,60));
@@ -31,10 +32,10 @@ class PlayerCollectionTest {
         var w=new World(64,65,World.Mode.BEDROCK_ENABLED); var s=new FixedBlockSession(w,42,4);
         assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64)); s.setGameMode(FixedBlockSession.GameMode.PLAYER);
         for(int x=23;x<=25;x++) w.set(x,61,Material.WOOD); w.set(24,60,Material.SOIL);
-        s.playerCollectPress(24,60); for(int i=0;i<11;i++) s.tick();
+        s.playerCollectPress(24,60); for(int i=0;i<FixedBlockSession.PLAYER_COLLECT_TICKS-1;i++) s.tick();
         w.set(24,60,Material.SAND); s.tick(); assertEquals(0,s.playerInventory().count());
         w.set(24,59,Material.WOOD); s.tick(); w.set(24,59,Material.AIR);
-        for(int i=0;i<11;i++) s.tick(); assertEquals(0,s.playerInventory().count());
+        for(int i=0;i<FixedBlockSession.PLAYER_COLLECT_TICKS-1;i++) s.tick(); assertEquals(0,s.playerInventory().count());
         s.tick(); assertEquals(1,s.playerInventory().count(Material.SAND));
     }
     @Test void changedOreAndReleaseResetProgress() {
@@ -44,10 +45,10 @@ class PlayerCollectionTest {
         var a=OreComposition.of(new OreComposition.Component(OreId.IRON,100));
         var b=OreComposition.of(new OreComposition.Component(OreId.GOLD,99));
         w.set(24,60,Material.GRANITE_GRIT); w.setGritOre(24,60,a);
-        s.playerCollectPress(24,60); for(int i=0;i<11;i++) s.tick();
+        s.playerCollectPress(24,60); for(int i=0;i<FixedBlockSession.PLAYER_COLLECT_TICKS-1;i++) s.tick();
         w.setGritOre(24,60,b); s.tick(); assertEquals(0,s.playerInventory().count());
         s.playerCollectRelease(); s.playerCollectPress(24,60);
-        for(int i=0;i<11;i++) s.tick(); assertEquals(0,s.playerInventory().count());
+        for(int i=0;i<FixedBlockSession.PLAYER_COLLECT_TICKS-1;i++) s.tick(); assertEquals(0,s.playerInventory().count());
         s.tick(); assertEquals(1,s.playerInventory().count(Material.GRANITE_GRIT,b));
     }
     @Test void topBoundaryAndReachAreExplicit() {

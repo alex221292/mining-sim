@@ -22,7 +22,7 @@ public final class FixedBlockSession {
     private final Mining mining;
     private boolean playerMiningHeld, playerMiningArmed;
     private boolean playerCollectHeld, playerCollectArmed;
-    public static final int PLAYER_COLLECT_TICKS = 12;
+    public static final int PLAYER_COLLECT_TICKS = 6;
     private int playerCollectX, playerCollectY;
     private int playerCollectProgress;
     private Material playerCollectMaterial;
@@ -35,7 +35,7 @@ public final class FixedBlockSession {
     private Material playerDumpMaterial;
     private Inventory playerDumpInventory;
     private miningsim.resource.OreComposition playerDumpOre;
-    public static final int PLAYER_DUMP_TICKS = 12;
+    public static final int PLAYER_DUMP_TICKS = 6;
     private double miningCursorX, miningCursorY;
     private FixedBlockWorld.Block playerMiningBlock;
     private final Inventory inventory;

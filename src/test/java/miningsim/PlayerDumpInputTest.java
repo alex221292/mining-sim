@@ -34,10 +34,10 @@ class PlayerDumpInputTest {
             assertFalse(ui.dumpPalette().button(Material.GRAVEL).isVisible());
             assertFalse(ui.dumpPalette().button(Material.SAND).isSelected());
             ui.camera().restore(new miningsim.app.Camera2D.View(0,200,2));
-            mouse(ui,true); for(int i=0;i<12;i++) s.tick();
+            mouse(ui,true); for(int i=0;i<miningsim.block.FixedBlockSession.PLAYER_DUMP_TICKS;i++) s.tick();
             assertEquals(1,s.playerInventory().count(Material.SAND)); mouse(ui,false);
             ui.dumpPalette().button(Material.SAND).doClick(); mouse(ui,true);
-            for(int i=0;i<12;i++) s.tick();
+            for(int i=0;i<miningsim.block.FixedBlockSession.PLAYER_DUMP_TICKS;i++) s.tick();
             assertEquals(0,s.playerInventory().count(Material.SAND));
             assertEquals(1,s.playerInventory().count(Material.SOIL)); assertEquals(2,s.inventory().count(Material.GRAVEL));
             ui.modeToolbar().pauseButton().doClick();
@@ -60,7 +60,7 @@ class PlayerDumpInputTest {
                 ui.changeMode(InteractionMode.DUMP); ui.modeToolbar().gameModeButton().doClick();
                 ui.modeToolbar().dumpButton().doClick(); ui.dumpPalette().button(Material.SAND).doClick();
                 ui.camera().restore(new miningsim.app.Camera2D.View(0,200,2)); mouse(ui,true);
-                for(int i=0;i<6;i++) s.tick();
+                for(int i=0;i<3;i++) s.tick();
                 long tick=s.cellularTicks(), revision=s.world().mutationRevision();
                 var image=new java.awt.image.BufferedImage(800,600,java.awt.image.BufferedImage.TYPE_INT_ARGB);
                 var g=image.createGraphics(); ui.drawToolPreview(g); g.dispose();
