@@ -11,13 +11,13 @@ import miningsim.world.World;
 import org.junit.jupiter.api.Test;
 
 class PlayerMiningTest {
-    @Test void firstSurfaceAndCorner() {
+    @Test void cursorSelectsBlockRatherThanIndividualSurfacePoint() {
         var w=new World(64,65,World.Mode.BEDROCK_ENABLED); var blocks=new FixedBlockWorld(w,4);
         assertTrue(blocks.place(24,24,true));
         var target=PlayerMiningTarget.select(w,blocks,PlayerSnapshot.standing(20,38),26,26);
         assertNotNull(target); assertEquals(BlockAccessibility.Face.LEFT,target.face());
         assertEquals(24,target.x()); assertTrue(target.y()>24 && target.y()<28);
-        assertNull(PlayerMiningTarget.select(w,blocks,PlayerSnapshot.standing(20,33),26,26));
+        assertEquals(BlockAccessibility.Result.ACCESSIBLE,PlayerMiningTarget.select(w,blocks,PlayerSnapshot.standing(20,33),26,26).accessibility());
     }
 
     @Test void selectionUsesSurfaceReachAndActualPosture() {
@@ -51,6 +51,18 @@ class PlayerMiningTest {
         assertEquals(4,s.mining().accumulatedWork(b.id()));
     }
 
+    @Test void movingCursorWithinSameBlockDoesNotInterruptMining() {
+        for(int size:new int[]{4,8}) {
+            var s=new FixedBlockSession(new World(64,65,World.Mode.BEDROCK_ENABLED),42,size);
+            int y=64-size; assertTrue(s.blocks().place(24,y,false)); var b=s.blocks().blockAt(24,y);
+            assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64));
+            assertTrue(s.setGameMode(FixedBlockSession.GameMode.PLAYER));
+            s.playerMiningPress(24.1,y+0.1); s.tick();
+            s.playerMiningAim(24+size-0.1,y+size-0.1); s.tick();
+            assertEquals(4,s.mining().accumulatedWork(b.id()));
+        }
+    }
+
     @Test void miningConvertsBothSizesWithoutCollecting() {
         for(int size:new int[]{4,8}) {
             var w=new World(64,65,World.Mode.BEDROCK_ENABLED); var s=new FixedBlockSession(w,42,size);
@@ -76,12 +88,32 @@ class PlayerMiningTest {
         var b=s.blocks().blockAt(24,60);
         w.set(21,55,Material.WATER);
         s.playerMiningPress(25,62); s.tick(); assertEquals(2,s.mining().accumulatedWork(b.id()));
+        for(int y=45;y<64;y++) w.set(21,y,Material.WOOD);
         w.set(21,55,Material.SAND);
         s.tick(); assertEquals(2,s.mining().accumulatedWork(b.id()));
-        for(int y=0;y<64;y++) for(int x=0;x<64;x++) if(w.get(x,y)==Material.SAND) w.set(x,y,Material.AIR);
+        for(int y=0;y<64;y++) for(int x=0;x<64;x++) if(w.get(x,y)==Material.SAND || x==21 && w.get(x,y)==Material.WOOD) w.set(x,y,Material.AIR);
         s.tick(); assertEquals(2,s.mining().accumulatedWork(b.id()));
         s.playerMiningRelease(); s.playerMiningPress(25,62); s.tick(); assertEquals(4,s.mining().accumulatedWork(b.id()));
         s.setGameMode(FixedBlockSession.GameMode.SANDBOX); s.tick(); assertEquals(4,s.mining().accumulatedWork(b.id()));
+    }
+
+    @Test void allCursorPositionsShareBlockAccessibilityAndOtherFacesCanBeUsed() {
+        for(int size:new int[]{4,8}) {
+            var w=new World(64,65,World.Mode.BEDROCK_ENABLED); var blocks=new FixedBlockWorld(w,size);
+            assertTrue(blocks.place(24,24,true));
+            var player=PlayerSnapshot.standing(20,35);
+            for(int y=24;y<24+size;y++) w.set(23,y,Material.SAND);
+            for(double x=24.25;x<24+size;x+=1) for(double y=24.25;y<24+size;y+=1) {
+                var target=PlayerMiningTarget.select(w,blocks,player,x,y);
+                assertNotNull(target); assertEquals(BlockAccessibility.Result.ACCESSIBLE,target.accessibility());
+                assertEquals(BlockAccessibility.Face.TOP,target.face());
+            }
+            for(int x=24;x<24+size;x++) w.set(x,23,Material.SAND);
+            var blocked=PlayerMiningTarget.select(w,blocks,player,24.25,24.25);
+            assertEquals(BlockAccessibility.Result.BLOCKED,blocked.accessibility());
+            for(double x=24.25;x<24+size;x+=1) for(double y=24.25;y<24+size;y+=1)
+                assertEquals(blocked,PlayerMiningTarget.select(w,blocks,player,x,y));
+        }
     }
 
     @Test void staleTargetCannotMineReplacement() {

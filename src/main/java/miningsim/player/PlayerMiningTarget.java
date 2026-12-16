@@ -3,7 +3,7 @@ package miningsim.player;
 import miningsim.block.FixedBlockWorld;
 import miningsim.world.World;
 
-/** Read-only selection of the first surface of the block under a world-space cursor. */
+/** Read-only, bounded sampling of the exposed surfaces of the block under the cursor. */
 public final class PlayerMiningTarget {
     public record Selection(FixedBlockWorld.Block block, BlockAccessibility.Face face, double x, double y,
                             BlockAccessibility.Result accessibility) { }
@@ -15,24 +15,22 @@ public final class PlayerMiningTarget {
         var b = blocks.blockAt((int)Math.floor(cx), (int)Math.floor(cy));
         if (b == null) return null;
         double ox = player.x(), oy = player.y() - (player.posture() == PlayerSnapshot.Posture.STANDING ? 13 : 8);
-        double dx = cx - ox, dy = cy - oy;
         int size = blocks.rockBlockSizeCells();
         double minX = b.x(), maxX = b.x() + size, minY = b.y(), maxY = b.y() + size;
         if (ox >= minX && ox <= maxX && oy >= minY && oy <= maxY) return null;
-        double tx = dx > 0 ? (minX - ox) / dx : dx < 0 ? (maxX - ox) / dx : Double.NEGATIVE_INFINITY;
-        double ty = dy > 0 ? (minY - oy) / dy : dy < 0 ? (maxY - oy) / dy : Double.NEGATIVE_INFINITY;
-        double t = Math.max(tx, ty);
-        if (!Double.isFinite(t) || t < 0 || t > 1 || tx == ty) return null;
-        BlockAccessibility.Face face;
-        double x, y;
-        if (tx > ty) {
-            face = dx > 0 ? BlockAccessibility.Face.LEFT : BlockAccessibility.Face.RIGHT;
-            x = dx > 0 ? minX : maxX; y = oy + t * dy;
-        } else {
-            face = dy > 0 ? BlockAccessibility.Face.TOP : BlockAccessibility.Face.BOTTOM;
-            x = ox + t * dx; y = dy > 0 ? minY : maxY;
+        Selection best = null;
+        for (var face : BlockAccessibility.Face.values()) for (int i=0; i<size; i++) {
+            double x = switch(face) { case LEFT -> minX; case RIGHT -> maxX; default -> minX+i+0.5; };
+            double y = switch(face) { case TOP -> minY; case BOTTOM -> maxY; default -> minY+i+0.5; };
+            var result = BlockAccessibility.check(world, blocks, player, b, x, y, face);
+            var candidate = new Selection(b, face, x, y, result);
+            if (result == BlockAccessibility.Result.ACCESSIBLE) return candidate;
+            if (best == null || rank(result) > rank(best.accessibility())) best = candidate;
         }
-        var result = BlockAccessibility.check(world, blocks, player, b, x, y, face);
-        return new Selection(b, face, x, y, result);
+        return best;
+    }
+
+    private static int rank(BlockAccessibility.Result result) {
+        return switch(result) { case ACCESSIBLE -> 3; case BLOCKED -> 2; case OUT_OF_REACH -> 1; case INVALID_TARGET -> 0; };
     }
 }
