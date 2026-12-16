@@ -1,6 +1,6 @@
 # M7 Player Architecture
 
-M7.7a provides a headless fixed-block surface accessibility query: [contract](m7-7a-reach-accessibility.md). M7.7b connects PLAYER mining and diagnostic feedback; [contract](m7-7b-player-mining.md). The user accepted both after all proposed manual cases passed. M7.7c player collection and temporary action controls: [contract](m7-7c-player-collect.md); manual acceptance remains pending.
+M7.7a provides a headless fixed-block surface accessibility query: [contract](m7-7a-reach-accessibility.md). M7.7b connects PLAYER mining and diagnostic feedback; [contract](m7-7b-player-mining.md). The user accepted both after all proposed manual cases passed. M7.7c player collection and temporary action controls were accepted, including the subsequent single-cell and delay adjustment: [contract](m7-7c-player-collect.md).
 
 M7.2 and M7.2a are **ACCEPTED**: initial M7.2 acceptance was 102/104 PASS, and the user passed all M7.2a reacceptance cases, closing both PLAYER pause issues. Calibration and controls: [movement calibration](m7-2a-movement-calibration.md). M7.3 is **COMPLETE / ACCEPTED**: [M7.3a running](m7-3a-running.md) 10/10, [M7.3b crouching](m7-3b-crouching.md) 8/8, and [M7.3c swimming](m7-3c-swimming.md) 9/9 PASS; 27/27 PASS, 0 FAIL overall. [M7.4b Burial](m7-4b-burial.md) is accepted by the user; manual case 6 was not performed.
 

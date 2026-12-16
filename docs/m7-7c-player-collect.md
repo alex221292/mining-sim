@@ -1,5 +1,7 @@
 # M7.7c — Player Collect
 
+**Accepted by the user.** All 12 original manual cases passed; the user subsequently accepted the requested single-cell cursor and 12-tick delay adjustment. No separate case count or block-size breakdown was reported for that adjustment.
+
 In PLAYER, Mining (F2/M) and Collect (F5/G) are temporary actions, not equipped tools. Mining is selected on entry; the previous sandbox action is restored on exit. EDIT and DUMP remain unavailable. A cancelled hold requires release and a new press. Pause, focus loss, overlays, mode changes and incapacitation cancel it.
 
 The initial radius-three implementation passed all 12 user manual cases; the user then requested a smaller, slower PLAYER action. The subsequent adjustment targets exactly the cursor cell and requires 12 consecutive physical ticks (0.2 s at 60 TPS). SANDBOX retains its radius-three disk and four successful cells per tick. The PLAYER target is checked at the collection stage after block motion and mining, before cellular simulation and player update. A granular cell is exposed only when the cell immediately above is AIR or WATER; the outside of the top world boundary is blocked.
@@ -19,4 +21,4 @@ On Windows, with Corretto 25.0.5 configured in the process as in `AGENTS.md`, th
 .\gradlew.bat test build
 ```
 
-The headless tests exercise both block sizes, action changes and interruptions, exposed layers, reach, LOS, capacity and exact ore fractions, replay, and existing sandbox, mining and persistence paths. No benchmark was run. The user's original M7.7c cases passed; manual acceptance of the single-cell delay adjustment is pending.
+The headless tests exercise both block sizes, action changes and interruptions, exposed layers, reach, LOS, capacity and exact ore fractions, replay, and existing sandbox, mining and persistence paths. No benchmark was run. The user accepted both the original M7.7c implementation and the subsequent single-cell delay adjustment.
