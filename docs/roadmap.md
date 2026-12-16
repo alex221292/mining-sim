@@ -58,9 +58,11 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 
 ## GPU Rendering & Visual Effects — after M7.8, before M8
 
+**GPU / Swing spike:** isolated prototype implemented and headless build verified; user GUI/GPU acceptance pending. Java2D remains the full backend. [Details and checklist](gpu-swing-spike.md). This does not approve GPU backend implementation or establish GPU-vendor compatibility.
+
 The user agreed to place a separate graphics stage here; its milestone designation and individual BUILD specifications remain to be agreed. M7.5 covers player presentation and camera, not migration of the entire renderer. The following slices are a provisional sequence, not approved implementation details:
 
-- **Audit and design:** establish the renderer/simulation boundary, compare backend options, agree visual references and measurement methodology. LWJGL + OpenGL is a candidate, not a final selection. Decide whether Java2D remains a full alternative backend or only a diagnostic one.
+- **Audit and design:** establish the renderer/simulation boundary, compare backend options, agree visual references and measurement methodology. LWJGL + OpenGL is a candidate, not a final selection. Java2D remains a full alternative backend at least until GPU parity.
 - **GPU foundation:** introduce the agreed window/context and GPU world display, retaining CPU simulation and a way to compare with Java2D.
 - **Batching and texture atlas:** render blocks, materials, player and other visible elements efficiently using the agreed assets and data transfer approach.
 - **Shaders and lighting:** add an agreed minimal set of visual effects, such as lighting and darkening. Gameplay lighting and visibility rules remain independent of GPU implementation.

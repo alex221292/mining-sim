@@ -8,6 +8,42 @@ java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
 application { mainClass = 'miningsim.Main' }
 sourceSets.main.resources.srcDir 'assets'
 
+// The experiment is deliberately absent from the game's runtime and distribution.
+sourceSets { gpuSpike }
+dependencies {
+    gpuSpikeImplementation platform('org.lwjgl:lwjgl-bom:3.4.2')
+    gpuSpikeImplementation 'org.lwjglx:lwjgl3-awt:0.2.5'
+    gpuSpikeImplementation 'org.lwjgl:lwjgl-opengl'
+    gpuSpikeRuntimeOnly 'org.lwjgl:lwjgl::natives-windows'
+    gpuSpikeRuntimeOnly 'org.lwjgl:lwjgl-opengl::natives-windows'
+}
+tasks.register('gpuSwingSpike', JavaExec) {
+    group = 'application'
+    description = 'Manually run the isolated Windows x64 Swing/OpenGL experiment.'
+    classpath = sourceSets.gpuSpike.runtimeClasspath
+    mainClass = 'miningsim.spike.GpuSwingSpike'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+tasks.register('verifyGpuSpikeIsolation') {
+    group = 'verification'
+    dependsOn 'distZip', 'gpuSpikeClasses'
+    doLast {
+        def spikeFiles = sourceSets.gpuSpike.runtimeClasspath.files
+        def names = spikeFiles.collect { it.name }
+        ['lwjgl-3.4.2-natives-windows.jar', 'lwjgl-opengl-3.4.2-natives-windows.jar'].each {
+            if (!names.contains(it)) throw new GradleException("Missing spike native: ${it}")
+        }
+        def normal = sourceSets.main.runtimeClasspath.files.collect { it.name }
+        def distribution = zipTree(tasks.named('distZip').get().archiveFile.get().asFile).files.collect { it.name }
+        if ((normal + distribution).any { it.toLowerCase().contains('lwjgl') })
+            throw new GradleException('LWJGL leaked into game runtime or distribution')
+        if (application.mainClass.get() != 'miningsim.Main') throw new GradleException('Game entry point changed')
+        println "Spike runtime: ${names}"
+        println "Game runtime: ${normal}; distribution has no LWJGL; mainClass=miningsim.Main"
+    }
+}
+
 tasks.register('worldBackgroundBenchmark', JavaExec) {
     group = 'verification'
     classpath = sourceSets.main.runtimeClasspath
