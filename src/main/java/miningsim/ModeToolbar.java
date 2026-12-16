@@ -44,7 +44,6 @@ final class ModeToolbar extends JPanel {
     void sandboxEnabled(boolean enabled) {
         if (!enabled) {
             buttons.get(InteractionMode.EDIT).setEnabled(false);
-            buttons.get(InteractionMode.DUMP).setEnabled(false);
             catalog.setEnabled(false);
             spawnPlayer.setEnabled(false); removePlayer.setEnabled(false);
         }

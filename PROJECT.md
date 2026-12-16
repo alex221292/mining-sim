@@ -1,5 +1,7 @@
 # Mining Sim — Project Specification
 
+**M7.7d Player Dump implemented; user manual acceptance pending.** Personal bulk material can be discharged into accessible air cells; [contract and verification](docs/m7-7d-player-dump.md).
+
 **M7.7c Player Collect accepted by the user:** all 12 original manual cases passed; the later single-cell cursor and 12-tick delay adjustment was also accepted. [Contract](docs/m7-7c-player-collect.md).
 
 **M7.6e Rock & Granular Material Appearance accepted by the user:** all five abbreviated manual cases passed, and the subsequent revised block seam styling was also accepted. Deterministic renderer patterns do not affect physics or MSIM v8. [Contract and measurements](docs/m7-6e-material-appearance.md).

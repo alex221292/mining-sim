@@ -29,11 +29,12 @@ class PlayerCollectInputTest {
             ui.changeMode(InteractionMode.DUMP); ui.modeToolbar().gameModeButton().doClick();
             assertTrue(ui.modeToolbar().button(InteractionMode.MINING).isSelected());
             assertFalse(ui.modeToolbar().button(InteractionMode.EDIT).isEnabled());
-            assertFalse(ui.modeToolbar().button(InteractionMode.DUMP).isEnabled());
+            assertTrue(ui.modeToolbar().button(InteractionMode.DUMP).isEnabled());
             key(ui,KeyEvent.VK_G); assertTrue(ui.modeToolbar().button(InteractionMode.COLLECT).isSelected());
             key(ui,KeyEvent.VK_F2); assertTrue(ui.modeToolbar().button(InteractionMode.MINING).isSelected());
             key(ui,KeyEvent.VK_F5); assertTrue(ui.modeToolbar().button(InteractionMode.COLLECT).isSelected());
-            key(ui,KeyEvent.VK_F1); key(ui,KeyEvent.VK_F6); assertTrue(ui.modeToolbar().button(InteractionMode.COLLECT).isSelected());
+            key(ui,KeyEvent.VK_F1); assertTrue(ui.modeToolbar().button(InteractionMode.COLLECT).isSelected());
+            key(ui,KeyEvent.VK_F6); assertTrue(ui.modeToolbar().button(InteractionMode.DUMP).isSelected());
             key(ui,KeyEvent.VK_M); assertTrue(ui.modeToolbar().button(InteractionMode.MINING).isSelected());
             key(ui,KeyEvent.VK_G);
             ui.camera().restore(new miningsim.app.Camera2D.View(0,200,2));

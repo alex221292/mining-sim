@@ -158,7 +158,7 @@ public final class Main {
             var target=fixed;
             if(target!=dumpSummarySession) { dumpMaterial=null; dumpSummarySession=target; }
             var holder=new miningsim.block.CollectedMaterialStore.Summary[1];
-            if(target!=null) fixedTickOwner.tick(()->holder[0]=target.collectedMaterials().summary());
+            if(target!=null) fixedTickOwner.tick(()->holder[0]=(target.gameMode()==FixedBlockSession.GameMode.PLAYER && target.playerInventory()!=null ? target.playerInventory() : target.collectedMaterials()).summary());
             else holder[0]=new miningsim.block.CollectedMaterialStore.Summary(0,java.util.List.of());
             if(!holder[0].equals(dumpSummary)) {
                 dumpSummary=holder[0];
@@ -175,7 +175,7 @@ public final class Main {
             if(playerMode() && left) blockedPlayerMouse=true;
             left=right=strokeStarted=false;
             var target=fixed;
-            if(target!=null) target.enqueue(()-> { target.cancelPlayerMining(); target.cancelPlayerCollect(); target.mining().stop(); target.collectionController().stop(); target.dumpController().stop(); target.blocks().releaseStroke(); });
+            if(target!=null) target.enqueue(()-> { target.cancelPlayerMining(); target.cancelPlayerCollect(); target.cancelPlayerDump(); target.mining().stop(); target.collectionController().stop(); target.dumpController().stop(); target.blocks().releaseStroke(); });
         }
         private boolean playerMode() { return fixed!=null && fixed.gameMode()==FixedBlockSession.GameMode.PLAYER; }
         private void leavePlayerForReplacement() {
@@ -212,6 +212,7 @@ public final class Main {
             else interactionMode=sandboxInteractionMode;
             target.enqueue(()->target.setGameMode(next));
             fixedTickOwner.tick(target::applyCommandsAtSaveBarrier);
+            dumpMaterial=null; publishDumpSummary();
             panLeft=panRight=panUp=panDown=false; updatePlayerCamera();
             syncModeToolbar(); requestFocusInWindow(); repaint();
         }
@@ -227,7 +228,7 @@ public final class Main {
             if(target!=null) fixedTickOwner.tick(target::applyCommandsAtSaveBarrier);
         }
         void changeMode(miningsim.app.InteractionMode next) {
-            if(inventoryOverlay!=null || playerMode() && next!=miningsim.app.InteractionMode.MINING && next!=miningsim.app.InteractionMode.COLLECT) return;
+            if(inventoryOverlay!=null || playerMode() && next!=miningsim.app.InteractionMode.MINING && next!=miningsim.app.InteractionMode.COLLECT && next!=miningsim.app.InteractionMode.DUMP) return;
             spawningPlayer=false;
             if((next==miningsim.app.InteractionMode.COLLECT || next==miningsim.app.InteractionMode.DUMP) && fixed==null) return;
             if(next==interactionMode) { syncModeToolbar(); repaint(); return; }
@@ -249,7 +250,7 @@ public final class Main {
             materialPalette.showState(brush,cellTool,fixed!=null);
             boolean visible=!playerMode && interactionMode==miningsim.app.InteractionMode.EDIT;
             if(paletteScroll.isVisible()!=visible) { paletteScroll.setVisible(visible); controlsPanel.revalidate(); }
-            boolean dumpVisible=!playerMode && interactionMode==miningsim.app.InteractionMode.DUMP;
+            boolean dumpVisible=interactionMode==miningsim.app.InteractionMode.DUMP;
             dumpPalette.showState(dumpSummary,dumpMaterial);
             if(dumpScroll.isVisible()!=dumpVisible) { dumpScroll.setVisible(dumpVisible); controlsPanel.revalidate(); }
         }
@@ -350,6 +351,7 @@ public final class Main {
                         if(SwingUtilities.isLeftMouseButton(e) && !control.paused() && !blockedPlayerMouse) {
                             left=true; var target=fixed; double x=camera.screenToWorldX(pointerX), y=camera.screenToWorldY(pointerY);
                             if(interactionMode==miningsim.app.InteractionMode.COLLECT) { int cx=hoverX,cy=hoverY; target.enqueue(()->target.playerCollectPress(cx,cy)); }
+                            else if(interactionMode==miningsim.app.InteractionMode.DUMP) { int cx=hoverX,cy=hoverY; var material=dumpMaterial; target.enqueue(()->target.playerDumpPress(cx,cy,material)); }
                             else target.enqueue(()->target.playerMiningPress(x,y));
                         }
                         repaint(); return;
@@ -372,7 +374,7 @@ public final class Main {
                     paintAt(e);
                 }
                 @Override public void mouseReleased(MouseEvent e) {
-                    if(SwingUtilities.isLeftMouseButton(e)) { blockedPlayerMouse=false; var target=fixed; if(target!=null) target.enqueue(()-> { target.playerMiningRelease(); target.playerCollectRelease(); }); }
+                    if(SwingUtilities.isLeftMouseButton(e)) { blockedPlayerMouse=false; var target=fixed; if(target!=null) target.enqueue(()-> { target.playerMiningRelease(); target.playerCollectRelease(); target.playerDumpRelease(); }); }
                     if(playerMode() && SwingUtilities.isLeftMouseButton(e)) {
                         left=false; repaint(); return;
                     }
@@ -845,7 +847,7 @@ public final class Main {
                 if(playerMode() && pointerVisible) {
                     var target=fixed; double x=camera.screenToWorldX(pointerX), y=camera.screenToWorldY(pointerY);
                     int cx=(int)Math.floor(x),cy=(int)Math.floor(y);
-                    target.enqueue(()-> { target.playerMiningAim(x,y); target.playerCollectAim(cx,cy); });
+                    target.enqueue(()-> { target.playerMiningAim(x,y); target.playerCollectAim(cx,cy); target.playerDumpAim(cx,cy); });
                 }
                 if (control.tick()) { ticks++; advanced=true; }
                 updatePlayerCamera();
@@ -995,7 +997,7 @@ public final class Main {
                 if(!playerMode()) drawCollectionHud(g);
                 else { var reason=fixed.playerCollectResult(); g.setColor(Color.WHITE); g.drawString(reason==null?"COLLECT | 1 cell / 12 ticks | reach 15":reason==miningsim.block.MaterialCollection.Result.NO_MASS?"COLLECT | inventory mass limit":"COLLECT | inventory volume limit",8,118); }
             }
-            if(interactionMode==miningsim.app.InteractionMode.DUMP && fixed!=null) { g.setColor(Color.WHITE); g.drawString("DUMP | "+(dumpMaterial==null?"No material":miningsim.app.CollectionHud.materialName(dumpMaterial))+" | "+dumpCount(dumpMaterial)+" cells | radius 3 | 4 cells/tick",8,118); }
+            if(interactionMode==miningsim.app.InteractionMode.DUMP && fixed!=null) { g.setColor(Color.WHITE); g.drawString("DUMP | "+(dumpMaterial==null?"No material selected":miningsim.app.CollectionHud.materialName(dumpMaterial))+" | "+dumpCount(dumpMaterial)+" cells | "+(playerMode()?"1 cell / 12 ticks":"radius 3 | 4 cells/tick"),8,118); }
             if(!playerMessage.isEmpty()) { g.setColor(Color.WHITE); g.drawString(playerMessage,8,getHeight()-26); }
             g.dispose();
             frames++;
@@ -1054,6 +1056,11 @@ public final class Main {
             return false;
         }
         void drawToolPreview(Graphics2D g) {
+            if(playerMode() && interactionMode==miningsim.app.InteractionMode.DUMP) {
+                if(pointerVisible && world.contains(hoverX,hoverY)) outline(g,hoverX,hoverY,1,1,
+                        dumpCount(dumpMaterial)>0 && !world.hasChangeSink() && fixed.playerDumpAccessible(hoverX,hoverY) ? Color.GREEN : Color.RED);
+                return;
+            }
             if(playerMode() && interactionMode==miningsim.app.InteractionMode.MINING) {
                 if(pointerVisible && fixed!=null) {
                     var selection=miningsim.player.PlayerMiningTarget.select(world,fixed.blocks(),fixed.player(),camera.screenToWorldX(pointerX),camera.screenToWorldY(pointerY));

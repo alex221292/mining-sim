@@ -1,5 +1,7 @@
 # M7.7c — Player Collect
 
+Historical M7.7c scope below predates Player Dump; current Dump controls are described in [M7.7d](m7-7d-player-dump.md).
+
 **Accepted by the user.** All 12 original manual cases passed; the user subsequently accepted the requested single-cell cursor and 12-tick delay adjustment. No separate case count or block-size breakdown was reported for that adjustment.
 
 In PLAYER, Mining (F2/M) and Collect (F5/G) are temporary actions, not equipped tools. Mining is selected on entry; the previous sandbox action is restored on exit. EDIT and DUMP remain unavailable. A cancelled hold requires release and a new press. Pause, focus loss, overlays, mode changes and incapacitation cancel it.
