@@ -22,12 +22,13 @@ public final class FixedBlockSession {
     private final Mining mining;
     private boolean playerMiningHeld, playerMiningArmed;
     private boolean playerCollectHeld, playerCollectArmed;
+    public static final int PLAYER_COLLECT_TICKS = 12;
     private int playerCollectX, playerCollectY;
+    private int playerCollectProgress;
+    private Material playerCollectMaterial;
+    private miningsim.resource.OreComposition playerCollectOre;
     private MaterialCollection.Result playerCollectResult;
     private MaterialCollection playerCollection;
-    private final int[] collectXs=new int[CollectionController.OFFSETS.size()], collectYs=new int[CollectionController.OFFSETS.size()];
-    private final Material[] collectMaterials=new Material[CollectionController.OFFSETS.size()];
-    private final miningsim.resource.OreComposition[] collectOres=new miningsim.resource.OreComposition[CollectionController.OFFSETS.size()];
     private double miningCursorX, miningCursorY;
     private FixedBlockWorld.Block playerMiningBlock;
     private final Inventory inventory;
@@ -91,35 +92,30 @@ public final class FixedBlockSession {
         playerCollectHeld=true; playerCollectAim(x,y);
         playerCollectArmed=gameMode==GameMode.PLAYER && player!=null && player.lifecycle()==miningsim.player.PlayerSnapshot.Lifecycle.ACTIVE;
     }
-    public void playerCollectAim(int x,int y) { playerCollectX=x; playerCollectY=y; }
+    public void playerCollectAim(int x,int y) { if(x!=playerCollectX || y!=playerCollectY) { resetPlayerCollectProgress(); playerCollectResult=null; } playerCollectX=x; playerCollectY=y; }
     public void playerCollectRelease() { playerCollectHeld=false; cancelPlayerCollect(); }
-    public void cancelPlayerCollect() { playerCollectArmed=false; playerCollectResult=null; }
+    public void cancelPlayerCollect() { playerCollectArmed=false; resetPlayerCollectProgress(); playerCollectResult=null; }
+    private void resetPlayerCollectProgress() { playerCollectProgress=0; playerCollectMaterial=null; playerCollectOre=null; }
     public MaterialCollection.Result playerCollectResult() { return playerCollectResult; }
     private void updatePlayerCollection() {
         if (!playerCollectArmed) return;
         if (gameMode!=GameMode.PLAYER || player==null || player.lifecycle()!=miningsim.player.PlayerSnapshot.Lifecycle.ACTIVE || playerInventory==null) { cancelPlayerCollect(); return; }
-        int candidates=0;
-        for (var offset:CollectionController.OFFSETS) {
-            long lx=(long)playerCollectX+offset.x(), ly=(long)playerCollectY+offset.y();
-            if (lx<0 || lx>=world.width() || ly<=0 || ly>=world.height()) continue;
-            int x=(int)lx,y=(int)ly;
-            Material above=world.get(x,y-1), material=world.get(x,y);
-            if ((above==Material.AIR || above==Material.WATER) && (material==Material.SAND || material==Material.SOIL || material==Material.GRAVEL || material.isGrit())) {
-                collectXs[candidates]=x; collectYs[candidates]=y; collectMaterials[candidates]=material;
-                collectOres[candidates]=world.gritOre(x,y); candidates++;
-            }
+        int x=playerCollectX,y=playerCollectY;
+        if (!world.contains(x,y) || y==0) { resetPlayerCollectProgress(); playerCollectResult=null; return; }
+        Material material=world.get(x,y), above=world.get(x,y-1);
+        if (!(material==Material.SAND || material==Material.SOIL || material==Material.GRAVEL || material.isGrit())
+                || !(above==Material.AIR || above==Material.WATER)
+                || miningsim.player.BlockAccessibility.checkUpperCell(world,player,x,y)!=miningsim.player.BlockAccessibility.Result.ACCESSIBLE) {
+            resetPlayerCollectProgress(); playerCollectResult=null; return;
         }
-        int count=0; playerCollectResult=null;
-        for (int i=0;i<candidates;i++) {
-            int x=collectXs[i],y=collectYs[i];
-            Material above=world.get(x,y-1);
-            if (above!=Material.AIR && above!=Material.WATER) continue;
-            if (world.get(x,y)!=collectMaterials[i] || !world.gritOre(x,y).equals(collectOres[i])) continue;
-            if (miningsim.player.BlockAccessibility.checkUpperCell(world,player,x,y)!=miningsim.player.BlockAccessibility.Result.ACCESSIBLE) continue;
-            var result=playerCollection.collect(x,y);
-            if (result==MaterialCollection.Result.NO_MASS || result==MaterialCollection.Result.NO_VOLUME) playerCollectResult=result;
-            if (result==MaterialCollection.Result.COLLECTED && ++count==CollectionController.COLLECTION_CELLS_PER_TICK) break;
+        var ore=world.gritOre(x,y);
+        if (material!=playerCollectMaterial || !ore.equals(playerCollectOre)) {
+            resetPlayerCollectProgress(); playerCollectMaterial=material; playerCollectOre=ore;
         }
+        if (++playerCollectProgress < PLAYER_COLLECT_TICKS) return;
+        var result=playerCollection.collect(x,y);
+        playerCollectResult=result==MaterialCollection.Result.NO_MASS || result==MaterialCollection.Result.NO_VOLUME ? result : null;
+        resetPlayerCollectProgress();
     }
     /** Owner-thread pointer events. A failed or cancelled press cannot rearm until release. */
     public void playerMiningPress(double x, double y) {

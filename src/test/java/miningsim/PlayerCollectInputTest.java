@@ -10,6 +10,7 @@ import miningsim.world.Material;
 import org.junit.jupiter.api.Test;
 
 class PlayerCollectInputTest {
+    private static void collectTicks(miningsim.block.FixedBlockSession s) { for(int i=0;i<miningsim.block.FixedBlockSession.PLAYER_COLLECT_TICKS;i++) s.tick(); }
     private static void key(Main.Sandbox ui,int code) {
         var e=new KeyEvent(ui,KeyEvent.KEY_PRESSED,0,0,code,KeyEvent.CHAR_UNDEFINED);
         for(var l:ui.getKeyListeners()) l.keyPressed(e);
@@ -36,11 +37,11 @@ class PlayerCollectInputTest {
             key(ui,KeyEvent.VK_M); assertTrue(ui.modeToolbar().button(InteractionMode.MINING).isSelected());
             key(ui,KeyEvent.VK_G);
             ui.camera().restore(new miningsim.app.Camera2D.View(0,200,2));
-            s.world().set(41,295,Material.SAND); s.world().set(41,296,Material.WOOD);
+            s.world().set(41,295,Material.SAND); for(int x=40;x<=42;x++) s.world().set(x,296,Material.WOOD);
             mouse(ui,true); ui.modeToolbar().button(InteractionMode.MINING).doClick();
             ui.modeToolbar().button(InteractionMode.COLLECT).doClick(); mouse(ui,true); s.tick();
             assertEquals(0,s.playerInventory().count());
-            mouse(ui,false); mouse(ui,true); s.tick(); assertEquals(1,s.playerInventory().count());
+            mouse(ui,false); mouse(ui,true); collectTicks(s); assertEquals(1,s.playerInventory().count());
             ui.modeToolbar().gameModeButton().doClick();
             assertTrue(ui.modeToolbar().button(InteractionMode.DUMP).isSelected());
         });
@@ -70,7 +71,7 @@ class PlayerCollectInputTest {
                 }
                 ui.camera().restore(new miningsim.app.Camera2D.View(0,200,2));
                 s.tick(); assertEquals(Material.SAND,s.world().get(41,295),"after first tick inventory="+s.playerInventory().count()); mouse(ui,true); s.tick(); assertEquals(0,s.playerInventory().count());
-                mouse(ui,false); mouse(ui,true); s.tick(); assertEquals(1,s.playerInventory().count(),"size="+size+" action="+action+" player="+s.player()+" cell="+s.world().get(41,295)+" reason="+s.playerCollectResult());
+                mouse(ui,false); mouse(ui,true); collectTicks(s); assertEquals(1,s.playerInventory().count(),"size="+size+" action="+action+" player="+s.player()+" cell="+s.world().get(41,295)+" reason="+s.playerCollectResult());
             }
         });
     }

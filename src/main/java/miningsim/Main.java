@@ -993,7 +993,7 @@ public final class Main {
             }
             if(interactionMode==miningsim.app.InteractionMode.COLLECT && fixed!=null) {
                 if(!playerMode()) drawCollectionHud(g);
-                else { var reason=fixed.playerCollectResult(); g.setColor(Color.WHITE); g.drawString(reason==null?"COLLECT | radius 3 | reach 15":reason==miningsim.block.MaterialCollection.Result.NO_MASS?"COLLECT | inventory mass limit":"COLLECT | inventory volume limit",8,118); }
+                else { var reason=fixed.playerCollectResult(); g.setColor(Color.WHITE); g.drawString(reason==null?"COLLECT | 1 cell / 12 ticks | reach 15":reason==miningsim.block.MaterialCollection.Result.NO_MASS?"COLLECT | inventory mass limit":"COLLECT | inventory volume limit",8,118); }
             }
             if(interactionMode==miningsim.app.InteractionMode.DUMP && fixed!=null) { g.setColor(Color.WHITE); g.drawString("DUMP | "+(dumpMaterial==null?"No material":miningsim.app.CollectionHud.materialName(dumpMaterial))+" | "+dumpCount(dumpMaterial)+" cells | radius 3 | 4 cells/tick",8,118); }
             if(!playerMessage.isEmpty()) { g.setColor(Color.WHITE); g.drawString(playerMessage,8,getHeight()-26); }
@@ -1067,6 +1067,20 @@ public final class Main {
                 }
                 return;
             }
+            if(playerMode() && interactionMode==miningsim.app.InteractionMode.COLLECT) {
+                if(pointerVisible && world.contains(hoverX,hoverY)) {
+                    int x=hoverX,y=hoverY; var material=world.get(x,y);
+                    boolean exposed=y>0 && (world.get(x,y-1)==Material.AIR || world.get(x,y-1)==Material.WATER);
+                    boolean supported=material==Material.SAND || material==Material.SOIL || material==Material.GRAVEL || material.isGrit();
+                    var result=exposed && supported?miningsim.player.BlockAccessibility.checkUpperCell(world,fixed.player(),x,y):null;
+                    Color color=result==null?Color.LIGHT_GRAY:result==miningsim.player.BlockAccessibility.Result.ACCESSIBLE?Color.GREEN:result==miningsim.player.BlockAccessibility.Result.OUT_OF_REACH?Color.ORANGE:Color.RED;
+                    String label=result==null?"NO EXPOSED MATERIAL":result.toString();
+                    outline(g,x,y,1,1,color);
+                    g.setColor(Color.BLACK); g.drawString(label,pointerX+13,pointerY-9);
+                    g.setColor(color); g.drawString(label,pointerX+12,pointerY-10);
+                }
+                return;
+            }
             if(spawningPlayer) {
                 if(pointerVisible && fixed!=null) { double x=camera.screenToWorldX(pointerX),y=camera.screenToWorldY(pointerY); playerOutline(g,x,y,miningsim.player.PlayerPlacement.canPlace(world,x,y)?Color.GREEN:Color.RED); }
                 return;
@@ -1092,25 +1106,6 @@ public final class Main {
                     if(!ToolGeometry.contains(dx,dy-1,radius) || !world.contains(x,y-1)) g.drawLine(sx,sy,ex,sy);
                     if(!ToolGeometry.contains(dx,dy+1,radius) || !world.contains(x,y+1)) g.drawLine(sx,ey,ex,ey);
                 }
-            }
-            if(playerMode() && interactionMode==miningsim.app.InteractionMode.COLLECT && world.contains(hoverX,hoverY)) {
-                boolean accessible=false, blocked=false, distant=false;
-                for(int dy=-3;dy<=3;dy++) for(int dx=-3;dx<=3;dx++) {
-                    int x=hoverX+dx,y=hoverY+dy;
-                    if(!ToolGeometry.contains(dx,dy,3) || !world.contains(x,y) || y==0) continue;
-                    var m=world.get(x,y); var above=world.get(x,y-1);
-                    if(!(m==Material.SAND || m==Material.SOIL || m==Material.GRAVEL || m.isGrit()) || !(above==Material.AIR || above==Material.WATER)) continue;
-                    var result=miningsim.player.BlockAccessibility.checkUpperCell(world,fixed.player(),x,y);
-                    Color color=switch(result) { case ACCESSIBLE -> Color.GREEN; case OUT_OF_REACH -> Color.ORANGE; default -> Color.RED; };
-                    accessible |= result==miningsim.player.BlockAccessibility.Result.ACCESSIBLE;
-                    distant |= result==miningsim.player.BlockAccessibility.Result.OUT_OF_REACH;
-                    blocked |= result==miningsim.player.BlockAccessibility.Result.BLOCKED || result==miningsim.player.BlockAccessibility.Result.INVALID_TARGET;
-                    outline(g,x,y,1,1,color);
-                }
-                String label=accessible?"ACCESSIBLE":blocked?"BLOCKED":distant?"OUT_OF_REACH":"NO EXPOSED MATERIAL";
-                Color color=accessible?Color.GREEN:blocked?Color.RED:distant?Color.ORANGE:Color.LIGHT_GRAY;
-                g.setColor(Color.BLACK); g.drawString(label,pointerX+13,pointerY-9);
-                g.setColor(color); g.drawString(label,pointerX+12,pointerY-10);
             }
             if(interactionMode==miningsim.app.InteractionMode.EDIT && !left && fixed!=null) {
                 var b=fixed.blocks().blockAt(hoverX,hoverY);

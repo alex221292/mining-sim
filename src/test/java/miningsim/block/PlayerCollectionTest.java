@@ -10,6 +10,46 @@ import miningsim.world.World;
 import org.junit.jupiter.api.Test;
 
 class PlayerCollectionTest {
+    private static void collectTicks(FixedBlockSession s) { for(int i=0;i<FixedBlockSession.PLAYER_COLLECT_TICKS;i++) s.tick(); }
+    @Test void delayedSingleCellAndRetargetReset() {
+        for(int size:new int[]{4,8}) {
+            var w=new World(64,65,World.Mode.BEDROCK_ENABLED); var s=new FixedBlockSession(w,42,size);
+            assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64)); s.setGameMode(FixedBlockSession.GameMode.PLAYER);
+            for(int x=23;x<=26;x++) w.set(x,61,Material.WOOD);
+            w.set(24,60,Material.SOIL); w.set(25,60,Material.SOIL);
+            s.playerCollectPress(24,60);
+            for(int i=0;i<11;i++) s.tick();
+            assertEquals(0,s.playerInventory().count());
+            s.playerCollectAim(25,60);
+            for(int i=0;i<11;i++) s.tick();
+            assertEquals(0,s.playerInventory().count()); s.tick();
+            assertEquals(1,s.playerInventory().count()); assertEquals(Material.SOIL,w.get(24,60));
+            assertEquals(Material.AIR,w.get(25,60));
+        }
+    }
+    @Test void changedMaterialAndObstructionResetProgress() {
+        var w=new World(64,65,World.Mode.BEDROCK_ENABLED); var s=new FixedBlockSession(w,42,4);
+        assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64)); s.setGameMode(FixedBlockSession.GameMode.PLAYER);
+        for(int x=23;x<=25;x++) w.set(x,61,Material.WOOD); w.set(24,60,Material.SOIL);
+        s.playerCollectPress(24,60); for(int i=0;i<11;i++) s.tick();
+        w.set(24,60,Material.SAND); s.tick(); assertEquals(0,s.playerInventory().count());
+        w.set(24,59,Material.WOOD); s.tick(); w.set(24,59,Material.AIR);
+        for(int i=0;i<11;i++) s.tick(); assertEquals(0,s.playerInventory().count());
+        s.tick(); assertEquals(1,s.playerInventory().count(Material.SAND));
+    }
+    @Test void changedOreAndReleaseResetProgress() {
+        var w=new World(64,65,World.Mode.BEDROCK_ENABLED); var s=new FixedBlockSession(w,42,4);
+        assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64)); s.setGameMode(FixedBlockSession.GameMode.PLAYER);
+        for(int x=23;x<=25;x++) w.set(x,61,Material.WOOD);
+        var a=OreComposition.of(new OreComposition.Component(OreId.IRON,100));
+        var b=OreComposition.of(new OreComposition.Component(OreId.GOLD,99));
+        w.set(24,60,Material.GRANITE_GRIT); w.setGritOre(24,60,a);
+        s.playerCollectPress(24,60); for(int i=0;i<11;i++) s.tick();
+        w.setGritOre(24,60,b); s.tick(); assertEquals(0,s.playerInventory().count());
+        s.playerCollectRelease(); s.playerCollectPress(24,60);
+        for(int i=0;i<11;i++) s.tick(); assertEquals(0,s.playerInventory().count());
+        s.tick(); assertEquals(1,s.playerInventory().count(Material.GRANITE_GRIT,b));
+    }
     @Test void topBoundaryAndReachAreExplicit() {
         var w=new World(64,65,World.Mode.BEDROCK_ENABLED);
         var p=PlayerSnapshot.standing(20.5,33);
@@ -23,12 +63,13 @@ class PlayerCollectionTest {
             var w=new World(64,65,World.Mode.BEDROCK_ENABLED); var s=new FixedBlockSession(w,42,size);
             assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64));
             assertTrue(s.setGameMode(FixedBlockSession.GameMode.PLAYER));
+            for(int x=23;x<=25;x++) w.set(x,61,Material.WOOD);
             w.set(24,60,Material.SAND);
-            s.playerCollectPress(24,60); s.tick();
+            s.playerCollectPress(24,60); collectTicks(s);
             assertEquals(1,s.playerInventory().count()); assertEquals(0,s.inventory().count());
             s.clearPlayerInput(); w.set(24,60,Material.SOIL); s.playerCollectPress(24,60); s.tick();
             assertEquals(1,s.playerInventory().count());
-            s.playerCollectRelease(); s.playerCollectPress(24,60); s.tick();
+            s.playerCollectRelease(); s.playerCollectPress(24,60); collectTicks(s);
             assertEquals(2,s.playerInventory().count());
         }
     }
@@ -42,11 +83,11 @@ class PlayerCollectionTest {
         w.set(24,62,Material.WOOD); w.set(23,61,Material.WOOD); w.set(25,61,Material.WOOD); w.set(23,62,Material.WOOD); w.set(25,62,Material.WOOD);
         w.set(24,61,Material.GRANITE_GRIT); w.setGritOre(24,61,b);
         w.set(24,60,Material.GRANITE_GRIT); w.setGritOre(24,60,a);
-        s.playerCollectPress(24,60); s.tick();
+        s.playerCollectPress(24,60); collectTicks(s);
         assertEquals(1,s.playerInventory().count(Material.GRANITE_GRIT,a));
         assertEquals(0,s.playerInventory().count(Material.GRANITE_GRIT,b));
         assertEquals(b,w.gritOre(24,61));
-        s.tick(); assertEquals(1,s.playerInventory().count(Material.GRANITE_GRIT,b));
+        s.playerCollectAim(24,61); collectTicks(s); assertEquals(1,s.playerInventory().count(Material.GRANITE_GRIT,b));
     }
 
     @Test void waterPassesAndSolidObstructsCellSurface() {
@@ -59,19 +100,19 @@ class PlayerCollectionTest {
         assertEquals(BlockAccessibility.Result.BLOCKED,BlockAccessibility.checkUpperCell(w,p,25,20));
     }
 
-    @Test void perTickBudgetAndMassRefusalPreserveMatter() {
+    @Test void singleCellAndMassRefusalPreserveMatter() {
         var w=new World(64,65,World.Mode.BEDROCK_ENABLED); var s=new FixedBlockSession(w,42,4);
         assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64));
         s.setGameMode(FixedBlockSession.GameMode.PLAYER);
         for(int x=22;x<=26;x++) { w.set(x,60,Material.SAND); w.set(x,61,Material.WOOD); }
-        s.playerCollectPress(24,60); s.tick();
-        assertEquals(4,s.playerInventory().count());
+        s.playerCollectPress(24,60); collectTicks(s);
+        assertEquals(1,s.playerInventory().count());
         s.playerCollectRelease(); s.playerInventory().clearBulk();
         s.playerInventory().addBulk(Material.SAND,OreComposition.EMPTY,1000);
         var ore=OreComposition.of(new OreComposition.Component(OreId.GOLD,123));
         w.set(24,60,Material.GRANITE_GRIT); w.setGritOre(24,60,ore);
         var before=s.playerInventory().snapshot();
-        s.playerCollectPress(24,60); s.tick();
+        s.playerCollectPress(24,60); collectTicks(s);
         assertEquals(MaterialCollection.Result.NO_MASS,s.playerCollectResult());
         assertEquals(before,s.playerInventory().snapshot());
         assertEquals(Material.GRANITE_GRIT,w.get(24,60)); assertEquals(ore,w.gritOre(24,60));
@@ -82,10 +123,10 @@ class PlayerCollectionTest {
                 Material.STONE_GRIT,Material.GRANITE_GRIT,Material.LIMESTONE_GRIT,Material.MARBLE_GRIT}) {
             var w=new World(64,65,World.Mode.BEDROCK_ENABLED); var s=new FixedBlockSession(w,42,size);
             assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64)); s.setGameMode(FixedBlockSession.GameMode.PLAYER);
-            w.set(24,60,material); w.set(24,61,Material.WOOD);
+            w.set(24,60,material); for(int x=23;x<=25;x++) w.set(x,61,Material.WOOD);
             var ore=material.isGrit()?OreComposition.of(new OreComposition.Component(OreId.IRON,123)):OreComposition.EMPTY;
             if(material.isGrit()) w.setGritOre(24,60,ore);
-            s.playerCollectPress(24,60); s.tick();
+            s.playerCollectPress(24,60); collectTicks(s);
             assertEquals(1,s.playerInventory().count(material,ore),material.toString());
             assertEquals(0,s.inventory().count()); assertEquals(Material.AIR,w.get(24,60));
         }
@@ -97,18 +138,18 @@ class PlayerCollectionTest {
         assertEquals(4,s.spawnPlayerItem(s.playerInventory(),new miningsim.item.ItemId("miningsim:wooden_beam"),4).added());
         var ore=OreComposition.of(new OreComposition.Component(OreId.GOLD,99));
         w.set(24,60,Material.GRANITE_GRIT); w.setGritOre(24,60,ore); for(int x=23;x<=25;x++) w.set(x,61,Material.WOOD);
-        var before=s.playerInventory().snapshot(); s.playerCollectPress(24,60); s.tick();
+        var before=s.playerInventory().snapshot(); s.playerCollectPress(24,60); collectTicks(s);
         assertEquals(MaterialCollection.Result.NO_VOLUME,s.playerCollectResult());
         assertEquals(before,s.playerInventory().snapshot()); assertEquals(ore,w.gritOre(24,60));
         s.tick(); assertEquals(before,s.playerInventory().snapshot()); assertEquals(ore,w.gritOre(24,60));
     }
 
-    @Test void candidateReachAndTickBudgetArePerCellAndDeterministic() {
+    @Test void reachAndSingleTargetArePerCellAndDeterministic() {
         var w=new World(64,65,World.Mode.BEDROCK_ENABLED); var s=new FixedBlockSession(w,42,4);
         assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64)); s.setGameMode(FixedBlockSession.GameMode.PLAYER);
         w.set(32,52,Material.SAND); w.set(33,52,Material.SOIL);
         for(int x=31;x<=34;x++) w.set(x,53,Material.WOOD);
-        s.playerCollectPress(32,52); s.tick();
+        s.playerCollectPress(32,52); collectTicks(s);
         assertEquals(1,s.playerInventory().count(Material.SAND)); assertEquals(0,s.playerInventory().count(Material.SOIL));
         assertEquals(Material.SOIL,w.get(33,52));
 
@@ -116,10 +157,9 @@ class PlayerCollectionTest {
         assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,t.spawnPlayer(18,64)); t.setGameMode(FixedBlockSession.GameMode.PLAYER);
         for(int x=21;x<=27;x++) { w2.set(x,60,Material.SAND); w2.set(x,61,Material.WOOD); }
         w2.set(20,61,Material.WOOD); w2.set(28,61,Material.WOOD);
-        t.playerCollectPress(24,60); t.tick();
-        assertEquals(4,t.playerInventory().count());
-        for(int x:new int[]{22,23,24,25}) assertEquals(Material.AIR,w2.get(x,60));
-        for(int x:new int[]{21,26,27}) assertEquals(Material.SAND,w2.get(x,60));
+        t.playerCollectPress(24,60); collectTicks(t);
+        assertEquals(1,t.playerInventory().count()); assertEquals(Material.AIR,w2.get(24,60));
+        for(int x:new int[]{21,22,23,25,26,27}) assertEquals(Material.SAND,w2.get(x,60));
     }
 
     @Test void commandUsesCurrentCellRatherThanPressedCell() {
@@ -130,14 +170,15 @@ class PlayerCollectionTest {
         assertEquals(0,s.playerInventory().count());
     }
 
-    @Test void brushMayContainBothVisibleAndOccludedCells() {
+    @Test void visibleAndOccludedTargetsAreCheckedIndividually() {
         var w=new World(64,65,World.Mode.BEDROCK_ENABLED); var s=new FixedBlockSession(w,42,4);
         assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64)); s.setGameMode(FixedBlockSession.GameMode.PLAYER);
         for(int y=50;y<60;y++) w.set(25,y,Material.WOOD);
         for(int x=23;x<=27;x++) w.set(x,61,Material.WOOD);
         w.set(24,60,Material.SAND); w.set(26,60,Material.SOIL);
-        s.playerCollectPress(25,60); s.tick();
+        s.playerCollectPress(24,60); collectTicks(s);
         assertEquals(1,s.playerInventory().count(Material.SAND)); assertEquals(0,s.playerInventory().count(Material.SOIL));
+        s.playerCollectAim(26,60); collectTicks(s); assertEquals(0,s.playerInventory().count(Material.SOIL));
         assertEquals(Material.SOIL,w.get(26,60));
     }
 
@@ -147,7 +188,7 @@ class PlayerCollectionTest {
             assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64)); s.setGameMode(FixedBlockSession.GameMode.PLAYER);
             for(int x=23;x<=25;x++) w.set(x,61,Material.WOOD);
             w.set(24,60,Material.GRANITE_GRIT); w.set(24,59,above);
-            s.playerCollectPress(24,60); s.tick();
+            s.playerCollectPress(24,60); collectTicks(s);
             assertEquals(above==Material.AIR || above==Material.WATER?1:0,s.playerInventory().count(Material.GRANITE_GRIT),above.toString());
         }
     }
@@ -178,7 +219,7 @@ class PlayerCollectionTest {
         assertEquals(30,s.playerInventory().addBulk(Material.SAND,OreComposition.EMPTY,30).accepted());
         for(int x=23;x<=26;x++) w.set(x,61,Material.WOOD);
         w.set(24,60,Material.SAND); w.set(25,60,Material.SAND);
-        s.playerCollectPress(24,60); s.tick();
+        s.playerCollectPress(24,60); collectTicks(s); s.playerCollectAim(25,60); collectTicks(s);
         assertEquals(31,s.playerInventory().count()); assertEquals(Material.AIR,w.get(24,60));
         assertEquals(Material.SAND,w.get(25,60)); assertEquals(MaterialCollection.Result.NO_MASS,s.playerCollectResult());
     }
@@ -204,7 +245,7 @@ class PlayerCollectionTest {
         s.tick(); assertEquals(PlayerSnapshot.Lifecycle.ACTIVE,s.player().lifecycle());
         for(int x=23;x<=25;x++) w.set(x,61,Material.WOOD); w.set(24,60,Material.SAND);
         s.tick(); assertEquals(0,s.playerInventory().count());
-        s.playerCollectRelease(); s.playerCollectPress(24,60); s.tick(); assertEquals(1,s.playerInventory().count());
+        s.playerCollectRelease(); s.playerCollectPress(24,60); collectTicks(s); assertEquals(1,s.playerInventory().count());
     }
 
     @Test void crushedPlayerCannotCollect() {
