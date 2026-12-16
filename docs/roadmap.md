@@ -58,7 +58,7 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 
 ## GPU Rendering & Visual Effects — after M7.8, before M8
 
-**GPU Bridge:** experimental CPU-composed game frame presented through an OpenGL texture in the existing Swing window; implemented, user manual acceptance pending. Java2D remains the default. No GPU parity or vendor support established. [Contract and limitations](gpu-bridge.md).
+**GPU Bridge:** experimental CPU-composed game frame presented through an OpenGL texture in the existing Swing window; manually accepted by the user on their configuration, without an individual case breakdown. Java2D remains the default. The user observed substantially lower Bridge FPS in a PLAYER scene; broad GPU parity or vendor support is not established. [Contract and limitations](gpu-bridge.md).
 
 **GPU / Swing spike:** isolated prototype implemented, headless build verified and manually accepted on the user's NVIDIA GPU at 100% Windows scaling. Other GPUs and DPI scales remain unverified. Java2D remains the full backend. [Details and checklist](gpu-swing-spike.md). This does not establish GPU-vendor compatibility.
 

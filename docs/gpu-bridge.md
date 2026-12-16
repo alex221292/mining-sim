@@ -1,6 +1,6 @@
 # GPU Bridge (experimental)
 
-Implemented; user manual acceptance pending. The agent did not run a GUI or create a GPU context. Neither visual parity nor support for any GPU vendor, driver or DPI setting is established.
+Implemented and manually accepted by the user on their current configuration; individual case results and the exact configuration were not supplied. The agent did not run a GUI or create a GPU context. Broad visual parity or support across GPU vendors, drivers and DPI settings is not established.
 
 ## Windows x64 launch
 
@@ -31,4 +31,6 @@ Headless tests exercise shared CPU composition, buffer reuse/resize, injected st
 
 Using the local JDK 25: `gradlew.bat test build compileGpuBridgeJava verifyGpuSpikeIsolation` succeeded; `gradlew.bat test build` succeeded; `gradlew.bat test --tests miningsim.GpuBridgeTest` succeeded. An initial full run timed out at 120 seconds and was repeated successfully with a longer timeout. The isolation task confirmed that LWJGL is absent from the normal runtime and ZIP distribution.
 
-User acceptance: compare Java2D and bridge on the same world, including background, rock, seams, cracks, F9, player and HUD; test pan/zoom/resize and mouse targeting, Inventory and Item Catalog overlays and dialogs, pause/step and game modes, world generation and save/load, both 4×4 and 8×8, and historical reference scenes. Check ordinary Java2D after closing the bridge. Record Windows, GPU, driver, scale, GL output, artifacts and delays. Only the user performs these GUI checks. No GUI/GPU benchmark was run by the agent.
+The user reports completing manual acceptance and that everything was OK, without an individual case breakdown. In an exploratory generated-world PLAYER scene at the standard zoom, their screenshots showed Bridge at 28 FPS / 59 TPS and Java2D at 115 FPS / 59 TPS, both on this branch. The screenshots showed slightly different camera/player positions; these observations are not a controlled benchmark. The Bridge HUD showed 7.33 ms CPU composition and 13.83 ms CPU GL submission, not GPU time. The user also reported ordinary Java2D on main at 30–40 FPS depending on zoom for the same generation and scale, consistent with the earlier zoomed-out observation. Exact Windows version, GPU, driver, DPI, frame limit and Bridge GL output were not supplied for these measurements. No GUI/GPU benchmark was run by the agent.
+
+The proposed checklist covered background, rock, seams, cracks, F9, player and HUD; pan/zoom/resize and mouse targeting, Inventory and Item Catalog overlays and dialogs, pause/step and game modes, world generation and save/load, both block sizes, historical reference scenes and ordinary Java2D after closing the bridge. Only the user performs GUI checks.
