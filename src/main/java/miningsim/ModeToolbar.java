@@ -43,7 +43,8 @@ final class ModeToolbar extends JPanel {
     void gameModal(boolean modal) { if (modal) { gameMode.setEnabled(false); pause.setEnabled(false); } else pause.setEnabled(true); }
     void sandboxEnabled(boolean enabled) {
         if (!enabled) {
-            buttons.values().forEach(b -> b.setEnabled(false));
+            buttons.get(InteractionMode.EDIT).setEnabled(false);
+            buttons.get(InteractionMode.DUMP).setEnabled(false);
             catalog.setEnabled(false);
             spawnPlayer.setEnabled(false); removePlayer.setEnabled(false);
         }

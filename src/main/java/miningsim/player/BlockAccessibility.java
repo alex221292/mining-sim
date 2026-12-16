@@ -12,6 +12,17 @@ public final class BlockAccessibility {
 
     private BlockAccessibility() { }
 
+    /** Accessibility of an exposed cell's upper-face centre; outside the world is blocked. */
+    public static Result checkUpperCell(World world, PlayerSnapshot player, int x, int y) {
+        if (world == null || player == null || !world.contains(x, y)) return Result.INVALID_TARGET;
+        double ox = player.x(), oy = player.y() - (player.posture() == PlayerSnapshot.Posture.STANDING ? 13 : 8);
+        if (ox < 0 || ox >= world.width() || oy < 0 || oy >= world.height()) return Result.INVALID_TARGET;
+        double tx = x + 0.5, ty = y;
+        if (Math.hypot(tx - ox, ty - oy) > REACH) return Result.OUT_OF_REACH;
+        if (!clear(world, x, y - 1)) return Result.BLOCKED;
+        return trace(world, ox, oy, tx, ty) ? Result.ACCESSIBLE : Result.BLOCKED;
+    }
+
     /** The block is a selection snapshot, not an authority; stale position or ID is rejected. */
     public static Result check(World world, FixedBlockWorld blocks, PlayerSnapshot player,
                                FixedBlockWorld.Block selected, double x, double y, Face face) {

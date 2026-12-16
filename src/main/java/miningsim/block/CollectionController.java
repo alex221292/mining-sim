@@ -9,8 +9,8 @@ import miningsim.app.ToolGeometry;
 public final class CollectionController {
     public static final int RADIUS = 3;
     public static final int COLLECTION_CELLS_PER_TICK = 4;
-    private record Offset(int x, int y) { }
-    private static final List<Offset> OFFSETS = offsets();
+    record Offset(int x, int y) { }
+    static final List<Offset> OFFSETS = offsets();
     private final MaterialCollection collection;
     private boolean active;
     private int x, y;
