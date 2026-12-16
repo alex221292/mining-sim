@@ -1,6 +1,6 @@
 # M7.8 — Player Persistence & Integration
 
-Status: implemented; user GUI acceptance pending. MSIM v9 extends the fixed-block v8 payload and keeps the v1–v8 readers. Old files have no player and load in SANDBOX. All successful desktop loads start paused; PLAYER follows the restored player and selects Mining. Ctrl+S saves, Ctrl+O loads. User confirmation remains required when replacing a session containing persistent inventory.
+Status: **accepted by the user**. The user reported all 14 proposed manual cases passed: 12 for 4×4 and 2 for 8×8. MSIM v9 extends the fixed-block v8 payload and keeps the v1–v8 readers. Old files have no player and load in SANDBOX. All successful desktop loads start paused; PLAYER follows the restored player and selects Mining. Ctrl+S saves, Ctrl+O loads. User confirmation remains required when replacing a session containing persistent inventory.
 
 ## Format and ownership
 
@@ -23,4 +23,4 @@ On Windows with the process-local Corretto 25.0.5 environment from `AGENTS.md`, 
 .\gradlew.bat test build
 ```
 
-The first full run failed on eight historical fixture/expectation changes; these were corrected and the final full run passed. GUI was not launched by the agent. User manual acceptance is pending: the primary 4×4 checks cover both inventories and modes, crouching and water, BURIED/step, CRUSHED refusal, interrupted input and damaged files; representative 8×8 save/load checks cover player inventory, mode, pause and material conservation.
+The first full run failed on eight historical fixture/expectation changes; these were corrected and the final full run passed. GUI was not launched by the agent. The user subsequently reported all 14 proposed manual checks passed, covering the primary 4×4 cases and representative 8×8 cases; no individual remarks were reported.

@@ -54,7 +54,7 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 
 ## M7.8 — Persistence & Integration
 
-- **M7.8 — Player Persistence & Integration:** implemented; user manual acceptance pending. MSIM v9 stores game mode, optional ACTIVE/BURIED player, locomotion and both inventories with shared ID ownership. CRUSHED saving is refused; loads are paused and require fresh input. Historical readers remain available. [Contract](m7-8-player-persistence.md).
+- **M7.8 — Player Persistence & Integration: accepted by the user.** All 14 proposed manual cases passed (12 for 4×4, 2 for 8×8). MSIM v9 stores game mode, optional ACTIVE/BURIED player, locomotion and both inventories with shared ID ownership. CRUSHED saving is refused; loads are paused and require fresh input. Historical readers remain available. [Contract](m7-8-player-persistence.md).
 
 ## GPU Rendering & Visual Effects — after M7.8, before M8
 

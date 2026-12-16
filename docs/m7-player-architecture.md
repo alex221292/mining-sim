@@ -1,6 +1,6 @@
 # M7 Player Architecture
 
-M7.8 adds MSIM v9 persistence for the optional player and both inventories; GUI acceptance is pending. See [persistence](m7-8-player-persistence.md).
+M7.8 adds MSIM v9 persistence for the optional player and both inventories; the user passed all 14 proposed manual cases. See [persistence](m7-8-player-persistence.md).
 
 M7.7a provides a headless fixed-block surface accessibility query: [contract](m7-7a-reach-accessibility.md). M7.7b connects PLAYER mining and diagnostic feedback; [contract](m7-7b-player-mining.md). The user accepted both after all proposed manual cases passed. M7.7c player collection and temporary action controls were accepted, including the subsequent single-cell and delay adjustment: [contract](m7-7c-player-collect.md).
 
