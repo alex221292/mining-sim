@@ -20,6 +20,9 @@ public final class FixedBlockSession {
     private final FixedBlockWorld blocks;
     private final Simulation simulation;
     private final Mining mining;
+    private boolean playerMiningHeld, playerMiningArmed;
+    private double miningCursorX, miningCursorY;
+    private FixedBlockWorld.Block playerMiningBlock;
     private final Inventory inventory;
     private final java.util.Map<Long, Inventory> itemOwners = new java.util.HashMap<>();
     private Inventory playerInventory;
@@ -72,9 +75,32 @@ public final class FixedBlockSession {
     public boolean setGameMode(GameMode mode) {
         java.util.Objects.requireNonNull(mode);
         if (mode == GameMode.PLAYER && player == null) return false;
-        clearPlayerInput(); gameMode=mode; return true;
+        clearPlayerInput(); if(gameMode!=mode) mining.stop(); gameMode=mode; return true;
     }
-    public void clearPlayerInput() { inputLeft=false; inputRight=false; inputUp=false; inputDown=false; jumpRequested=false; runRequested=false; crouchRequested=false; }
+    public void clearPlayerInput() { inputLeft=false; inputRight=false; inputUp=false; inputDown=false; jumpRequested=false; runRequested=false; crouchRequested=false; cancelPlayerMining(); }
+    /** Owner-thread pointer events. A failed or cancelled press cannot rearm until release. */
+    public void playerMiningPress(double x, double y) {
+        if (playerMiningHeld) return;
+        playerMiningHeld=true; miningCursorX=x; miningCursorY=y;
+        var target=miningsim.player.PlayerMiningTarget.select(world,blocks,player,x,y);
+        playerMiningBlock=target==null?null:target.block();
+        playerMiningArmed=gameMode==GameMode.PLAYER && player!=null && player.lifecycle()==miningsim.player.PlayerSnapshot.Lifecycle.ACTIVE && playerMiningBlock!=null;
+    }
+    public void playerMiningAim(double x,double y) { miningCursorX=x; miningCursorY=y; }
+    public void playerMiningRelease() { playerMiningHeld=false; cancelPlayerMining(); }
+    public void cancelPlayerMining() { if (playerMiningArmed || gameMode==GameMode.PLAYER) mining.stop(); playerMiningArmed=false; playerMiningBlock=null; }
+    private void updatePlayerMining() {
+        if (!playerMiningArmed) return;
+        var target=miningsim.player.PlayerMiningTarget.select(world,blocks,player,miningCursorX,miningCursorY);
+        if (gameMode!=GameMode.PLAYER || player==null || player.lifecycle()!=miningsim.player.PlayerSnapshot.Lifecycle.ACTIVE
+                || target==null || target.block().id()!=playerMiningBlock.id()
+                || target.block().x()!=playerMiningBlock.x() || target.block().y()!=playerMiningBlock.y()
+                || target.accessibility()!=miningsim.player.BlockAccessibility.Result.ACCESSIBLE
+                || !blocks.miningEligibleAt(target.block().x(),target.block().y())) {
+            cancelPlayerMining(); return;
+        }
+        mining.select(true,target.block().x(),target.block().y());
+    }
     public void playerInput(boolean left, boolean right, boolean jump) {
         playerInput(left,right,jump,false);
     }
@@ -145,7 +171,7 @@ public final class FixedBlockSession {
     }
     public boolean hasPendingCommands() { return !commands.isEmpty(); }
     public void tick() {
-        applyCommands(); blocks.step(this::onBlockMoved); mining.tick(); collectionController.tick(); dumpController.tick(); simulation.step(); cellularTicks++;
+        applyCommands(); blocks.step(this::onBlockMoved); if(gameMode==GameMode.PLAYER) updatePlayerMining(); mining.tick(); collectionController.tick(); dumpController.tick(); simulation.step(); cellularTicks++;
         if (player!=null) {
             playerBurial=miningsim.player.PlayerBurial.calculate(world,player.x(),player.y(),player.posture());
             if (player.lifecycle()!=miningsim.player.PlayerSnapshot.Lifecycle.CRUSHED) {
