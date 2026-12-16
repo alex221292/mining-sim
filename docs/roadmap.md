@@ -47,7 +47,7 @@ Dependencies: existing M6.4 inventory contracts. Persistence of player inventory
 - **M7.7a — Reach and accessibility:** user-accepted together with M7.7b; static architectural review found no remaining blocking issues, no separate GUI acceptance. [Contract](m7-7a-reach-accessibility.md).
 - **M7.7b — Mining:** accepted by the user after all proposed manual cases passed. Inconsistent targeting was corrected by bounded face sampling; granular overlap behavior remains unchanged by agreement. [Contract](m7-7b-player-mining.md).
 - **M7.7c — Collect: accepted by the user.** All 12 original manual cases passed; the subsequent single-cell, 12-tick PLAYER adjustment was also accepted. [Contract](m7-7c-player-collect.md).
-- **M7.7d — Player Dump:** user passed all 12 manual cases for the original 12-tick implementation. The subsequent 6-tick Collect/Dump rate adjustment awaits user verification. [Contract](m7-7d-player-dump.md).
+- **M7.7d — Player Dump: accepted by the user.** All 12 manual cases passed for the original 12-tick implementation; the subsequent 6-tick Collect/Dump adjustment was also checked and accepted. [Contract](m7-7d-player-dump.md).
 - **M7.7e — Integration, if needed:** interactions with locomotion, hazards, pause and mode changes, only for concrete outstanding gaps.
 
 Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 8×8, boundaries, mode transitions and deterministic behavior. Tools and wear belong to M8, not these temporary interactions.
