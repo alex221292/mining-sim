@@ -36,10 +36,16 @@ public final class BlockAccessibility {
         double ox = player.x(), oy = player.y() - (player.posture() == PlayerSnapshot.Posture.STANDING ? 13 : 8);
         if (!Double.isFinite(ox) || !Double.isFinite(oy) || ox < 0 || ox >= world.width() || oy < 0 || oy >= world.height()) return Result.INVALID_TARGET;
         if (Math.hypot(x - ox, y - oy) > REACH) return Result.OUT_OF_REACH;
-        int outsideX = switch (face) { case LEFT -> bx - 1; case RIGHT -> bx + size; default -> (int)Math.floor(x); };
-        int outsideY = switch (face) { case TOP -> by - 1; case BOTTOM -> by + size; default -> (int)Math.floor(y); };
+        int outsideX = switch (face) { case LEFT -> bx - 1; case RIGHT -> bx + size; default -> approachCell(x, ox); };
+        int outsideY = switch (face) { case TOP -> by - 1; case BOTTOM -> by + size; default -> approachCell(y, oy); };
         if (!clear(world, outsideX, outsideY)) return Result.BLOCKED;
         return trace(world, ox, oy, x, y) ? Result.ACCESSIBLE : Result.BLOCKED;
+    }
+
+    /** Cell containing the ray immediately before its endpoint, or floor for a stationary axis. */
+    private static int approachCell(double target, double origin) {
+        int cell = (int)Math.floor(target);
+        return target == cell && origin < target ? cell - 1 : cell;
     }
 
     private static boolean clear(World world, int x, int y) {

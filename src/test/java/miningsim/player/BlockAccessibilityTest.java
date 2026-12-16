@@ -51,6 +51,49 @@ class BlockAccessibilityTest {
         assertEquals(Result.INVALID_TARGET, check(player(20,25), b, 24,28, Face.LEFT));
     }
 
+    @Test void faceCellBoundaryFollowsApproachOnEveryFaceAndBlockSize() {
+        for (int size : new int[]{4, 8}) for (Face face : Face.values()) for (int direction : new int[]{-1, 1}) {
+            var w = new World(64, 65, World.Mode.BEDROCK_ENABLED);
+            var bs = new FixedBlockWorld(w, size);
+            assertTrue(bs.place(24, 24, true));
+            var b = bs.blockAt(24, 24);
+            boolean vertical = face == Face.LEFT || face == Face.RIGHT;
+            double normal = switch (face) { case LEFT, TOP -> 24; case RIGHT, BOTTOM -> 24 + size; };
+            double originNormal = normal + (face == Face.LEFT || face == Face.TOP ? -2 : 2);
+            double tangent = 26;
+            double originTangent = tangent + direction * 1.5;
+            double tx = vertical ? normal : tangent, ty = vertical ? tangent : normal;
+            var p = player(vertical ? originNormal : originTangent, vertical ? originTangent : originNormal);
+            int exteriorNormal = (int)normal + (face == Face.LEFT || face == Face.TOP ? -1 : 0);
+            int actualTangent = direction < 0 ? 25 : 26;
+            int otherTangent = direction < 0 ? 26 : 25;
+            int actualX = vertical ? exteriorNormal : actualTangent, actualY = vertical ? actualTangent : exteriorNormal;
+            int otherX = vertical ? exteriorNormal : otherTangent, otherY = vertical ? otherTangent : exteriorNormal;
+            String context = "size=" + size + " face=" + face + " approach=" + direction;
+
+            w.set(otherX, otherY, Material.SAND);
+            assertEquals(Result.ACCESSIBLE, BlockAccessibility.check(w, bs, p, b, tx, ty, face), context);
+            w.set(actualX, actualY, Material.SAND);
+            assertEquals(Result.BLOCKED, BlockAccessibility.check(w, bs, p, b, tx, ty, face), context);
+            w.set(otherX, otherY, Material.AIR);
+            assertEquals(Result.BLOCKED, BlockAccessibility.check(w, bs, p, b, tx, ty, face), context);
+            w.set(actualX, actualY, Material.WATER);
+            assertEquals(Result.ACCESSIBLE, BlockAccessibility.check(w, bs, p, b, tx, ty, face), context);
+        }
+    }
+
+    @Test void perpendicularApproachOnGridLineUsesFloorSide() {
+        var b = block();
+        world.set(23, 25, Material.SAND);
+        assertEquals(Result.ACCESSIBLE, check(player(22, 26), b, 24, 26, Face.LEFT));
+        world.set(23, 26, Material.SAND);
+        assertEquals(Result.BLOCKED, check(player(22, 26), b, 24, 26, Face.LEFT));
+        world.set(25, 23, Material.SAND);
+        assertEquals(Result.ACCESSIBLE, check(player(26, 22), b, 26, 24, Face.TOP));
+        world.set(26, 23, Material.SAND);
+        assertEquals(Result.BLOCKED, check(player(26, 22), b, 26, 24, Face.TOP));
+    }
+
     @Test void largerBlockAndReadOnly() {
         var w = new World(64,65,World.Mode.BEDROCK_ENABLED); var bs = new FixedBlockWorld(w,8);
         assertTrue(bs.place(24,24,true)); var b=bs.blockAt(24,24); var p=player(15.5,27.5);
