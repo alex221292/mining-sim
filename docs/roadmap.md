@@ -44,8 +44,8 @@ Dependencies: existing M6.4 inventory contracts. Persistence of player inventory
 
 ## M7.7 — Player World Interaction
 
-- **M7.7a — Reach and accessibility:** implemented headless; architectural review pending, no separate GUI acceptance. [Contract](m7-7a-reach-accessibility.md).
-- **M7.7b — Mining:** implemented with temporary unequipped interaction and diagnostic feedback; user reported inconsistent targeting within one block, corrected by bounded face sampling and awaiting reacceptance. Granular overlap behavior remains unchanged. [Contract](m7-7b-player-mining.md).
+- **M7.7a — Reach and accessibility:** user-accepted together with M7.7b; static architectural review found no remaining blocking issues, no separate GUI acceptance. [Contract](m7-7a-reach-accessibility.md).
+- **M7.7b — Mining:** accepted by the user after all proposed manual cases passed. Inconsistent targeting was corrected by bounded face sampling; granular overlap behavior remains unchanged by agreement. [Contract](m7-7b-player-mining.md).
 - **M7.7c — Collect:** collect accessible exposed upper-layer cells only; AIR or WATER above, determined before each tick, without repeatedly digging down a column in one tick. Player inventory and capacity apply; sandbox collection remains unrestricted. Validate per-cell accessibility and conservation.
 - **M7.7d — Dump:** apply per-cell reach/accessibility and forbid dumping into the player collider; preserve inventory/world atomicity, identity and sandbox behavior. Define obstruction and partial-operation policy before BUILD.
 - **M7.7e — Integration, if needed:** interactions with locomotion, hazards, pause and mode changes, only for concrete outstanding gaps.

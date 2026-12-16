@@ -1,6 +1,6 @@
 # M7.7a — Player Reach & Accessibility
 
-Implemented headless geometry query; architectural review pending. No GUI acceptance is required for this stage. PLAYER mining, cursor feedback, Collect and Dump are not connected.
+Implemented headless geometry query; architectural static review found no remaining blocking issues after the face-boundary fix. The reviewer did not rerun tests. No separate GUI acceptance was required; the user accepted M7.7a together with M7.7b after manual checks. M7.7b connects PLAYER mining and cursor feedback; Collect and Dump remain future work.
 
 `BlockAccessibility.check` runs on the simulation owner thread against the current `World`, its `FixedBlockWorld`, a current `PlayerSnapshot`, a selected block snapshot, a face and an exact point. A block snapshot's ID and position are checked against the current registry; select again after movement. Registry and world identity must match. This query does not mutate state, advance ticks or cache results. M7.7b must query again in the relevant physics tick; a result is never a future authorization. Lifecycle, pause, overlays and mining eligibility are deliberately outside this geometric contract; Collect/Dump geometry is not defined here.
 
