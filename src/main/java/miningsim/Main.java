@@ -56,10 +56,15 @@ import miningsim.generation.WorldGenerator;
 
 public final class Main {
     public static void main(String[] args) {
+        launch(null);
+    }
+
+    public static void launch(java.util.function.Supplier<BridgeSurface> bridgeFactory) {
         SwingUtilities.invokeLater(() -> {
             JFrame frame = new JFrame("Mining Sim — Falling Sand Sandbox");
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             Sandbox sandbox = new Sandbox();
+            if (bridgeFactory != null) sandbox.installBridge(bridgeFactory);
             frame.add(sandbox, java.awt.BorderLayout.CENTER);
             frame.add(sandbox.controlsPanel(), java.awt.BorderLayout.NORTH);
             frame.pack();
@@ -134,6 +139,63 @@ public final class Main {
         private java.util.List<String> hudLines = java.util.List.of();
         private java.util.List<String> wrappedHudLines = java.util.List.of();
         private int hudWrapWidth = -1;
+        private BridgeSurface bridge;
+        private java.awt.image.BufferedImage bridgeFrame;
+        private long frameNanos;
+        private long presentNanos;
+        private java.util.function.Consumer<Throwable> bridgeFailureNotice = failure -> JOptionPane.showMessageDialog(this,
+                "GPU Bridge unavailable; continuing with Java2D.\n" + failure, "GPU Bridge error", JOptionPane.WARNING_MESSAGE);
+
+        void installBridge(java.util.function.Supplier<BridgeSurface> factory) {
+            try {
+                bridge = java.util.Objects.requireNonNull(factory.get());
+                var surface = bridge.component();
+                surface.setFocusable(false);
+                for (var listener : getMouseListeners()) surface.addMouseListener(listener);
+                for (var listener : getMouseMotionListeners()) surface.addMouseMotionListener(listener);
+                for (var listener : getMouseWheelListeners()) surface.addMouseWheelListener(listener);
+                add(surface);
+                doLayout();
+            } catch (RuntimeException | LinkageError failure) {
+                bridgeFailed(failure);
+            }
+        }
+
+        private void bridgeFailed(Throwable failure) {
+            failure.printStackTrace();
+            if (bridge != null) {
+                try { remove(bridge.component()); } catch (RuntimeException | LinkageError cleanup) { failure.addSuppressed(cleanup); }
+            }
+            bridge = null;
+            bridgeFrame = null;
+            revalidate(); repaint();
+            bridgeFailureNotice.accept(failure);
+        }
+
+        void bridgeFailureNotice(java.util.function.Consumer<Throwable> notice) { bridgeFailureNotice = notice; }
+        boolean bridgeActive() { return bridge != null; }
+
+        java.awt.image.BufferedImage composeBridgeFrame() {
+            if (bridgeFrame == null || bridgeFrame.getWidth() != getWidth() || bridgeFrame.getHeight() != getHeight())
+                bridgeFrame = new java.awt.image.BufferedImage(getWidth(), getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            long start = System.nanoTime();
+            var g = bridgeFrame.createGraphics();
+            try { paintFrame(g); } finally { g.dispose(); }
+            frameNanos = System.nanoTime() - start;
+            return bridgeFrame;
+        }
+
+        void presentBridge() {
+            if (bridge == null || getWidth() <= 0 || getHeight() <= 0) return;
+            try {
+                var frame = composeBridgeFrame();
+                long start = System.nanoTime();
+                bridge.present(frame);
+                presentNanos = System.nanoTime() - start;
+            } catch (RuntimeException | LinkageError failure) {
+                bridgeFailed(failure);
+            }
+        }
 
         private SimulationControl fixedControl(FixedBlockSession target) {
             return new SimulationControl(()->fixedTickOwner.tick(target::tick));
@@ -595,7 +657,9 @@ public final class Main {
         }
 
         @Override public void doLayout() {
-            super.doLayout(); if(inventoryOverlay!=null) { inventoryOverlay.setBounds(0,0,getWidth(),getHeight()); inventoryOverlay.doLayout(); }
+            super.doLayout();
+            if(bridge!=null) bridge.component().setBounds(0,0,getWidth(),getHeight());
+            if(inventoryOverlay!=null) { setComponentZOrder(inventoryOverlay,0); inventoryOverlay.setBounds(0,0,getWidth(),getHeight()); inventoryOverlay.doLayout(); }
         }
 
         private void chooseFile(boolean save) {
@@ -868,11 +932,15 @@ public final class Main {
                 fps = (int) (frames / seconds); tps = (int) (ticks / seconds);
                 frames = 0; ticks = 0; statsStart = now;
             }
-            repaint();
+            if (bridge != null) { if (isShowing()) presentBridge(); } else repaint();
         }
 
         @Override protected void paintComponent(Graphics graphics) {
             super.paintComponent(graphics);
+            if (bridge == null) paintFrame(graphics);
+        }
+
+        private void paintFrame(Graphics graphics) {
             Graphics2D g = (Graphics2D) graphics.create();
             renderer.render(g, world, camera, getWidth(), getHeight(), fixed==null?null:fixed.geologyProfile());
             if(oreOverlay>0) {
@@ -926,6 +994,8 @@ public final class Main {
             var metrics = control.metrics();
             g.drawString(String.format(Locale.ROOT, "Tick ms: last %.3f | avg %.3f | max %.3f (120 ticks)",
                     metrics.lastMillis(), metrics.averageMillis(), metrics.maxMillis()), 8, 50);
+            g.drawString(bridge == null ? "Backend: Java2D" : String.format(Locale.ROOT,
+                    "Backend: GPU Bridge | CPU frame %.2f ms | GL submit CPU %.2f ms", frameNanos / 1e6, presentNanos / 1e6), 8, getHeight()-42);
             if(session!=null && session.failure()!=null) {
                 String reason=session.failure(); if(reason.length()>85) reason=reason.substring(0,82)+"...";
                 g.drawString(reason+" | F11 retry",8,67);

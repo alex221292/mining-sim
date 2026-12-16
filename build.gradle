@@ -10,12 +10,31 @@ sourceSets.main.resources.srcDir 'assets'
 
 // The experiment is deliberately absent from the game's runtime and distribution.
 sourceSets { gpuSpike }
+sourceSets {
+    gpuBridge {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
 dependencies {
     gpuSpikeImplementation platform('org.lwjgl:lwjgl-bom:3.4.2')
     gpuSpikeImplementation 'org.lwjglx:lwjgl3-awt:0.2.5'
     gpuSpikeImplementation 'org.lwjgl:lwjgl-opengl'
     gpuSpikeRuntimeOnly 'org.lwjgl:lwjgl::natives-windows'
     gpuSpikeRuntimeOnly 'org.lwjgl:lwjgl-opengl::natives-windows'
+    gpuBridgeImplementation platform('org.lwjgl:lwjgl-bom:3.4.2')
+    gpuBridgeImplementation 'org.lwjglx:lwjgl3-awt:0.2.5'
+    gpuBridgeImplementation 'org.lwjgl:lwjgl-opengl'
+    gpuBridgeRuntimeOnly 'org.lwjgl:lwjgl::natives-windows'
+    gpuBridgeRuntimeOnly 'org.lwjgl:lwjgl-opengl::natives-windows'
+}
+tasks.register('gpuBridge', JavaExec) {
+    group = 'application'
+    description = 'Run the experimental Windows x64 CPU-frame OpenGL bridge.'
+    classpath = sourceSets.gpuBridge.runtimeClasspath
+    mainClass = 'miningsim.bridge.GpuBridge'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
 }
 tasks.register('gpuSwingSpike', JavaExec) {
     group = 'application'
