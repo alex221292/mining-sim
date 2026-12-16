@@ -1,6 +1,6 @@
 # GPU / Swing spike
 
-Status: isolated prototype compiled; **GUI/GPU and user acceptance pending**. Not a game GPU backend. Only Windows x64 is configured. A result on one GPU does not establish NVIDIA or AMD family compatibility. Java2D remains the full game backend until at least GPU parity. World, player, simulation and persistence remain CPU-only and untouched.
+Status: isolated prototype compiled and manually accepted by the user on the configuration below. Not a game GPU backend. Only Windows x64 is configured. A result on one GPU does not establish NVIDIA or AMD family compatibility. Java2D remains the full game backend until at least GPU parity. World, player, simulation and persistence remain CPU-only and untouched.
 
 ## Candidate
 
@@ -31,5 +31,7 @@ Using the local JDK 25 configuration in `AGENTS.md`:
 - GUI, GPU, actual lifecycle, DPI and performance were **not tested by the agent**; no card, driver, or GL version is claimed.
 
 ## User acceptance
+
+The user reports the manual checks passed, including mouse and Tab keyboard interaction with the overlay. Screenshot: NVIDIA GeForce RTX 5070 Ti, vendor NVIDIA Corporation, OpenGL `4.6.0 NVIDIA 621.47`, Windows display scale 100%. Windows version was not reported; other DPI scales were not tested. The library-reported `effective: 0.0 null` did not describe the actual GL version; the `GL_VERSION` string did. Startup emitted a JDK warning that LWJGL 3.4.2 `MemoryBackendUnsafeLegacy` calls the terminally deprecated `sun.misc.Unsafe::objectFieldOffset`, which will be removed in a future release. The user reported successful execution despite this warning; future JDK compatibility remains unverified.
 
 Record Windows version, GPU model, driver version, DPI scaling, vendor/renderer/version strings and effective context; retain errors and stack traces. Check the scene and Change scene; dialog open/close; overlay visibility, clicks and keyboard focus; repeated resize, minimize/restore and available DPI scaling; close and rerun without hangs/errors. Separately run `gradlew.bat run` and check unchanged Java2D game and UI. Report each pass/fail and screenshots when useful. Actual GPU and driver results must be recorded only after this check.

@@ -58,7 +58,7 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 
 ## GPU Rendering & Visual Effects — after M7.8, before M8
 
-**GPU / Swing spike:** isolated prototype implemented and headless build verified; user GUI/GPU acceptance pending. Java2D remains the full backend. [Details and checklist](gpu-swing-spike.md). This does not approve GPU backend implementation or establish GPU-vendor compatibility.
+**GPU / Swing spike:** isolated prototype implemented, headless build verified and manually accepted on the user's NVIDIA GPU at 100% Windows scaling. Other GPUs and DPI scales remain unverified. Java2D remains the full backend. [Details and checklist](gpu-swing-spike.md). This does not approve GPU backend implementation or establish GPU-vendor compatibility.
 
 The user agreed to place a separate graphics stage here; its milestone designation and individual BUILD specifications remain to be agreed. M7.5 covers player presentation and camera, not migration of the entire renderer. The following slices are a provisional sequence, not approved implementation details:
 
