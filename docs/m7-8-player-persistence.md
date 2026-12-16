@@ -8,7 +8,7 @@ All fields are big-endian and CRC32 still covers the payload. Following the v8 g
 
 The world, block ownership and IDs, rock and ore, GRIT and its exact ore, geology profile, sandbox inventory and allocator are retained. The player collider must fit the world using its actual posture; material overlap is permitted. Position, facing, posture, velocity, lifecycle and swimming hysteresis mode are restored directly. Grounded, overlap, burial fraction and immersion are calculated without advancing physics. BURIED is not recalculated until the next physical tick. Saving CRUSHED fails before file publication; loading CRUSHED is invalid. No death, grave or respawn is introduced.
 
-Readers validate the version, bounds, CRC, ownership, enum values, finite values, capacities, item states, registry, allocator and instance uniqueness before publishing. Path writes use atomic replacement; failed reads do not replace the current session. Historical formats remain best effort under the Pre-Alpha policy.
+Readers validate the version, bounds, CRC, ownership, enum values, finite values, capacities, item states, registry, allocator and instance uniqueness before publishing. Player inventory capacity must equal the current `FixedBlockSession.PLAYER_CAPACITY` (50 kg, 40 L, 20 slots); other otherwise-valid capacity profiles remain supported for sandbox inventory. Path writes use atomic replacement; failed reads do not replace the current session. Historical formats remain best effort under the Pre-Alpha policy.
 
 Camera position, selected action, held input, active mining/collection/dump, hold counters, overlays, RNG and controller transient state are not persisted. The loaded session requires fresh input. This is not a bit-exact replay or a guarantee of exact continuation. Save and load do not themselves advance physical ticks.
 
@@ -24,3 +24,10 @@ On Windows with the process-local Corretto 25.0.5 environment from `AGENTS.md`, 
 ```
 
 The first full run failed on eight historical fixture/expectation changes; these were corrected and the final full run passed. GUI was not launched by the agent. The user subsequently reported all 14 proposed manual checks passed, covering the primary 4×4 cases and representative 8×8 cases; no individual remarks were reported.
+
+After the review correction enforcing player capacity, the following commands passed with the same JDK; no GUI was run:
+
+```powershell
+.\gradlew.bat test --tests miningsim.block.PlayerPersistenceV9Test --tests miningsim.block.InventoryPersistenceV7Test --tests miningsim.block.PlayerInventoryTest --tests miningsim.PlayerPersistenceIntegrationTest
+.\gradlew.bat test build
+```

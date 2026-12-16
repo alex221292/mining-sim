@@ -241,6 +241,8 @@ public final class FixedBlockSession {
         if (player != null || playerInventory != null || (saved == null) != (savedInventory == null)
                 || saved == null && mode == GameMode.PLAYER) throw new IllegalArgumentException("Invalid player section");
         if (saved != null) {
+            if (!PLAYER_CAPACITY.equals(savedInventory.capacity()))
+                throw new IllegalArgumentException("Invalid player inventory capacity");
             if (saved.lifecycle() == miningsim.player.PlayerSnapshot.Lifecycle.CRUSHED
                     || saved.minX() < 0 || saved.maxX() > world.width() || saved.minY() < 0 || saved.maxY() > world.height()
                     || savedInventory.registry() != inventory.registry() || !savedInventory.allocatedInstanceIdsFit(itemIds.state()))

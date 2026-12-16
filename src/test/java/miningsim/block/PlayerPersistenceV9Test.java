@@ -89,6 +89,40 @@ class PlayerPersistenceV9Test {
         assertEquals(PlayerSnapshot.LocomotionMode.SWIMMING,miningsim.player.PlayerMovement.tick(loaded.world(),loaded.player(),0,false,false,true).locomotionMode());
         assertEquals(0,loaded.cellularTicks());
     }
+    @Test void playerCapacityMustMatchContractWhileSandboxCapacityRemainsFlexible(@TempDir java.nio.file.Path dir) throws Exception {
+        for(var sandboxCapacity:List.of(InventoryCapacity.unlimitedCapacity(),InventoryCapacity.limited(8_000_000,9_000_000,3))) {
+            var sandbox=new Inventory(sandboxCapacity,BuiltInItemCatalog.registry());
+            var active=new FixedBlockSession(new World(64,65,World.Mode.BEDROCK_ENABLED),1,4,sandbox);
+            assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,active.spawnPlayer(32,32));
+            active.playerInventory().addBulk(Material.SAND,OreComposition.EMPTY,1);
+            byte[] good=save(active);
+            var loaded=FixedSessionIO.read(new ByteArrayInputStream(good)).fixed();
+            assertEquals(sandboxCapacity,loaded.inventory().capacity());
+            assertEquals(FixedBlockSession.PLAYER_CAPACITY,loaded.playerInventory().capacity());
+            assertEquals(active.playerInventory().snapshot(),loaded.playerInventory().snapshot());
+            var beforePlayer=active.player(); var beforeInventory=active.playerInventory().snapshot();
+            long revision=active.world().mutationRevision(),ticks=active.cellularTicks();
+            // Empty sandbox and absent geology: v9 player capacity begins after the fixed player fields.
+            int capacity=36+64*65+12+21+4+8+4+4+38;
+            for(int variant=0;variant<4;variant++) {
+                byte[] bad=good.clone(); var data=ByteBuffer.wrap(bad);
+                switch(variant) {
+                    case 0 -> { data.put(capacity,(byte)0); data.putLong(capacity+1,0); data.putLong(capacity+9,0); data.putInt(capacity+17,0); }
+                    case 1 -> data.putLong(capacity+1,FixedBlockSession.PLAYER_CAPACITY.massMg()+1);
+                    case 2 -> data.putLong(capacity+9,FixedBlockSession.PLAYER_CAPACITY.volumeMm3()+1);
+                    case 3 -> data.putInt(capacity+17,FixedBlockSession.PLAYER_CAPACITY.itemSlots()+1);
+                }
+                crc(bad);
+                var path=dir.resolve("invalid-"+variant+".msim"); java.nio.file.Files.write(path,bad);
+                var error=assertThrows(IOException.class,()->FixedSessionIO.read(path));
+                assertTrue(error.getMessage().contains("capacity"),error.getMessage());
+                assertArrayEquals(bad,java.nio.file.Files.readAllBytes(path));
+                assertEquals(beforePlayer,active.player()); assertEquals(beforeInventory,active.playerInventory().snapshot());
+                assertEquals(sandboxCapacity,active.inventory().capacity());
+                assertEquals(revision,active.world().mutationRevision()); assertEquals(ticks,active.cellularTicks());
+            }
+        }
+    }
     @Test void crossInventoryDuplicateAndAllocatorAreRejected() throws Exception {
         var lamp=new ItemDefinition(new ItemId("test:lamp"),"lamp",ItemCategory.TOOL,500,600,StoragePolicy.INDIVIDUAL,1,OptionalInt.empty(),OptionalLong.empty());
         var registry=new ItemRegistry(List.of(lamp));
