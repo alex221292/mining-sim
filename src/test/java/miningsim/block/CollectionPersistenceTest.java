@@ -90,7 +90,7 @@ class CollectionPersistenceTest {
     @Test void v5LoadsWithEmptyStore() throws Exception {
         byte[] v8=write(new FixedBlockSession(new World(8,9,World.Mode.BEDROCK_ENABLED),1,4));
         // Remove the empty v8 profile as well as v6/v7 inventory sections.
-        byte[] v5=Arrays.copyOf(v8,v8.length-41);
+        byte[] v5=Arrays.copyOf(v8,v8.length-43);
         ByteBuffer.wrap(v5).putInt(4,5); crc(v5);
         assertEquals(0,load(v5).collectedMaterials().count());
     }

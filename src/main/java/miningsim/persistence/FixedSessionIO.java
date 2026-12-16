@@ -16,9 +16,9 @@ import miningsim.item.*;
 import miningsim.block.Inventory;
 import miningsim.block.InventoryCapacity;
 
-/** MSIM v8 fixed-block sessions; historical readers remain available. Streams remain caller-owned. */
+/** MSIM v9 fixed-block sessions; historical readers remain available. Streams remain caller-owned. */
 public final class FixedSessionIO {
-    private static final int MAGIC=0x4d53494d, VERSION=8;
+    private static final int MAGIC=0x4d53494d, VERSION=9;
     private static int rockCode(Material m) {
         return switch(m) { case STONE -> 0; case GRANITE -> 1; case LIMESTONE -> 2; case MARBLE -> 3; default -> throw new IllegalArgumentException("Invalid rock material"); };
     }
@@ -36,7 +36,8 @@ public final class FixedSessionIO {
         writeState(session,output);
     }
     private static void writeState(FixedBlockSession session,OutputStream output) throws IOException {
-        if(session.player()!=null) throw new IOException("Player saving will be available in M7.8; remove the player before saving.");
+        if(session.player()!=null && session.player().lifecycle()==miningsim.player.PlayerSnapshot.Lifecycle.CRUSHED)
+            throw new IOException("Cannot save a session with a CRUSHED player.");
         var w=session.world(); dimensions(w.width(),w.height()); var blocks=session.blocks(); var saved=blocks.saveState();
         try { new FixedBlockWorld(w,blocks.rockBlockSizeCells()).restoreState(saved); }
         catch(IllegalArgumentException | IllegalStateException ex) { throw new IOException("Invalid fixed-block state: "+ex.getMessage(),ex); }
@@ -103,10 +104,91 @@ public final class FixedSessionIO {
         var profile=session.geologyProfile();
         out.writeInt(profile==null?0:profile.width());
         if(profile!=null) for(int x=0;x<profile.width();x++) { out.writeInt(profile.surface(x)); out.writeInt(profile.stoneTop(x)); }
+        out.writeByte(session.gameMode().ordinal());
+        var player=session.player();
+        out.writeByte(player==null?0:1);
+        if(player!=null) {
+            out.writeDouble(player.x()); out.writeDouble(player.y()); out.writeByte(player.facing().ordinal());
+            out.writeByte(player.posture().ordinal()); out.writeDouble(player.velocityX()); out.writeDouble(player.velocityY());
+            out.writeByte(player.lifecycle().ordinal()); out.writeByte(player.locomotionMode().ordinal());
+            writePlayerInventory(out,session.playerInventory().snapshot());
+        }
         out.flush(); var raw=new DataOutputStream(output); raw.writeInt((int)crc.getValue()); raw.flush();
+    }
+    private static void writePlayerInventory(DataOutputStream out, Inventory.Snapshot inv) throws IOException {
+        var cap=inv.capacity();
+        out.writeByte(cap.unlimited()?0:1); out.writeLong(cap.massMg()); out.writeLong(cap.volumeMm3()); out.writeInt(cap.itemSlots());
+        out.writeInt(inv.bulk().stacks().size());
+        for(var stack:inv.bulk().stacks()) {
+            out.writeByte(stack.material().id()); out.writeInt(stack.fractions().size());
+            for(var fraction:stack.fractions()) {
+                out.writeByte(fraction.composition().components().size());
+                for(var component:fraction.composition().components()) { out.writeByte(component.ore().id()); out.writeInt(component.ppm()); }
+                out.writeLong(fraction.count());
+            }
+        }
+        out.writeInt(inv.slots().size());
+        for(var slot:inv.slots()) {
+            out.writeInt(slot.index());
+            if(slot.stack()!=null) { out.writeByte(1); out.writeUTF(slot.stack().itemId().value()); out.writeInt(slot.stack().quantity()); }
+            else {
+                var item=slot.instance(); out.writeByte(2); out.writeUTF(item.itemId().value()); out.writeLong(item.instanceId());
+                var durability=item.state().get(DurabilityState.class); var charge=item.state().get(ChargeState.class);
+                out.writeByte((durability.isPresent()?1:0)+(charge.isPresent()?1:0));
+                if(durability.isPresent()) { out.writeByte(1); out.writeInt(durability.get().remaining()); }
+                if(charge.isPresent()) { out.writeByte(2); out.writeLong(charge.get().millijoules()); }
+            }
+        }
+    }
+    private static Inventory readPlayerInventory(DataInputStream in, ItemRegistry registry) throws IOException {
+        try {
+            int profile=in.readUnsignedByte(); long mass=in.readLong(),volume=in.readLong(); int limit=in.readInt();
+            if(profile>1) throw new IllegalArgumentException("Invalid capacity profile");
+            var capacity=new InventoryCapacity(profile==0,mass,volume,limit);
+            var result=new Inventory(capacity,registry);
+            int stacks=in.readInt();
+            if(stacks<0 || stacks>7) throw new IllegalArgumentException("Invalid bulk stack count");
+            var seen=new java.util.HashSet<Material>();
+            for(int i=0;i<stacks;i++) {
+                var material=Material.fromId((byte)in.readUnsignedByte());
+                if(!seen.add(material)) throw new IllegalArgumentException("Duplicate bulk stack");
+                int fractions=in.readInt();
+                if(fractions<=0 || fractions>WorldIO.MAX_CELLS) throw new IllegalArgumentException("Invalid fraction count");
+                for(int j=0;j<fractions;j++) {
+                    int n=in.readUnsignedByte();
+                    if(n>OreId.values().length) throw new IllegalArgumentException("Invalid composition");
+                    var components=new OreComposition.Component[n];
+                    for(int k=0;k<n;k++) components[k]=new OreComposition.Component(OreId.fromId(in.readUnsignedByte()),in.readInt());
+                    result.restoreFraction(material,OreComposition.of(components),in.readLong());
+                }
+            }
+            int count=in.readInt();
+            if(count<0 || count>WorldIO.MAX_CELLS || !capacity.unlimited() && count>capacity.itemSlots()) throw new IllegalArgumentException("Invalid slot count");
+            var slots=new ArrayList<Inventory.Slot>();
+            for(int i=0;i<count;i++) {
+                int index=in.readInt(),type=in.readUnsignedByte(); var id=new ItemId(in.readUTF());
+                if(type==1) slots.add(new Inventory.Slot(index,new ItemStack(registry,id,in.readInt()),null));
+                else if(type==2) {
+                    long instance=in.readLong(); int n=in.readUnsignedByte();
+                    if(n>2) throw new IllegalArgumentException("Invalid components");
+                    var states=new ArrayList<ItemStateComponent>();
+                    for(int j=0;j<n;j++) {
+                        int kind=in.readUnsignedByte();
+                        if(kind==1) states.add(new DurabilityState(in.readInt()));
+                        else if(kind==2) states.add(new ChargeState(in.readLong()));
+                        else throw new IllegalArgumentException("Unknown component");
+                    }
+                    slots.add(new Inventory.Slot(index,null,new ItemInstance(registry,instance,id,new ItemState(states))));
+                } else throw new IllegalArgumentException("Invalid item type");
+            }
+            result.restoreSlots(slots);
+            return result;
+        } catch(IllegalArgumentException | ArithmeticException | NullPointerException ex) { throw new IOException("Invalid player inventory",ex); }
     }
     /** Owner-thread save barrier: later commands stay queued and cannot change these bytes. */
     public static Snapshot capture(FixedBlockSession session) throws IOException {
+        if(session.player()!=null && session.player().lifecycle()==miningsim.player.PlayerSnapshot.Lifecycle.CRUSHED)
+            throw new IOException("Cannot save a session with a CRUSHED player.");
         session.applyCommandsAtSaveBarrier();
         var out=new ByteArrayOutputStream();
         writeState(session,out);
@@ -261,6 +343,26 @@ public final class FixedSessionIO {
                     catch(IllegalArgumentException ex) { throw new IOException("Invalid geology profile",ex); }
                 }
             }
+            var gameMode=FixedBlockSession.GameMode.SANDBOX;
+            miningsim.player.PlayerSnapshot player=null;
+            Inventory playerInventory=null;
+            if(version>=9) {
+                int modeCode=in.readUnsignedByte(),present=in.readUnsignedByte();
+                if(modeCode>=FixedBlockSession.GameMode.values().length || present>1 || modeCode==1 && present==0)
+                    throw new IOException("Invalid game mode or player presence");
+                gameMode=FixedBlockSession.GameMode.values()[modeCode];
+                if(present==1) {
+                    double x=in.readDouble(),y=in.readDouble(); int facing=in.readUnsignedByte(),posture=in.readUnsignedByte();
+                    double vx=in.readDouble(),vy=in.readDouble(); int lifecycle=in.readUnsignedByte(),locomotion=in.readUnsignedByte();
+                    var f=miningsim.player.PlayerSnapshot.Facing.values(); var p=miningsim.player.PlayerSnapshot.Posture.values();
+                    var l=miningsim.player.PlayerSnapshot.Lifecycle.values(); var m=miningsim.player.PlayerSnapshot.LocomotionMode.values();
+                    if(facing>=f.length || posture>=p.length || lifecycle>=l.length || locomotion>=m.length || l[lifecycle]==miningsim.player.PlayerSnapshot.Lifecycle.CRUSHED)
+                        throw new IOException("Invalid player enum or CRUSHED lifecycle");
+                    try { player=new miningsim.player.PlayerSnapshot(x,y,f[facing],p[posture],l[lifecycle],vx,vy,false,false,m[locomotion]); }
+                    catch(IllegalArgumentException ex) { throw new IOException("Invalid player coordinates or velocity",ex); }
+                    playerInventory=readPlayerInventory(in,registry);
+                }
+            }
             long actual=crc.getValue(); var raw=new DataInputStream(input); long expected=Integer.toUnsignedLong(raw.readInt());
             if(actual!=expected) throw new IOException("MSIM checksum mismatch");
             if(raw.read()!=-1) throw new IOException("Unexpected trailing data after MSIM checksum");
@@ -269,6 +371,8 @@ public final class FixedSessionIO {
             catch(IllegalArgumentException | IllegalStateException ex) { throw new IOException("Invalid inventory allocator",ex); }
             try { session.blocks().restoreState(new FixedBlockWorld.SavedState(nextId,records)); }
             catch(IllegalArgumentException | IllegalStateException ex) { throw new IOException("Invalid fixed-block state: "+ex.getMessage(),ex); }
+            try { session.restorePlayer(player,playerInventory,gameMode); }
+            catch(IllegalArgumentException | IllegalStateException ex) { throw new IOException("Invalid player or inventory ownership: "+ex.getMessage(),ex); }
             if(geology!=null) session.installGeologyProfile(geology);
             // Mouse strokes do not survive session replacement; release their temporary pins.
             session.blocks().releaseStroke();

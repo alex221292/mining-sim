@@ -54,9 +54,7 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 
 ## M7.8 — Persistence & Integration
 
-- **M7.8a — Format and ownership design:** decide the future format version and player section, permanent vs derived state, absent player, both inventories, globally unique item IDs, allocator and validation. MSIM v8 is used by M7.6d; the future version remains provisional. Revisit persistence of hazard state and first-event diagnostics explicitly.
-- **M7.8b — Save/load:** implement the approved format with validation, integrity checks, atomic writes, safe rejection and no extra physics tick when restoring derived state. Pre-Alpha compatibility is best effort; preserve existing compatibility where it does not impede the work.
-- **M7.8c — Integration:** test round trips, malformed/unsupported data, invariants, both block sizes, modes, player lifecycle and inventory ownership; user verifies representative save/load scenarios. Player saving is currently refused until this work is implemented.
+- **M7.8 — Player Persistence & Integration:** implemented; user manual acceptance pending. MSIM v9 stores game mode, optional ACTIVE/BURIED player, locomotion and both inventories with shared ID ownership. CRUSHED saving is refused; loads are paused and require fresh input. Historical readers remain available. [Contract](m7-8-player-persistence.md).
 
 ## GPU Rendering & Visual Effects — after M7.8, before M8
 

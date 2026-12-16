@@ -54,7 +54,8 @@ class BurialTest {
             var p=s.player();
             assertEquals(0,p.velocityX()); assertEquals(0,p.velocityY());
             assertEquals(PlayerSnapshot.Posture.STANDING,p.posture());
-            assertThrows(java.io.IOException.class,()->miningsim.persistence.FixedSessionIO.capture(s));
+            miningsim.persistence.FixedSessionIO.capture(s);
+            assertEquals(p,s.player());
             s.setGameMode(FixedBlockSession.GameMode.PLAYER);
             s.playerInput(true,false,true,true,true); s.tick();
             assertEquals(p.x(),s.player().x()); assertEquals(p.y(),s.player().y());

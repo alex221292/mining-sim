@@ -235,6 +235,29 @@ public final class FixedBlockSession {
         if (!inventory.allocatedInstanceIdsFit(state)) throw new IllegalArgumentException("Allocator precedes an owned ID");
         return new FixedBlockSession(world, seed, blockSize, inventory, state);
     }
+    /** Install persisted player data on an unpublished session, without a physics tick. */
+    public void restorePlayer(miningsim.player.PlayerSnapshot saved, Inventory savedInventory, GameMode mode) {
+        java.util.Objects.requireNonNull(mode);
+        if (player != null || playerInventory != null || (saved == null) != (savedInventory == null)
+                || saved == null && mode == GameMode.PLAYER) throw new IllegalArgumentException("Invalid player section");
+        if (saved != null) {
+            if (saved.lifecycle() == miningsim.player.PlayerSnapshot.Lifecycle.CRUSHED
+                    || saved.minX() < 0 || saved.maxX() > world.width() || saved.minY() < 0 || saved.maxY() > world.height()
+                    || savedInventory.registry() != inventory.registry() || !savedInventory.allocatedInstanceIdsFit(itemIds.state()))
+                throw new IllegalArgumentException("Invalid player state, inventory or allocator");
+            savedInventory.bindInstanceAdmission(id -> itemIds.state()==0 || id<itemIds.state());
+            savedInventory.bindOwners(itemOwners);
+            boolean overlap=!miningsim.player.PlayerPlacement.canPlace(world,saved.x(),saved.y(),saved.posture());
+            player=new miningsim.player.PlayerSnapshot(saved.x(),saved.y(),saved.facing(),saved.posture(),saved.lifecycle(),
+                    saved.velocityX(),saved.velocityY(),saved.velocityY()>=0 && miningsim.player.PlayerMovement.grounded(world,saved.x(),saved.y()),overlap,saved.locomotionMode());
+            playerImmersion=miningsim.player.PlayerImmersion.calculate(world,saved.x(),saved.y(),saved.posture());
+            playerBurial=miningsim.player.PlayerBurial.calculate(world,saved.x(),saved.y(),saved.posture());
+            playerInventory=savedInventory;
+            playerCollection=new MaterialCollection(world,blocks,savedInventory);
+            playerDump=new MaterialDump(world,blocks,savedInventory);
+        }
+        gameMode=mode;
+    }
     public Inventory collectedMaterials() { return inventory; }
     public MaterialCollection collection() { return collection; }
     public CollectionController collectionController() { return collectionController; }

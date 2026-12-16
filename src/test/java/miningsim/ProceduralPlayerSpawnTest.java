@@ -1,6 +1,7 @@
 package miningsim;
 
 import java.io.ByteArrayOutputStream;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import miningsim.block.FixedBlockSession;
 import miningsim.generation.WorldGenerationConfig;
@@ -101,7 +102,7 @@ class ProceduralPlayerSpawnTest {
             assertEquals(FixedBlockSession.GameMode.SANDBOX,a.gameMode());
             var p=a.player(); assertEquals(PlayerSnapshot.Lifecycle.ACTIVE,p.lifecycle());
             assertEquals(PlayerSnapshot.Posture.STANDING,p.posture()); assertEquals(0,p.velocityX()); assertEquals(0,p.velocityY()); assertTrue(p.grounded());
-            assertThrows(IOException.class,()->save(a));
+            assertNotNull(FixedSessionIO.read(new ByteArrayInputStream(save(a))).fixed().player());
             a.removePlayer(); assertArrayEquals(before,save(a));
         }
         assertNull(WorldGenerator.prepare(null));

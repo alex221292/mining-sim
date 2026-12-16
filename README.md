@@ -4,7 +4,7 @@ Current sandbox editing controls and manual checks: [M6.2c.1a precision editing]
 
 In PLAYER, F2/M selects Mining, F5/G Collect and F6 Dump. Hold left mouse to use the selected action; Collect and Dump target one cell and take 6 physical ticks. Dump requires an explicit personal-inventory material selection. Mining is the default when entering PLAYER; Edit remains sandbox-only. See [Player Dump](docs/m7-7d-player-dump.md).
 
-M4.7: fixed-block-сцены сохраняются в MSIM v2; MSIM v1 загружается отдельно в LEGACY-режиме. Состояние RNG не сохраняется, поэтому точное продолжение replay не гарантировано. Подробнее: `docs/m4-7-fixed-block-persistence_ru.md`.
+MSIM v9 saves fixed-block sessions, optional player and inventories; historical v1–v8 files remain readable. RNG state is not saved and exact replay is not guaranteed. See `docs/m7-8-player-persistence.md`.
 
 Песочница падающих материалов, Java 25. Нужны JDK 25, подключение к интернету при первом запуске и графическая среда.
 
@@ -22,7 +22,7 @@ Headless-бенчмарк (без окна): `./gradlew benchmark` или `gradl
 
 Левая кнопка мыши рисует, правая стирает; 1 — песок, 2 — вода, 3 — камень, 4 — дерево, 5 — гравий, 6 — грунт; пробел — пауза, N — один тик на паузе, C — очистить мир. Кисть заменяет существующий материал. Нажмите на поле, чтобы вернуть ему фокус клавиатуры.
 
-Ctrl+S сохраняет мир в `.msim`, Ctrl+O загружает его. На время диалога и файловых операций симуляция останавливается; для перезаписи требуется подтверждение. После успешной загрузки камера сбрасывается, пауза и выбранная кисть сохраняются; состояние случайного генератора и точное продолжение тиков не сохраняются. Форматы и ограничения — в `docs/m4-7-fixed-block-persistence.md` и `docs/m3-save-format.md`.
+Ctrl+S сохраняет мир в `.msim`, Ctrl+O загружает его. На время диалога и файловых операций симуляция останавливается; для перезаписи требуется подтверждение. MSIM v9 сохраняет режим, игрока ACTIVE/BURIED и оба инвентаря; CRUSHED сохранить нельзя. После успешной загрузки мир на паузе, в PLAYER камера находит игрока и выбирается Mining. Удерживаемый ввод, состояние случайного генератора и точное продолжение тиков не сохраняются. Формат и ограничения — в `docs/m7-8-player-persistence_ru.md`.
 
 Стрелки перемещают камеру, колесо мыши изменяет масштаб вокруг курсора, R сбрасывает камеру к началу мира и масштабу 2 пикселя на клетку. Масштаб ограничен диапазоном 0,5–16 пикселей на клетку. Камеру можно переместить за границы мира: снаружи виден фон, рисование там игнорируется. Кисть сохраняет радиус 3 клетки мира при любом масштабе. При масштабе меньше одного пикселя на клетку отдельные клетки могут не отображаться.
 

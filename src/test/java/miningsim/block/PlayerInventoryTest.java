@@ -91,14 +91,15 @@ class PlayerInventoryTest {
             previous=p.snapshot();
         }
     }
-    @Test void saveWithPlayerAndContentsIsRejectedWithoutMutation() {
+    @Test void saveWithPlayerAndContentsPreservesBothInventories() throws Exception {
         var s=session(); s.spawnPlayer(20,30);
         s.playerInventory().addBulk(Material.SAND,OreComposition.EMPTY,1);
         s.inventory().addBulk(Material.SOIL,OreComposition.EMPTY,1);
         var player=s.playerInventory().snapshot(); var sandbox=s.inventory().snapshot();
         var output=new java.io.ByteArrayOutputStream();
-        assertThrows(java.io.IOException.class,()->miningsim.persistence.FixedSessionIO.write(s,output));
-        assertEquals(0,output.size());
+        miningsim.persistence.FixedSessionIO.write(s,output);
+        var loaded=miningsim.persistence.FixedSessionIO.read(new java.io.ByteArrayInputStream(output.toByteArray())).fixed();
+        assertEquals(player,loaded.playerInventory().snapshot()); assertEquals(sandbox,loaded.inventory().snapshot());
         assertEquals(player,s.playerInventory().snapshot()); assertEquals(sandbox,s.inventory().snapshot());
     }
 }

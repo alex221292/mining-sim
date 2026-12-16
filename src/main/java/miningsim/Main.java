@@ -602,8 +602,10 @@ public final class Main {
             if(inventoryOverlay!=null) return;
             // Modal dialogs run a nested event loop; stopping the timer freezes the world.
             timer.stop();
-            endInteractionForDialog();
             try {
+                if(save && fixed!=null && fixed.player()!=null && fixed.player().lifecycle()==miningsim.player.PlayerSnapshot.Lifecycle.CRUSHED)
+                    throw new IOException("Cannot save a session with a CRUSHED player.");
+                if(save) endInteractionForDialog();
                 var snapshot=save && fixed!=null ? captureFixedSession(fixed) : null;
                 JFileChooser chooser = new JFileChooser();
                 chooser.setFileFilter(new FileNameExtensionFilter("Mining Sim world (*.msim)", "msim"));
@@ -621,21 +623,10 @@ public final class Main {
                     if(snapshot!=null) snapshot.write(path);
                     else WorldIO.write(world, path);
                 } else {
+                    var prepared=fixed!=null ? FixedSessionIO.read(path,fixed.inventory().registry()) : FixedSessionIO.read(path);
                     if ((fixed!=null && fixedHasPersistentContent(fixed) || session!=null && SandboxSessionFactory.losesLifecycleState(session)) && !confirmReplacement(
                             "Loading replaces the current session, including any collected material. Continue?", "Replace current session")) return;
-                    var prepared=fixed!=null ? FixedSessionIO.read(path,fixed.inventory().registry()) : FixedSessionIO.read(path);
-                    World loaded=prepared.world(); var nextFixed=prepared.fixed();
-                    InteractiveSession nextSession=prepared.legacy()?new InteractiveSession(loaded,null,diagnostics,false):null;
-                    SimulationControl nextControl = nextFixed!=null?fixedControl(nextFixed):new SimulationControl(nextSession::tick);
-                    if (control.paused()) nextControl.togglePause();
-                    Renderer nextRenderer = new Java2DRenderer(loaded.width(), loaded.height());
-                    leavePlayerForReplacement();
-                    if(session!=null) session.retire(); world = loaded; session=nextSession; fixed=nextFixed; control = nextControl; renderer = nextRenderer;
-                    if(nextFixed==null && (interactionMode==miningsim.app.InteractionMode.COLLECT || interactionMode==miningsim.app.InteractionMode.DUMP)) changeMode(miningsim.app.InteractionMode.EDIT);
-                    publishDumpSummary(); syncModeToolbar();
-                    if(nextFixed!=null) rockBlockSizeCells=nextFixed.blocks().rockBlockSizeCells();
-                    structural = null; sceneIndex = -1; sceneName = ""; generationSeed=null; left=right=strokeStarted=false;
-                    camera.reset();
+                    installLoaded(prepared);
                 }
             } catch (IOException e) {
                 JOptionPane.showMessageDialog(this, e.getMessage(), save ? "Save failed" : "Load failed", JOptionPane.ERROR_MESSAGE);
@@ -643,6 +634,23 @@ public final class Main {
                 previous = System.nanoTime(); accumulator = 0;
                 timer.start(); requestFocusInWindow(); repaint();
             }
+        }
+
+        /** Publish an already validated session; never advance its simulation. */
+        void installLoaded(FixedSessionIO.Loaded prepared) {
+            World loaded=prepared.world(); var nextFixed=prepared.fixed();
+            InteractiveSession nextSession=prepared.legacy()?new InteractiveSession(loaded,null,diagnostics,false):null;
+            SimulationControl nextControl=nextFixed!=null?fixedControl(nextFixed):new SimulationControl(nextSession::tick);
+            nextControl.togglePause();
+            Renderer nextRenderer=new Java2DRenderer(loaded.width(),loaded.height());
+            endInteractionForDialog(); leavePlayerForReplacement();
+            if(session!=null) session.retire(); world=loaded; session=nextSession; fixed=nextFixed; control=nextControl; renderer=nextRenderer;
+            if(nextFixed!=null && nextFixed.gameMode()==FixedBlockSession.GameMode.PLAYER) interactionMode=miningsim.app.InteractionMode.MINING;
+            dumpMaterial=null; panLeft=panRight=panUp=panDown=false;
+            if(nextFixed==null && (interactionMode==miningsim.app.InteractionMode.COLLECT || interactionMode==miningsim.app.InteractionMode.DUMP)) changeMode(miningsim.app.InteractionMode.EDIT);
+            camera.reset(); publishDumpSummary(); syncModeToolbar();
+            if(nextFixed!=null) rockBlockSizeCells=nextFixed.blocks().rockBlockSizeCells();
+            structural=null; sceneIndex=-1; sceneName=""; generationSeed=null; left=right=strokeStarted=false;
         }
 
         private FixedSessionIO.Snapshot captureFixedSession(FixedBlockSession target) throws IOException {
@@ -1127,6 +1135,7 @@ public final class Main {
             return fixed!=null && brush.isFixedRock()?"BLOCK "+rockBlockSizeCells+"x"+rockBlockSizeCells:effectiveCellTool()+" (B)";
         }
         FixedBlockSession fixedSession() { return fixed; }
+        boolean paused() { return control.paused(); }
         Camera2D camera() { return camera; }
     }
 }

@@ -13,13 +13,13 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PlayerFoundationTest {
-    @Test void rejectedSavePreservesFile(@TempDir java.nio.file.Path directory) throws IOException {
+    @Test void saveBarrierIncludesPlayer(@TempDir java.nio.file.Path directory) throws IOException {
         var path=directory.resolve("world.msim");
         byte[] original={1,2,3,4}; java.nio.file.Files.write(path,original);
         var s=new FixedBlockSession(new World(80,80,World.Mode.BEDROCK_ENABLED),1,8);
         s.enqueue(()->s.spawnPlayer(30,40));
-        assertThrows(IOException.class,()->FixedSessionIO.capture(s).write(path));
-        assertArrayEquals(original,java.nio.file.Files.readAllBytes(path));
+        FixedSessionIO.capture(s).write(path);
+        assertNotNull(FixedSessionIO.read(path).fixed().player());
         assertNotNull(s.player());
     }
     @Test void geometryAndBoundaries() {
@@ -51,7 +51,7 @@ class PlayerFoundationTest {
             var w=new World(80,80,World.Mode.BEDROCK_ENABLED); var s=new FixedBlockSession(w,1,size);
             assertNull(s.player()); long rev=w.mutationRevision();
             s.enqueue(()->s.spawnPlayer(20.5,30.5));
-            assertThrows(IOException.class,()->FixedSessionIO.capture(s));
+            FixedSessionIO.capture(s);
             assertEquals(rev,w.mutationRevision()); assertEquals(0,s.cellularTicks());
             assertEquals(FixedBlockSession.PlayerSpawnResult.ALREADY_PRESENT,s.spawnPlayer(40,40));
             s.removePlayer(); assertNull(s.player());

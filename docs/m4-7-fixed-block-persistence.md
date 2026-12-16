@@ -1,5 +1,7 @@
 # M4.7 — MSIM v2 fixed-block persistence
 
+Historical milestone description; the current format and load behavior are documented in [M7.8](m7-8-player-persistence.md).
+
 Ctrl+S writes fixed-block sessions as MSIM v2; Ctrl+O validates a new session completely before replacing the current one and restores its 4×4 or 8×8 configuration. The current pause and brush remain; the camera resets. Save runs synchronously on the Swing owner thread between ticks. At the save request, a bounded barrier applies the input commands already queued, without a physics tick, and captures immutable serialized bytes before opening the dialog. Later commands remain queued and cannot change that snapshot. Canceling the dialog does not undo already applied edits. Temporary stroke pins are recorded and validated, then released on load because mouse input does not carry over; a formerly pinned block starts its ordinary fall delay. Legacy MSIM v1 is loaded as a separate LEGACY session, with no conversion of arbitrary STONE to blocks. V1's `WorldIO` behavior and format remain unchanged.
 
 M4.7's initial manual acceptance failed: Ctrl+S reported pending input after ordinary drawing. Mouse release and focus loss enqueue stroke release, but the queue ran only on physics ticks; the file chooser stopped the timer and could itself cause focus loss. This occurred on pause and also while running if no tick intervened. M4.7.1 adds the save barrier; the low-level direct writer still rejects pending commands. The initial serializer-only tests did not exercise the application's save request.

@@ -1,5 +1,7 @@
 # Mining Sim — Project Specification
 
+**M7.8 Player Persistence & Integration implemented; user acceptance pending.** MSIM v9 stores game mode, optional non-CRUSHED player and both inventories; successful loads are paused. [Contract](docs/m7-8-player-persistence.md).
+
 **M7.7d Player Dump accepted:** the user passed all 12 manual cases for the original 12-tick implementation, then verified and accepted the subsequent reduction of PLAYER Collect and Dump to 6 ticks; [contract](docs/m7-7d-player-dump.md).
 
 **M7.7c Player Collect accepted by the user:** all 12 original manual cases passed; the later single-cell cursor and 12-tick delay adjustment was also accepted. [Contract](docs/m7-7c-player-collect.md).

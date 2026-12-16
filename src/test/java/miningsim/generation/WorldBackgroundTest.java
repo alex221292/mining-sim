@@ -65,7 +65,7 @@ class WorldBackgroundTest {
         assertThrows(IllegalArgumentException.class,()->new GeologyProfile(10,new int[]{3},new int[]{2}));
         assertThrows(IllegalArgumentException.class,()->new GeologyProfile(10,new int[]{0},new int[]{11}));
         var s=WorldGenerator.generate(new WorldGenerationConfig(1,128,129,4,48,16,32,8)).session();
-        byte[] original=save(s); int start=original.length-4-128*8-4;
+        byte[] original=save(s); int start=original.length-4-2-128*8-4;
         for(int offset:new int[]{start,start+4,start+8}) {
             byte[] bad=original.clone(); ByteBuffer.wrap(bad).putInt(offset,999999); checksum(bad);
             assertThrows(IOException.class,()->FixedSessionIO.read(new ByteArrayInputStream(bad)));
@@ -80,10 +80,13 @@ class WorldBackgroundTest {
     @Test void previousVersionAndEmptySessionHaveNoProfile() throws Exception {
         var empty=new FixedBlockSession(new World(32,33,World.Mode.BEDROCK_ENABLED),1,4);
         assertNull(empty.geologyProfile());
-        byte[] v8=save(empty), v7=java.util.Arrays.copyOf(v8,v8.length-4);
+        byte[] v9=save(empty), v8=java.util.Arrays.copyOf(v9,v9.length-2);
+        ByteBuffer.wrap(v8).putInt(4,8); checksum(v8);
+        byte[] v7=java.util.Arrays.copyOf(v8,v8.length-4);
         ByteBuffer.wrap(v7).putInt(4,7); checksum(v7);
         assertNull(FixedSessionIO.read(new ByteArrayInputStream(v7)).fixed().geologyProfile());
         assertNull(FixedSessionIO.read(new ByteArrayInputStream(v8)).fixed().geologyProfile());
+        assertNull(FixedSessionIO.read(new ByteArrayInputStream(v9)).fixed().geologyProfile());
     }
     @Test void renderedBoundarySelectsUnmixedSkyOrRockAtEveryCell() {
         int[] surface=new int[32], stone=new int[32], allSky=new int[32], allRock=new int[32];

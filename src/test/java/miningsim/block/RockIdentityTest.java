@@ -60,7 +60,7 @@ class RockIdentityTest {
             var s=new FixedBlockSession(new World(32,33,World.Mode.BEDROCK_ENABLED),1,size);
             assertTrue(s.blocks().place(0,0,false));
             // Remove later empty ore, inventory and v8 profile sections to construct v2.
-            byte[] v8=save(s),old=java.util.Arrays.copyOf(v8,v8.length-53); old[7]=2; checksum(old);
+            byte[] v8=save(s),old=java.util.Arrays.copyOf(v8,v8.length-55); old[7]=2; checksum(old);
             assertEquals(Material.STONE,FixedSessionIO.read(new ByteArrayInputStream(old)).world().get(0,0));
             byte[] bad=save(s); bad[36]=(byte)255; checksum(bad);
             byte[] unknown=bad;
