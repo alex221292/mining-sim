@@ -7,4 +7,5 @@ import java.awt.image.BufferedImage;
 public interface BridgeSurface {
     Component component();
     void present(BufferedImage frame);
+    default long frameUploadNanos() { return 0; }
 }

@@ -21,6 +21,8 @@ public final class GpuBridge {
         private BufferedImage frame;
         private ByteBuffer pixels;
         private int texture, width, height;
+        private long uploadNanos;
+        @Override public long frameUploadNanos() { return uploadNanos; }
 
         Surface() { super(new GLData()); }
         @Override public Component component() { return this; }
@@ -47,6 +49,7 @@ public final class GpuBridge {
         }
 
         @Override public void paintGL() {
+            long start = System.nanoTime();
             int w = frame.getWidth(), h = frame.getHeight();
             if (w != width || h != height) {
                 if (pixels != null) { MemoryUtil.memFree(pixels); pixels = null; }
@@ -62,6 +65,7 @@ public final class GpuBridge {
             pixels.flip();
             glBindTexture(GL_TEXTURE_2D, texture);
             glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_BGRA, GL_UNSIGNED_BYTE, pixels);
+            uploadNanos = System.nanoTime() - start;
             glViewport(0, 0, getFramebufferWidth(), getFramebufferHeight());
             glDisable(GL_BLEND);
             glEnable(GL_TEXTURE_2D);

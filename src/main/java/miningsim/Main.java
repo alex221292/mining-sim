@@ -143,8 +143,10 @@ public final class Main {
         private java.awt.image.BufferedImage bridgeFrame;
         private long frameNanos;
         private long presentNanos;
+        private final miningsim.render.VisibleWorldData visibleWorld = new miningsim.render.VisibleWorldData();
+        private long worldPrepareNanos;
         private java.util.function.Consumer<Throwable> bridgeFailureNotice = failure -> JOptionPane.showMessageDialog(this,
-                "GPU Bridge unavailable; continuing with Java2D.\n" + failure, "GPU Bridge error", JOptionPane.WARNING_MESSAGE);
+                "GPU backend unavailable; continuing with Java2D.\n" + failure, "GPU error", JOptionPane.WARNING_MESSAGE);
 
         void installBridge(java.util.function.Supplier<BridgeSurface> factory) {
             try {
@@ -188,6 +190,16 @@ public final class Main {
         void presentBridge() {
             if (bridge == null || getWidth() <= 0 || getHeight() <= 0) return;
             try {
+                if (bridge instanceof NativeWorldSurface nativeSurface) {
+                    long start = System.nanoTime();
+                    visibleWorld.prepare(world, fixed == null ? null : fixed.geologyProfile(), camera, getWidth(), getHeight());
+                    worldPrepareNanos = System.nanoTime() - start;
+                    var overlay = composeNativeOverlay();
+                    start = System.nanoTime();
+                    nativeSurface.presentWorld(visibleWorld, camera, overlay);
+                    presentNanos = System.nanoTime() - start;
+                    return;
+                }
                 var frame = composeBridgeFrame();
                 long start = System.nanoTime();
                 bridge.present(frame);
@@ -195,6 +207,21 @@ public final class Main {
             } catch (RuntimeException | LinkageError failure) {
                 bridgeFailed(failure);
             }
+        }
+
+        java.awt.image.BufferedImage composeNativeOverlay() {
+            if (bridgeFrame == null || bridgeFrame.getWidth() != getWidth() || bridgeFrame.getHeight() != getHeight())
+                bridgeFrame = new java.awt.image.BufferedImage(getWidth(), getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            long start = System.nanoTime();
+            var g = bridgeFrame.createGraphics();
+            try {
+                g.setComposite(java.awt.AlphaComposite.Clear);
+                g.fillRect(0, 0, getWidth(), getHeight());
+                g.setComposite(java.awt.AlphaComposite.SrcOver);
+                paintFrame(g, false);
+            } finally { g.dispose(); }
+            frameNanos = System.nanoTime() - start;
+            return bridgeFrame;
         }
 
         private SimulationControl fixedControl(FixedBlockSession target) {
@@ -941,8 +968,11 @@ public final class Main {
         }
 
         private void paintFrame(Graphics graphics) {
+            paintFrame(graphics, true);
+        }
+        private void paintFrame(Graphics graphics, boolean drawWorld) {
             Graphics2D g = (Graphics2D) graphics.create();
-            renderer.render(g, world, camera, getWidth(), getHeight(), fixed==null?null:fixed.geologyProfile());
+            if (drawWorld) renderer.render(g, world, camera, getWidth(), getHeight(), fixed==null?null:fixed.geologyProfile());
             if(oreOverlay>0) {
                 var visible=camera.visibleCells(getWidth(),getHeight(),world.width(),world.height());
                 var ore=miningsim.resource.OreId.values()[oreOverlay-1];
@@ -990,12 +1020,18 @@ public final class Main {
             g.drawString(playerMode()?"PLAYER | A/D: move | W/S: swim | Shift: run | Ctrl: crouch | Space: jump | toolbar: Pause / SANDBOX":"SANDBOX | 2 Water 3 Stone block 4 Wood 7/8/9 rock blocks | Shift+1/3/5/6/7/8/9 granular", 8, 16);
             String runState=session!=null && session.blocked()?"BLOCKED":control.paused()?"PAUSED":session!=null && session.failure()!=null?"RETRYING":"RUNNING";
             String tool=toolLabel();
-            g.drawString("Mode: "+interactionMode+" (F1/F2/F5/F6) | Tool: "+tool+" | Material: " + (interactionMode==miningsim.app.InteractionMode.DUMP?(dumpMaterial==null?"None":miningsim.app.CollectionHud.materialName(dumpMaterial)):miningsim.app.CollectionHud.materialName(brush)) + " | " + runState + " | FPS: " + fps + " | TPS: " + tps, 8, 33);
+            g.drawString("Mode: "+interactionMode+" (F1/F2/F5/F6) | Tool: "+tool+" | Material: " + (interactionMode==miningsim.app.InteractionMode.DUMP?(dumpMaterial==null?"None":miningsim.app.CollectionHud.materialName(dumpMaterial)):miningsim.app.CollectionHud.materialName(brush)) + " | " + runState + " | FPS: " + fps + " | frame ms (1/FPS): " + (fps == 0 ? "n/a" : String.format(Locale.ROOT,"%.2f",1000.0/fps)) + " | TPS: " + tps, 8, 33);
             var metrics = control.metrics();
             g.drawString(String.format(Locale.ROOT, "Tick ms: last %.3f | avg %.3f | max %.3f (120 ticks)",
                     metrics.lastMillis(), metrics.averageMillis(), metrics.maxMillis()), 8, 50);
-            g.drawString(bridge == null ? "Backend: Java2D" : String.format(Locale.ROOT,
-                    "Backend: GPU Bridge | CPU frame %.2f ms | GL submit CPU %.2f ms", frameNanos / 1e6, presentNanos / 1e6), 8, getHeight()-42);
+            String backend = bridge == null ? "Backend: Java2D | world/overlay upload n/a | GPU time n/a" : bridge instanceof NativeWorldSurface n
+                    ? String.format(Locale.ROOT, "Native GPU World | prepare %.2f ms (%d B) | overlay %.2f ms (%d B)", worldPrepareNanos / 1e6, visibleWorld.size(), frameNanos / 1e6, (long)getWidth()*getHeight()*4)
+                    : String.format(Locale.ROOT, "GPU Bridge | CPU frame %.2f ms | upload %d B / %.2f ms CPU", frameNanos / 1e6, (long)getWidth()*getHeight()*4, bridge.frameUploadNanos()/1e6);
+            g.drawString(backend, 8, getHeight()-42);
+            if (bridge instanceof NativeWorldSurface n)
+                g.drawString(String.format(Locale.ROOT,"Upload CPU: world %.2f ms | overlay %.2f ms | GPU time unknown",n.worldUploadNanos()/1e6,n.overlayUploadNanos()/1e6),8,getHeight()-57);
+            else if (bridge != null)
+                g.drawString(String.format(Locale.ROOT,"GL presentation CPU %.2f ms | GPU time unknown",presentNanos/1e6),8,getHeight()-57);
             if(session!=null && session.failure()!=null) {
                 String reason=session.failure(); if(reason.length()>85) reason=reason.substring(0,82)+"...";
                 g.drawString(reason+" | F11 retry",8,67);

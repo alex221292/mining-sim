@@ -58,11 +58,13 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 
 ## GPU Rendering & Visual Effects — after M7.8, before M8
 
+**Native GPU World:** experimental implementation; headless verification complete, user GUI acceptance and comparative GPU measurements pending. [Contract and limitations](native-gpu-world.md).
+
 **GPU Bridge:** experimental CPU-composed game frame presented through an OpenGL texture in the existing Swing window; manually accepted by the user on their configuration, without an individual case breakdown. Java2D remains the default. The user observed substantially lower Bridge FPS in a PLAYER scene; broad GPU parity or vendor support is not established. [Contract and limitations](gpu-bridge.md).
 
 **GPU / Swing spike:** isolated prototype implemented, headless build verified and manually accepted on the user's NVIDIA GPU at 100% Windows scaling. Other GPUs and DPI scales remain unverified. Java2D remains the full backend. [Details and checklist](gpu-swing-spike.md). This does not establish GPU-vendor compatibility.
 
-The user agreed to place a separate graphics stage here. Beyond the approved experimental bridge, individual BUILD specifications remain to be agreed. M7.5 covers player presentation and camera, not migration of the entire renderer. The following slices are a provisional sequence, not approved implementation details:
+The user agreed to place a separate graphics stage here. Beyond the approved experiments, individual BUILD specifications remain to be agreed. M7.5 covers player presentation and camera, not migration of the entire renderer. The following slices are a provisional sequence, not approved implementation details:
 
 - **Audit and design:** establish the renderer/simulation boundary, compare backend options, agree visual references and measurement methodology. LWJGL + OpenGL is a candidate, not a final selection. Java2D remains a full alternative backend at least until GPU parity.
 - **GPU foundation:** introduce the agreed window/context and GPU world display, retaining CPU simulation and a way to compare with Java2D.

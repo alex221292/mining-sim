@@ -36,6 +36,14 @@ tasks.register('gpuBridge', JavaExec) {
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
     jvmArgs '--enable-native-access=ALL-UNNAMED'
 }
+tasks.register('nativeGpuWorld', JavaExec) {
+    group = 'application'
+    description = 'Run the experimental Windows x64 native GPU world renderer.'
+    classpath = sourceSets.gpuBridge.runtimeClasspath
+    mainClass = 'miningsim.bridge.NativeGpuWorld'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
 tasks.register('gpuSwingSpike', JavaExec) {
     group = 'application'
     description = 'Manually run the isolated Windows x64 Swing/OpenGL experiment.'

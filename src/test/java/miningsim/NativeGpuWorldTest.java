@@ -1,0 +1,103 @@
+package miningsim;
+
+import java.awt.Canvas;
+import java.awt.Component;
+import java.awt.image.BufferedImage;
+import javax.swing.SwingUtilities;
+import miningsim.app.Camera2D;
+import miningsim.block.FixedBlockSession;
+import miningsim.render.VisibleWorldData;
+import miningsim.world.GeologyProfile;
+import miningsim.world.Material;
+import miningsim.world.World;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class NativeGpuWorldTest {
+    @Test void visibleCellsContainIdsAndOriginalGeologyAtBothBlockSizes() {
+        for (int block : new int[]{4,8}) {
+            World world = new World(64,65,World.Mode.BEDROCK_ENABLED);
+            var session = new FixedBlockSession(world,1,block);
+            int x=0; for(Material m:Material.values()) world.set(x++,10,m);
+            int[] surface=new int[64],stone=new int[64]; java.util.Arrays.fill(stone,20);
+            GeologyProfile profile=new GeologyProfile(65,surface,stone);
+            Camera2D camera=new Camera2D(); camera.restore(new Camera2D.View(-3,8,2));
+            VisibleWorldData data=new VisibleWorldData(); data.prepare(world,profile,camera,50,40);
+            for(int i=1;i<Material.values().length;i++) if(i!=7) assertEquals(i,Byte.toUnsignedInt(data.cells()[(10-data.top())*data.width()+i-data.left()]));
+            assertEquals(64,Byte.toUnsignedInt(data.cells()[(10-data.top())*data.width()]));
+            assertEquals(128,Byte.toUnsignedInt(data.cells()[(22-data.top())*data.width()]));
+            camera.restore(new Camera2D.View(0,60,2)); data.prepare(world,profile,camera,50,20);
+            assertEquals(Material.BEDROCK.id(), data.cells()[(64-data.top())*data.width()]);
+            assertEquals(0,session.cellularTicks());
+            byte[] buffer=data.cells(); camera.restore(new Camera2D.View(0,0,2)); data.prepare(world,null,camera,20,20);
+            assertSame(buffer,data.cells());
+            assertEquals(0,Byte.toUnsignedInt(data.cells()[0]));
+        }
+    }
+    @Test void transparentOverlayPreservesCompositingOrder() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var ui=new Main.Sandbox(false,4); ui.setSize(800,600);
+            assertTrue(ui.fixedSession().blocks().place(40,40,false));
+            var reference=ui.composeBridgeFrame();
+            var expected=reference.getRGB(0,0,800,600,null,0,800);
+            var base=new BufferedImage(800,600,BufferedImage.TYPE_INT_ARGB);
+            var g=base.createGraphics();
+            new miningsim.render.Java2DRenderer(ui.fixedSession().world().width(),ui.fixedSession().world().height())
+                    .render(g,ui.fixedSession().world(),ui.camera(),800,600,ui.fixedSession().geologyProfile());
+            g.drawImage(ui.composeNativeOverlay(),0,0,null); g.dispose();
+            int[] actual=base.getRGB(0,0,800,600,null,0,800);
+            for(int i=0;i<actual.length;i++) for(int shift=0;shift<24;shift+=8)
+                assertTrue(Math.abs(((actual[i]>>>shift)&255)-((expected[i]>>>shift)&255))<=2,"pixel "+i);
+            assertEquals(0,ui.fixedSession().cellularTicks());
+        });
+    }
+    @Test void coordinatesAndPhaseStayWorldAlignedAcrossViewChangesAndReplacement() {
+        World world=new World(64,65,World.Mode.BEDROCK_ENABLED);
+        world.set(17,18,Material.GRANITE);
+        Camera2D camera=new Camera2D(); VisibleWorldData data=new VisibleWorldData();
+        for (Camera2D.View view : new Camera2D.View[]{new Camera2D.View(0,0,2), new Camera2D.View(13.25,12.5,4), new Camera2D.View(-2,-3,0.5)}) {
+            camera.restore(view); data.prepare(world,null,camera,100,100);
+            int id=Byte.toUnsignedInt(data.cells()[(18-data.top())*data.width()+17-data.left()]);
+            assertEquals(Material.GRANITE.id(),id);
+            assertEquals(miningsim.render.Java2DRenderer.materialPixel(Material.GRANITE,17,18),
+                    miningsim.render.Java2DRenderer.materialPixel(Material.fromId((byte)id),17,18));
+        }
+        int[] a=new int[64],b=new int[64]; java.util.Arrays.fill(b,20);
+        camera.reset(); data.prepare(world,new GeologyProfile(65,a,b),camera,100,100);
+        assertEquals(128,Byte.toUnsignedInt(data.cells()[30*data.width()+5]));
+        World replacement=new World(64,65,World.Mode.BEDROCK_ENABLED);
+        data.prepare(replacement,null,camera,100,100);
+        assertEquals(0,Byte.toUnsignedInt(data.cells()[30*data.width()+5]));
+        assertEquals(0,Byte.toUnsignedInt(data.cells()[18*data.width()+17]));
+    }
+    private static final class Fake implements NativeWorldSurface {
+        final Canvas canvas=new Canvas(); VisibleWorldData data; BufferedImage overlay; boolean fail;
+        public Component component(){return canvas;}
+        public void presentWorld(VisibleWorldData data, Camera2D camera, BufferedImage overlay) {
+            if(fail) throw new IllegalStateException("test"); this.data=data;this.overlay=overlay;
+        }
+        public long worldUploadNanos(){return 0;}
+        public long overlayUploadNanos(){return 0;}
+    }
+    @Test void overlayAndFallbackKeepCurrentSession() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var ui=new Main.Sandbox(false,4); ui.setSize(800,600);
+            var session=ui.fixedSession(); var fake=new Fake();
+            assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,session.spawnPlayer(50,50));
+            var player=session.player(); var inventory=session.inventory().view(); var playerInventory=session.playerInventory().view();
+            ui.bridgeFailureNotice(failure -> {}); ui.installBridge(() -> fake); ui.presentBridge();
+            assertSame(session,ui.fixedSession()); assertEquals(0,session.cellularTicks());
+            assertEquals(player,session.player()); assertEquals(inventory,session.inventory().view());
+            assertEquals(playerInventory,session.playerInventory().view());
+            assertNotNull(fake.data); assertTrue(fake.data.size()>0);
+            assertEquals(0, fake.overlay.getRGB(799,599) >>> 24);
+            assertEquals(255, fake.overlay.getRGB(1,1) >>> 24);
+            var first=fake.overlay; ui.presentBridge(); assertSame(first,fake.overlay);
+            var replacement=new FixedBlockSession(new World(128,129,World.Mode.BEDROCK_ENABLED),1,4);
+            ui.installLoaded(new miningsim.persistence.FixedSessionIO.Loaded(replacement.world(),replacement));
+            ui.presentBridge(); assertSame(replacement,ui.fixedSession());
+            assertEquals(0,replacement.cellularTicks());
+            fake.fail=true; ui.presentBridge(); assertFalse(ui.bridgeActive()); assertSame(replacement,ui.fixedSession());
+        });
+    }
+}
