@@ -9,6 +9,7 @@ import miningsim.Main;
 import miningsim.NativeWorldSurface;
 import miningsim.app.Camera2D;
 import miningsim.render.Java2DRenderer;
+import miningsim.render.GlCompatibilityCheck;
 import miningsim.render.VisibleWorldData;
 import miningsim.world.Material;
 import org.lwjgl.opengl.GL;
@@ -44,14 +45,26 @@ public final class NativeGpuWorld {
         }
         @Override public void initGL() {
             var caps = GL.createCapabilities();
-            if (!caps.OpenGL21) throw new IllegalStateException("OpenGL 2.1 required");
-            if (caps.OpenGL32) {
-                int mask = glGetInteger(org.lwjgl.opengl.GL32.GL_CONTEXT_PROFILE_MASK);
-                if ((mask & org.lwjgl.opengl.GL32.GL_CONTEXT_COMPATIBILITY_PROFILE_BIT) == 0)
-                    throw new IllegalStateException("Compatibility profile required; profile mask " + mask);
+            String version = glGetString(GL_VERSION), vendor = glGetString(GL_VENDOR), renderer = glGetString(GL_RENDERER);
+            int flags = 0, mask = 0, queryError = GL_NO_ERROR;
+            if (caps.OpenGL30) {
+                flags = glGetInteger(org.lwjgl.opengl.GL30.GL_CONTEXT_FLAGS);
+                queryError = glGetError();
             }
-            System.out.println("Native GPU World requests OpenGL 2.1 compatibility; actual: " + glGetString(GL_VERSION)
-                    + " | " + glGetString(GL_VENDOR) + " | " + glGetString(GL_RENDERER));
+            if (caps.OpenGL32) {
+                mask = glGetInteger(org.lwjgl.opengl.GL32.GL_CONTEXT_PROFILE_MASK);
+                int error = glGetError();
+                if (queryError == GL_NO_ERROR) queryError = error;
+            }
+            System.out.println("Native GPU World requests OpenGL 2.1 with legacy functions; actual: " + version
+                    + " | " + vendor + " | " + renderer + " | context flags 0x" + Integer.toHexString(flags)
+                    + " | profile mask 0x" + Integer.toHexString(mask) + " | query error 0x" + Integer.toHexString(queryError));
+            GlCompatibilityCheck.verifyContext(caps.OpenGL21,
+                    (flags & org.lwjgl.opengl.GL30.GL_CONTEXT_FLAG_FORWARD_COMPATIBLE_BIT) != 0,
+                    (mask & org.lwjgl.opengl.GL32.GL_CONTEXT_CORE_PROFILE_BIT) != 0, queryError);
+            // Some legacy contexts report no profile bit. Probe what we use instead of claiming a profile.
+            glBegin(GL_POINTS); glEnd();
+            GlCompatibilityCheck.verifyLegacyProbe(glGetError());
             program = link();
             worldTexture = texture(); overlayTexture = texture(); atlas = texture(); sky = texture(); rock = texture();
             BufferedImage patterns = new BufferedImage(64, 64 * Material.values().length, BufferedImage.TYPE_INT_ARGB);
