@@ -60,7 +60,9 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 
 **Native GPU World:** experimental implementation; user reports all proposed functional GUI checks passed on their configuration, but performance is substantially worse than Java2D in the supplied scene and is not accepted as satisfactory. Dense-scene comparative results remain unreported. [Contract and observations](native-gpu-world.md).
 
-**Overlay diagnostics and staging optimization:** implemented, headless verification complete; user visual recheck and comparative measurements pending. No performance improvement is claimed before measurement. [Details](native-gpu-world.md).
+**Overlay diagnostics and staging optimization:** user reports visually unchanged output and higher FPS on the surface, with a substantial underground slowdown still observed. The observations are not a controlled benchmark. [Details](native-gpu-world.md).
+
+**Native overlay profiling:** implemented for a user-directed diagnostic experiment; headless verification complete and user measurements pending. No layer has been identified as the cause of the slowdown. [Method](native-gpu-world.md).
 
 **GPU Bridge:** experimental CPU-composed game frame presented through an OpenGL texture in the existing Swing window; manually accepted by the user on their configuration, without an individual case breakdown. Java2D remains the default. The user observed substantially lower Bridge FPS in a PLAYER scene; broad GPU parity or vendor support is not established. [Contract and limitations](gpu-bridge.md).
 

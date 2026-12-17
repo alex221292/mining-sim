@@ -145,6 +145,17 @@ public final class Main {
         private long presentNanos;
         private final miningsim.render.VisibleWorldData visibleWorld = new miningsim.render.VisibleWorldData();
         private long worldPrepareNanos;
+        private boolean overlayProfiling;
+        private long profileReportAt;
+        static final class OverlayProfile {
+            long clear, grit, blocks, blockF9, seams, cracks, player, other;
+            int visited, visible, seamCount, crackCount, gritCount, blockF9Count, oreMode;
+            boolean diagnostics;
+            void reset() { clear=grit=blocks=blockF9=seams=cracks=player=other=0; visited=visible=seamCount=crackCount=gritCount=blockF9Count=oreMode=0; diagnostics=false; }
+        }
+        private final OverlayProfile overlayProfile = new OverlayProfile();
+        void overlayProfiling(boolean enabled) { overlayProfiling=enabled; overlayProfile.reset(); profileReportAt=0; }
+        OverlayProfile overlayProfile() { return overlayProfile; }
         private java.util.function.Consumer<Throwable> bridgeFailureNotice = failure -> JOptionPane.showMessageDialog(this,
                 "GPU backend unavailable; continuing with Java2D.\n" + failure, "GPU error", JOptionPane.WARNING_MESSAGE);
 
@@ -198,6 +209,11 @@ public final class Main {
                     start = System.nanoTime();
                     nativeSurface.presentWorld(visibleWorld, camera, overlay);
                     presentNanos = System.nanoTime() - start;
+                    if (overlayProfiling && System.nanoTime() >= profileReportAt) {
+                        profileReportAt = System.nanoTime() + 1_000_000_000L;
+                        var p=overlayProfile;
+                        System.out.printf(Locale.ROOT,"Overlay profile ms: clear %.3f | blocks traversal %.3f | block F9 %.3f | seams %.3f | cracks %.3f | GRIT F9 %.3f | player %.3f | other %.3f | total %.3f%nBlocks visited %d visible %d seams %d cracks %d block F9 %d GRIT F9 %d | F9 %d | F3 %s | viewport %dx%d zoom %.3f | FPS %d TPS %d | copy %.3f upload CPU %.3f presentation CPU %.3f | GPU unknown%n",p.clear/1e6,p.blocks/1e6,p.blockF9/1e6,p.seams/1e6,p.cracks/1e6,p.grit/1e6,p.player/1e6,p.other/1e6,frameNanos/1e6,p.visited,p.visible,p.seamCount,p.crackCount,p.blockF9Count,p.gritCount,p.oreMode,p.diagnostics,getWidth(),getHeight(),camera.zoom(),fps,tps,nativeSurface.overlayCopyNanos()/1e6,nativeSurface.overlayUploadNanos()/1e6,presentNanos/1e6);
+                    }
                     return;
                 }
                 var frame = composeBridgeFrame();
@@ -215,12 +231,19 @@ public final class Main {
             long start = System.nanoTime();
             var g = bridgeFrame.createGraphics();
             try {
+                if (overlayProfiling) overlayProfile.reset();
+                long clearStart = overlayProfiling ? System.nanoTime() : 0;
                 g.setComposite(java.awt.AlphaComposite.Clear);
                 g.fillRect(0, 0, getWidth(), getHeight());
                 g.setComposite(java.awt.AlphaComposite.SrcOver);
+                if (overlayProfiling) overlayProfile.clear = System.nanoTime()-clearStart;
                 paintFrame(g, false);
             } finally { g.dispose(); }
             frameNanos = System.nanoTime() - start;
+            if (overlayProfiling) {
+                var p=overlayProfile;
+                p.other=Math.max(0,frameNanos-p.clear-p.grit-p.blocks-p.blockF9-p.seams-p.cracks-p.player);
+            }
             return bridgeFrame;
         }
 
@@ -548,6 +571,7 @@ public final class Main {
                         case KeyEvent.VK_F7 -> switchRockBlockSize();
                         case KeyEvent.VK_F8 -> generateWorld();
                         case KeyEvent.VK_F9 -> { oreOverlay=(oreOverlay+1)%5; repaint(); }
+                        case KeyEvent.VK_F12 -> { overlayProfiling(!overlayProfiling); System.out.println("Native overlay profiling: " + (overlayProfiling ? "ON" : "OFF")); }
                         case KeyEvent.VK_LEFT -> { if(!playerMode()) panLeft = true; }
                         case KeyEvent.VK_RIGHT -> { if(!playerMode()) panRight = true; }
                         case KeyEvent.VK_UP -> { if(!playerMode()) panUp = true; }
@@ -972,8 +996,12 @@ public final class Main {
         }
         private void paintFrame(Graphics graphics, boolean drawWorld) {
             Graphics2D g = (Graphics2D) graphics.create();
+            boolean profile=!drawWorld && overlayProfiling;
+            var p=overlayProfile;
+            if(profile) { p.oreMode=oreOverlay; p.diagnostics=diagnostics; }
             if (drawWorld) renderer.render(g, world, camera, getWidth(), getHeight(), fixed==null?null:fixed.geologyProfile());
             if(oreOverlay>0) {
+                long gritStart=profile?System.nanoTime():0;
                 var visible=camera.visibleCells(getWidth(),getHeight(),world.width(),world.height());
                 var ore=miningsim.resource.OreId.values()[oreOverlay-1];
                 int max=new int[]{400000,80000,500,50}[oreOverlay-1];
@@ -985,32 +1013,47 @@ public final class Main {
                     int sx=(int)Math.floor(camera.worldToScreenX(x)),sy=(int)Math.floor(camera.worldToScreenY(y));
                     int ex=(int)Math.ceil(camera.worldToScreenX(x+1)),ey=(int)Math.ceil(camera.worldToScreenY(y+1));
                     g.setColor(ORE_COLORS[alpha]); g.fillRect(sx,sy,ex-sx,ey-sy);
+                    if(profile) p.gritCount++;
                 }
+                if(profile) p.grit=System.nanoTime()-gritStart;
             }
             if(fixed!=null) {
+                long blocksStart=profile?System.nanoTime():0;
                 for(var block:fixed.blocks().blocks()) {
+                    if(profile) p.visited++;
                     int x=(int)Math.round(camera.worldToScreenX(block.x())),y=(int)Math.round(camera.worldToScreenY(block.y()));
                     int size=(int)Math.round(fixed.blocks().rockBlockSizeCells()*camera.zoom());
                     if(x<getWidth() && y<getHeight() && x+size>0 && y+size>0) {
+                        if(profile) p.visible++;
                         if(oreOverlay>0) {
+                            long f9Start=profile?System.nanoTime():0;
                             var ore=miningsim.resource.OreId.values()[oreOverlay-1];
                             int ppm=block.ores().ppm(ore);
                             if(ppm>0) {
                                 int max=new int[]{400000,80000,500,50}[oreOverlay-1];
                                 int alpha=45+(int)(180*Math.sqrt(Math.min(1.0,ppm/(double)max)));
                                 g.setColor(new Color(255,190,20,alpha)); g.fillRect(x,y,size,size);
+                                if(profile) p.blockF9Count++;
                             }
+                            if(profile) p.blockF9+=System.nanoTime()-f9Start;
                         }
+                        long seamStart=profile?System.nanoTime():0;
                         miningsim.render.BlockSeams.draw(g,block.x(),block.y(),x,y,size);
+                        if(profile) { p.seams+=System.nanoTime()-seamStart; p.seamCount++; }
+                        long crackStart=profile?System.nanoTime():0;
                         int work=fixed.mining().accumulatedWork(block.id());
                         var blockMaterial=world.get(block.x(),block.y());
-                        if(work>0 && blockMaterial.isFixedRock() && blockMaterial.rockSubstance().equals(block.substance()))
+                        if(work>0 && blockMaterial.isFixedRock() && blockMaterial.rockSubstance().equals(block.substance())) {
                             damageMasks.draw(g,BlockDamage.stage(work,Mining.requiredWork(blockMaterial,fixed.blocks().rockBlockSizeCells())),x,y,size);
+                            if(profile) p.crackCount++;
+                        }
+                        if(profile) p.cracks+=System.nanoTime()-crackStart;
                     }
                 }
+                if(profile) p.blocks=Math.max(0,System.nanoTime()-blocksStart-p.blockF9-p.seams-p.cracks);
             }
             if (session!=null && session.isCoupled()) FragmentOverlay.renderBodies(g,camera,session.physics().bodies());
-            if(fixed!=null && fixed.player()!=null) drawPlayer(g,fixed.player());
+            if(fixed!=null && fixed.player()!=null) { long playerStart=profile?System.nanoTime():0; drawPlayer(g,fixed.player()); if(profile) p.player=System.nanoTime()-playerStart; }
             if (diagnostics && structural != null) CrackOverlay.render(g,camera,structural.view().marks());
             drawToolPreview(g);
             g.setColor(Color.BLACK);
