@@ -58,7 +58,7 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 
 ## GPU Rendering & Visual Effects — after M7.8, before M8
 
-**Native GPU World:** experimental implementation; headless verification complete, user GUI acceptance and comparative GPU measurements pending. [Contract and limitations](native-gpu-world.md).
+**Native GPU World:** experimental implementation; user reports all proposed functional GUI checks passed on their configuration, but performance is substantially worse than Java2D in the supplied scene and is not accepted as satisfactory. Dense-scene comparative results remain unreported. [Contract and observations](native-gpu-world.md).
 
 **GPU Bridge:** experimental CPU-composed game frame presented through an OpenGL texture in the existing Swing window; manually accepted by the user on their configuration, without an individual case breakdown. Java2D remains the default. The user observed substantially lower Bridge FPS in a PLAYER scene; broad GPU parity or vendor support is not established. [Contract and limitations](gpu-bridge.md).
 
