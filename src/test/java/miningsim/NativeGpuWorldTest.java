@@ -78,17 +78,20 @@ class NativeGpuWorldTest {
         }
         public long worldUploadNanos(){return 0;}
         public long overlayUploadNanos(){return 0;}
+        public long overlayCopyNanos(){return 0;}
     }
     @Test void overlayAndFallbackKeepCurrentSession() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             var ui=new Main.Sandbox(false,4); ui.setSize(800,600);
             var session=ui.fixedSession(); var fake=new Fake();
+            long worldBefore=worldHash(session.world());
             assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,session.spawnPlayer(50,50));
             var player=session.player(); var inventory=session.inventory().view(); var playerInventory=session.playerInventory().view();
             ui.bridgeFailureNotice(failure -> {}); ui.installBridge(() -> fake); ui.presentBridge();
             assertSame(session,ui.fixedSession()); assertEquals(0,session.cellularTicks());
             assertEquals(player,session.player()); assertEquals(inventory,session.inventory().view());
             assertEquals(playerInventory,session.playerInventory().view());
+            assertEquals(worldBefore,worldHash(session.world()));
             assertNotNull(fake.data); assertTrue(fake.data.size()>0);
             assertEquals(0, fake.overlay.getRGB(799,599) >>> 24);
             assertEquals(255, fake.overlay.getRGB(1,1) >>> 24);
@@ -99,5 +102,10 @@ class NativeGpuWorldTest {
             assertEquals(0,replacement.cellularTicks());
             fake.fail=true; ui.presentBridge(); assertFalse(ui.bridgeActive()); assertSame(replacement,ui.fixedSession());
         });
+    }
+    private static long worldHash(World world) {
+        long hash=1;
+        for(int y=0;y<world.height();y++) for(int x=0;x<world.width();x++) hash=31*hash+world.get(x,y).id();
+        return hash;
     }
 }

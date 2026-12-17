@@ -10,4 +10,5 @@ public interface NativeWorldSurface extends BridgeSurface {
     @Override default void present(BufferedImage frame) { throw new UnsupportedOperationException(); }
     long worldUploadNanos();
     long overlayUploadNanos();
+    long overlayCopyNanos();
 }

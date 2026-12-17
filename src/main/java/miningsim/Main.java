@@ -1029,7 +1029,7 @@ public final class Main {
                     : String.format(Locale.ROOT, "GPU Bridge | CPU frame %.2f ms | upload %d B / %.2f ms CPU", frameNanos / 1e6, (long)getWidth()*getHeight()*4, bridge.frameUploadNanos()/1e6);
             g.drawString(backend, 8, getHeight()-42);
             if (bridge instanceof NativeWorldSurface n)
-                g.drawString(String.format(Locale.ROOT,"Upload CPU: world %.2f ms | overlay %.2f ms | GPU time unknown",n.worldUploadNanos()/1e6,n.overlayUploadNanos()/1e6),8,getHeight()-57);
+                g.drawString(String.format(Locale.ROOT,"Overlay copy %.2f ms | upload CPU %.2f ms | presentation CPU %.2f ms | GPU time unknown",n.overlayCopyNanos()/1e6,n.overlayUploadNanos()/1e6,presentNanos/1e6),8,getHeight()-57);
             else if (bridge != null)
                 g.drawString(String.format(Locale.ROOT,"GL presentation CPU %.2f ms | GPU time unknown",presentNanos/1e6),8,getHeight()-57);
             if(session!=null && session.failure()!=null) {

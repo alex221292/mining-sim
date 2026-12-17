@@ -11,6 +11,7 @@ import miningsim.app.Camera2D;
 import miningsim.render.Java2DRenderer;
 import miningsim.render.GlCompatibilityCheck;
 import miningsim.render.VisibleWorldData;
+import miningsim.render.OverlayStaging;
 import miningsim.world.Material;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.awt.AWTGLCanvas;
@@ -32,14 +33,20 @@ public final class NativeGpuWorld {
         private VisibleWorldData data;
         private Camera2D camera;
         private BufferedImage overlay;
-        private ByteBuffer worldBytes, overlayBytes;
+        private ByteBuffer worldBytes;
+        private final OverlayStaging overlayStaging = new OverlayStaging(Surface::allocateOverlay, MemoryUtil::memFree);
         private int worldTexture, overlayTexture, atlas, sky, rock, program;
         private int ww, wh, ow, oh;
-        private long worldNanos, overlayNanos;
+        private long worldNanos, overlayNanos, overlayCopyNanos;
         Surface() { super(request()); }
+        private static ByteBuffer allocateOverlay(int size) {
+            try { return MemoryUtil.memAlloc(size); }
+            catch (OutOfMemoryError failure) { throw new IllegalStateException("Overlay native staging allocation failed", failure); }
+        }
         public Component component() { return this; }
         public long worldUploadNanos() { return worldNanos; }
         public long overlayUploadNanos() { return overlayNanos; }
+        public long overlayCopyNanos() { return overlayCopyNanos; }
         public void presentWorld(VisibleWorldData data, Camera2D camera, BufferedImage overlay) {
             this.data = data; this.camera = camera; this.overlay = overlay; render();
         }
@@ -146,11 +153,19 @@ public final class NativeGpuWorld {
             if(w!=ww || h!=wh) { glTexImage2D(GL_TEXTURE_2D,0,GL_LUMINANCE,w,h,0,GL_LUMINANCE,GL_UNSIGNED_BYTE,(ByteBuffer)null); ww=w;wh=h; }
             glTexSubImage2D(GL_TEXTURE_2D,0,0,0,w,h,GL_LUMINANCE,GL_UNSIGNED_BYTE,worldBytes);
             worldNanos=System.nanoTime()-start;
-            start=System.nanoTime(); int sw=overlay.getWidth(),sh=overlay.getHeight(), bytes=Math.multiplyExact(Math.multiplyExact(sw,sh),4);
-            if(overlayBytes==null || overlayBytes.capacity()<bytes) { if(overlayBytes!=null) { MemoryUtil.memFree(overlayBytes); overlayBytes=null; } overlayBytes=MemoryUtil.memAlloc(bytes); }
-            overlayBytes.clear(); for(int c:((DataBufferInt)overlay.getRaster().getDataBuffer()).getData()) overlayBytes.put((byte)c).put((byte)(c>>>8)).put((byte)(c>>>16)).put((byte)(c>>>24)); overlayBytes.flip();
+            int sw=overlay.getWidth(),sh=overlay.getHeight(), count=Math.multiplyExact(sw,sh);
+            var raster=overlay.getRaster();
+            if (overlay.getType()!=BufferedImage.TYPE_INT_ARGB || raster.getDataBuffer().getOffset()!=0
+                    || raster.getSampleModelTranslateX()!=0 || raster.getSampleModelTranslateY()!=0
+                    || !(raster.getSampleModel() instanceof java.awt.image.SinglePixelPackedSampleModel sample)
+                    || sample.getScanlineStride()!=sw)
+                throw new IllegalStateException("Unsupported overlay image layout");
+            start=System.nanoTime();
+            ByteBuffer overlayBytes=overlayStaging.copy(((DataBufferInt)overlay.getRaster().getDataBuffer()).getData(),count);
+            overlayCopyNanos=System.nanoTime()-start;
             glBindTexture(GL_TEXTURE_2D,overlayTexture);
             if(sw!=ow || sh!=oh) { glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,sw,sh,0,GL_BGRA,GL_UNSIGNED_BYTE,(ByteBuffer)null); ow=sw;oh=sh; }
+            start=System.nanoTime();
             glTexSubImage2D(GL_TEXTURE_2D,0,0,0,sw,sh,GL_BGRA,GL_UNSIGNED_BYTE,overlayBytes); overlayNanos=System.nanoTime()-start;
             glViewport(0,0,getFramebufferWidth(),getFramebufferHeight()); glDisable(GL_BLEND); glUseProgram(program);
             unit(0,worldTexture,"cells"); unit(1,atlas,"patterns"); unit(2,sky,"skytex"); unit(3,rock,"rocktex");
@@ -163,7 +178,7 @@ public final class NativeGpuWorld {
         private static void check() { int e=glGetError(); if(e!=GL_NO_ERROR) throw new IllegalStateException("OpenGL error 0x"+Integer.toHexString(e)); }
         @Override protected void disposeGL() {
             if(worldBytes!=null) { MemoryUtil.memFree(worldBytes);worldBytes=null; }
-            if(overlayBytes!=null) { MemoryUtil.memFree(overlayBytes);overlayBytes=null; }
+            overlayStaging.close();
             ww=wh=ow=oh=0; GL.setCapabilities(null);
         }
     }
