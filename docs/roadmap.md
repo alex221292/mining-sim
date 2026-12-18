@@ -58,7 +58,7 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 
 ## GPU Rendering & Visual Effects — after M7.8, before M8
 
-**Native GPU player:** implemented; user manual acceptance pending. Existing sprites render after GPU block layers and before CPU diagnostics, cursor and HUD; Java2D and Bridge remain unchanged. Actual GL output and driver behavior remain unverified. [Details](native-gpu-world.md).
+**Native GPU player:** manually accepted by the user without reported regressions or FPS drops across different scenarios; no controlled benchmark or case breakdown was supplied. Existing sprites render after GPU block layers and before CPU diagnostics, cursor and HUD; Java2D and Bridge remain unchanged. Broader driver compatibility remains unverified. [Details](native-gpu-world.md).
 
 **Native GPU World:** experimental implementation; user reports functional checks passed on their configuration. The earlier substantial performance regression improved after GPU seam transfer; broader compatibility is not established. [Contract and observations](native-gpu-world.md).
 
