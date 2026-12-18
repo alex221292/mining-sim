@@ -103,6 +103,14 @@ class NativeGpuWorldTest {
             assertEquals(player.y()-player.height()/2,fake.lighting.source().y());
             assertEquals(20,fake.lighting.left());
             assertEquals(30,Byte.toUnsignedInt(fake.lighting.columns()[2]));
+            assertTrue(fake.lighting.shadows().size()>0);
+            var shadowKey=new java.awt.event.KeyEvent(ui,java.awt.event.KeyEvent.KEY_PRESSED,0,0,java.awt.event.KeyEvent.VK_H,java.awt.event.KeyEvent.CHAR_UNDEFINED);
+            var shadowRelease=new java.awt.event.KeyEvent(ui,java.awt.event.KeyEvent.KEY_RELEASED,0,0,java.awt.event.KeyEvent.VK_H,java.awt.event.KeyEvent.CHAR_UNDEFINED);
+            for(var listener:ui.getKeyListeners()) listener.keyPressed(shadowKey);
+            ui.presentBridge(); assertEquals(0,fake.lighting.shadows().size());
+            assertEquals(player,s.player()); assertArrayEquals(saved,assertDoesNotThrow(() -> save(s)));
+            for(var listener:ui.getKeyListeners()) { listener.keyReleased(shadowRelease); listener.keyPressed(shadowKey); }
+            ui.presentBridge(); assertTrue(fake.lighting.shadows().size()>0);
             var source=fake.lighting.source(); var buffer=fake.lighting.columns();
             ui.camera().pan(10,5); ui.camera().zoomAt(4,100,100); ui.setSize(200,150); ui.presentBridge();
             assertEquals(source,fake.lighting.source()); assertSame(buffer,fake.lighting.columns());

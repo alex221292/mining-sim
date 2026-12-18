@@ -58,7 +58,9 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 
 ## GPU Rendering & Visual Effects — after M7.8, before M8
 
-**Experimental shadowless Native lighting:** manually accepted by the user; the appearance looks good, manual tests passed, and FPS was reported stable in caves and outdoors in a generated 4×4 world, without a case breakdown or controlled on/off performance measurements. Atmosphere and one player-following visual light shade GPU world, blocks and player; historical CPU fragments and diagnostic/UI overlays remain unlit by agreement. No shadows or gameplay light. [Rules and verification](native-gpu-lighting.md).
+**Experimental Native local-light shadows:** implemented; visual quality and performance await user acceptance. Cell-resolution bounded visual occlusion, H comparison toggle, no gameplay visibility or changes to CPU backends. [Rules and limitations](native-gpu-lighting.md).
+
+**Experimental shadowless Native lighting:** manually accepted by the user; the appearance looks good, manual tests passed, and FPS was reported stable in caves and outdoors in a generated 4×4 world, without a case breakdown or controlled on/off performance measurements. Atmosphere and one player-following visual light shade GPU world, blocks and player; historical CPU fragments and diagnostic/UI overlays remain unlit by agreement. This comparison mode has no shadows or gameplay light. [Rules and verification](native-gpu-lighting.md).
 
 **Native GPU player:** manually accepted by the user without reported regressions or FPS drops across different scenarios; no controlled benchmark or case breakdown was supplied. Existing sprites render after GPU block layers and before CPU diagnostics, cursor and HUD; Java2D and Bridge remain unchanged. Broader driver compatibility remains unverified. [Details](native-gpu-world.md).
 

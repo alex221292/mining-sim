@@ -11,8 +11,13 @@ public final class LightingFrame {
     private int left, width, worldWidth, worldHeight;
     private boolean enabled, hasProfile;
     private ExperimentalLighting.Source source;
+    private final ShadowMask shadows = new ShadowMask();
 
     public void prepare(boolean enabled, World world, GeologyProfile profile, PlayerSnapshot player,
+                        Camera2D camera, int viewportWidth, int viewportHeight) {
+        prepare(enabled, false, world, profile, player, camera, viewportWidth, viewportHeight);
+    }
+    public void prepare(boolean enabled, boolean shadowsEnabled, World world, GeologyProfile profile, PlayerSnapshot player,
                         Camera2D camera, int viewportWidth, int viewportHeight) {
         if (profile != null && (profile.width() != world.width() || profile.height() != world.height()))
             throw new IllegalArgumentException("Profile/world dimensions mismatch");
@@ -20,6 +25,7 @@ public final class LightingFrame {
         this.enabled = enabled;
         worldWidth = world.width(); worldHeight = world.height();
         source = enabled ? ExperimentalLighting.playerSource(player) : null;
+        shadows.prepare(world, shadowsEnabled ? source : null);
         var rect = camera.visibleCells(viewportWidth, viewportHeight, world.width(), world.height());
         left = rect.left(); width = rect.right() - left;
         hasProfile = enabled && profile != null && width > 0;
@@ -39,4 +45,5 @@ public final class LightingFrame {
     public boolean enabled() { return enabled; }
     public boolean hasProfile() { return hasProfile; }
     public ExperimentalLighting.Source source() { return source; }
+    public ShadowMask shadows() { return shadows; }
 }
