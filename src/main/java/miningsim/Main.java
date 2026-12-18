@@ -209,7 +209,9 @@ public final class Main {
                     worldPrepareNanos = System.nanoTime() - start;
                     var overlay = composeNativeOverlay();
                     start = System.nanoTime();
-                    nativeSurface.presentWorld(visibleWorld, camera, overlay, gpuBlocks);
+                    if (fixed != null && session != null) throw new IllegalStateException("Cannot compose player and historical session layers together");
+                    var sprite = miningsim.render.PlayerSprite.prepare(fixed == null ? null : fixed.player(), camera, getWidth(), getHeight());
+                    nativeSurface.presentWorld(visibleWorld, camera, overlay, gpuBlocks, sprite);
                     presentNanos = System.nanoTime() - start;
                     if (overlayProfiling && System.nanoTime() >= profileReportAt) {
                         profileReportAt = System.nanoTime() + 1_000_000_000L;
@@ -1082,7 +1084,7 @@ public final class Main {
                 if(gpuBlockPath) blockPrepareNanos+=System.nanoTime()-gpuBlocksStart;
             }
             if (session!=null && session.isCoupled()) FragmentOverlay.renderBodies(g,camera,session.physics().bodies());
-            if(fixed!=null && fixed.player()!=null) { long playerStart=profile?System.nanoTime():0; drawPlayer(g,fixed.player()); if(profile) p.player=System.nanoTime()-playerStart; }
+            if(fixed!=null && fixed.player()!=null) { long playerStart=profile?System.nanoTime():0; drawPlayer(g,fixed.player(),!gpuBlockPath); if(profile) p.player=System.nanoTime()-playerStart; }
             if (diagnostics && structural != null) CrackOverlay.render(g,camera,structural.view().marks());
             drawToolPreview(g);
             g.setColor(Color.BLACK);
@@ -1196,8 +1198,8 @@ public final class Main {
             double sx=camera.worldToScreenX(x-width/2), sy=camera.worldToScreenY(y-height), z=camera.zoom();
             g.setColor(color); g.setStroke(CURSOR_INNER); g.draw(new java.awt.geom.Rectangle2D.Double(sx,sy,width*z,height*z));
         }
-        private void drawPlayer(Graphics2D g,miningsim.player.PlayerSnapshot p) {
-            PlayerImages.INSTANCE.draw(g,p,camera.worldToScreenX(p.x()),camera.worldToScreenY(p.y()),camera.zoom());
+        private void drawPlayer(Graphics2D g,miningsim.player.PlayerSnapshot p,boolean sprite) {
+            if(sprite) PlayerImages.INSTANCE.draw(g,p,camera.worldToScreenX(p.x()),camera.worldToScreenY(p.y()),camera.zoom());
             if(diagnostics) { g.setColor(Color.CYAN); g.setStroke(CURSOR_INNER); g.draw(new java.awt.geom.Rectangle2D.Double(camera.worldToScreenX(p.minX()),camera.worldToScreenY(p.minY()),miningsim.player.PlayerSnapshot.WIDTH*camera.zoom(),p.height()*camera.zoom())); int x=(int)Math.round(camera.worldToScreenX(p.x())),y=(int)Math.round(camera.worldToScreenY(p.y())); g.drawLine(x-3,y,x+3,y); g.drawLine(x,y-3,x,y+3); }
         }
 

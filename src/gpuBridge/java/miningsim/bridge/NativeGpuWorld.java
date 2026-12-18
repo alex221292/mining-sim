@@ -15,6 +15,8 @@ import miningsim.render.OverlayStaging;
 import miningsim.render.BlockOverlayData;
 import miningsim.render.BlockSeams;
 import miningsim.render.BlockDamageMasks;
+import miningsim.render.PlayerPresentation;
+import miningsim.render.PlayerSprite;
 import miningsim.world.Material;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.awt.AWTGLCanvas;
@@ -41,6 +43,8 @@ public final class NativeGpuWorld {
         private final OverlayStaging overlayStaging = new OverlayStaging(Surface::allocateOverlay, MemoryUtil::memFree);
         private int worldTexture, overlayTexture, atlas, sky, rock, program;
         private int blockAtlas, blockVbo, blockBytes;
+        private int standingTexture, crouchingTexture;
+        private PlayerSprite player;
         private ByteBuffer blockVertices;
         private BlockOverlayData blockData;
         private int ww, wh, ow, oh;
@@ -63,6 +67,9 @@ public final class NativeGpuWorld {
         }
         @Override public void presentWorld(VisibleWorldData data,Camera2D camera,BufferedImage overlay,BlockOverlayData blocks) {
             this.blockData=blocks; presentWorld(data,camera,overlay);
+        }
+        @Override public void presentWorld(VisibleWorldData data,Camera2D camera,BufferedImage overlay,BlockOverlayData blocks,PlayerSprite player) {
+            this.player=player; presentWorld(data,camera,overlay,blocks);
         }
         @Override public void initGL() {
             var caps = GL.createCapabilities();
@@ -89,6 +96,9 @@ public final class NativeGpuWorld {
             program = link();
             worldTexture = texture(); overlayTexture = texture(); atlas = texture(); sky = texture(); rock = texture();
             blockAtlas=texture(); blockVbo=glGenBuffers(); if(blockVbo==0) throw new IllegalStateException("Block VBO allocation failed");
+            standingTexture=texture(); crouchingTexture=texture();
+            uploadStatic(standingTexture,PlayerPresentation.load("standing.png",48,72));
+            uploadStatic(crouchingTexture,PlayerPresentation.load("crouching.png",48,48));
             BufferedImage blockImage=new BufferedImage(2048,128,BufferedImage.TYPE_INT_ARGB);
             var blockGraphics=blockImage.createGraphics();
             try {
@@ -218,6 +228,20 @@ public final class NativeGpuWorld {
                 glMatrixMode(GL_PROJECTION); glLoadIdentity(); glMatrixMode(GL_MODELVIEW); glLoadIdentity();
             } else blockStageNanos=System.nanoTime()-start;
         }
+        private void drawPlayer(int sw, int sh) {
+            if(player==null) return;
+            glBindTexture(GL_TEXTURE_2D,player.crouching()?crouchingTexture:standingTexture);
+            glEnable(GL_TEXTURE_2D); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+            glColor4f(1,1,1,1);
+            glMatrixMode(GL_PROJECTION); glLoadIdentity(); glOrtho(0,sw,sh,0,-1,1); glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+            double x=player.x(), y=player.y(), right=x+player.width(), bottom=y+player.height();
+            float leftU=player.left()?1:0, rightU=player.left()?0:1;
+            glBegin(GL_QUADS);
+            glTexCoord2f(leftU,0); glVertex2d(x,y); glTexCoord2f(rightU,0); glVertex2d(right,y);
+            glTexCoord2f(rightU,1); glVertex2d(right,bottom); glTexCoord2f(leftU,1); glVertex2d(x,bottom);
+            glEnd();
+            glMatrixMode(GL_PROJECTION); glLoadIdentity(); glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+        }
         @Override public void paintGL() {
             int w=Math.max(1,data.width()),h=Math.max(1,data.height()), n=w*h;
             long start=System.nanoTime();
@@ -245,7 +269,7 @@ public final class NativeGpuWorld {
             unit(0,worldTexture,"cells"); unit(1,atlas,"patterns"); unit(2,sky,"skytex"); unit(3,rock,"rocktex");
             vec("origin",data.left(),data.top()); vec("extent",data.width(),data.height()); vec("camera",(float)camera.x(),(float)camera.y());
             vec("viewport",sw,sh); vec("framebuffer",getFramebufferWidth(),getFramebufferHeight()); glUniform1f(glGetUniformLocation(program,"zoom"),(float)camera.zoom());
-            quad(); glUseProgram(0); glActiveTexture(GL_TEXTURE0); drawBlocks(sw,sh); glBindTexture(GL_TEXTURE_2D,overlayTexture); glEnable(GL_TEXTURE_2D);
+            quad(); glUseProgram(0); glActiveTexture(GL_TEXTURE0); drawBlocks(sw,sh); drawPlayer(sw,sh); glBindTexture(GL_TEXTURE_2D,overlayTexture); glEnable(GL_TEXTURE_2D);
             glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA); glColor4f(1,1,1,1); quad(); glDisable(GL_BLEND); glDisable(GL_TEXTURE_2D);
             check(); swapBuffers();
         }
@@ -254,6 +278,9 @@ public final class NativeGpuWorld {
             if(worldBytes!=null) { MemoryUtil.memFree(worldBytes);worldBytes=null; }
             overlayStaging.close();
             if(blockVertices!=null) { MemoryUtil.memFree(blockVertices);blockVertices=null; }
+            if(standingTexture!=0) glDeleteTextures(standingTexture);
+            if(crouchingTexture!=0) glDeleteTextures(crouchingTexture);
+            standingTexture=crouchingTexture=0; player=null;
             blockData=null; blockVbo=blockAtlas=blockBytes=0;
             ww=wh=ow=oh=0; GL.setCapabilities(null);
         }

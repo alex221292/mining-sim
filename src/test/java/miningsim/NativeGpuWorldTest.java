@@ -71,10 +71,13 @@ class NativeGpuWorldTest {
         assertEquals(0,Byte.toUnsignedInt(data.cells()[18*data.width()+17]));
     }
     private static final class Fake implements NativeWorldSurface {
-        final Canvas canvas=new Canvas(); VisibleWorldData data; BufferedImage overlay; boolean fail;
+        final Canvas canvas=new Canvas(); VisibleWorldData data; BufferedImage overlay; boolean fail; miningsim.render.PlayerSprite player;
         public Component component(){return canvas;}
         public void presentWorld(VisibleWorldData data, Camera2D camera, BufferedImage overlay) {
             if(fail) throw new IllegalStateException("test"); this.data=data;this.overlay=overlay;
+        }
+        public void presentWorld(VisibleWorldData data, Camera2D camera, BufferedImage overlay, miningsim.render.BlockOverlayData blocks, miningsim.render.PlayerSprite player) {
+            this.player=player; presentWorld(data,camera,overlay);
         }
         public long worldUploadNanos(){return 0;}
         public long overlayUploadNanos(){return 0;}
@@ -86,6 +89,7 @@ class NativeGpuWorldTest {
             var session=ui.fixedSession(); var fake=new Fake();
             long worldBefore=worldHash(session.world());
             assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,session.spawnPlayer(50,50));
+            ui.camera().restore(new Camera2D.View(0,-50,2));
             var player=session.player(); var inventory=session.inventory().view(); var playerInventory=session.playerInventory().view();
             ui.bridgeFailureNotice(failure -> {}); ui.installBridge(() -> fake); ui.presentBridge();
             assertSame(session,ui.fixedSession()); assertEquals(0,session.cellularTicks());
@@ -93,14 +97,35 @@ class NativeGpuWorldTest {
             assertEquals(playerInventory,session.playerInventory().view());
             assertEquals(worldBefore,worldHash(session.world()));
             assertNotNull(fake.data); assertTrue(fake.data.size()>0);
+            assertNotNull(fake.player);
+            assertEquals(0, fake.overlay.getRGB(100,180) >>> 24);
             assertEquals(0, fake.overlay.getRGB(799,599) >>> 24);
             assertEquals(255, fake.overlay.getRGB(1,1) >>> 24);
             var first=fake.overlay; ui.presentBridge(); assertSame(first,fake.overlay);
             var replacement=new FixedBlockSession(new World(128,129,World.Mode.BEDROCK_ENABLED),1,4);
             ui.installLoaded(new miningsim.persistence.FixedSessionIO.Loaded(replacement.world(),replacement));
             ui.presentBridge(); assertSame(replacement,ui.fixedSession());
+            assertNull(fake.player);
             assertEquals(0,replacement.cellularTicks());
             fake.fail=true; ui.presentBridge(); assertFalse(ui.bridgeActive()); assertSame(replacement,ui.fixedSession());
+        });
+    }
+    @Test void diagnosticsRemainAboveNativePlayerAndCpuBackendsStillDrawSprite() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var ui=new Main.Sandbox(false,4); ui.setSize(800,700);
+            assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,ui.fixedSession().spawnPlayer(50,50));
+            ui.camera().restore(new Camera2D.View(-100,-200,2));
+            var cpu=ui.composeBridgeFrame();
+            int[] original=cpu.getRGB(280,480,40,20,null,0,40);
+            var fake=new Fake(); ui.installBridge(() -> fake); ui.presentBridge();
+            assertNotNull(fake.player);
+            int[] overlay=fake.overlay.getRGB(280,480,40,20,null,0,40);
+            assertTrue(java.util.Arrays.stream(overlay).allMatch(pixel -> pixel == 0));
+            assertTrue(java.util.Arrays.stream(original).anyMatch(pixel -> pixel != original[0]));
+            var key=new java.awt.event.KeyEvent(ui,java.awt.event.KeyEvent.KEY_PRESSED,0,0,java.awt.event.KeyEvent.VK_F3,java.awt.event.KeyEvent.CHAR_UNDEFINED);
+            for(var listener:ui.getKeyListeners()) listener.keyPressed(key);
+            ui.presentBridge();
+            assertEquals(java.awt.Color.CYAN.getRGB(),fake.overlay.getRGB(300,500));
         });
     }
     private static long worldHash(World world) {
