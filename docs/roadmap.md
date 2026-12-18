@@ -58,6 +58,8 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 
 ## GPU Rendering & Visual Effects — after M7.8, before M8
 
+**Native direct sky light:** implemented; headless verification passed, user visual and performance acceptance pending. Current-cell vertical sky light, bounded incremental column preparation with conservative darkness while unknown, existing local light and shadows; no gameplay visibility or sideways spread. [Contract and limitations](native-gpu-lighting.md).
+
 **Experimental Native local-light shadows:** accepted by the user after the proposed abbreviated manual checks passed. The user liked the pixelated shadows and noticed no performance drop; no controlled comparison or full original case breakdown was reported. Cell-resolution bounded visual occlusion, H comparison toggle, no gameplay visibility or changes to CPU backends. [Rules and limitations](native-gpu-lighting.md).
 
 **Experimental shadowless Native lighting:** manually accepted by the user; the appearance looks good, manual tests passed, and FPS was reported stable in caves and outdoors in a generated 4×4 world, without a case breakdown or controlled on/off performance measurements. Atmosphere and one player-following visual light shade GPU world, blocks and player; historical CPU fragments and diagnostic/UI overlays remain unlit by agreement. This comparison mode has no shadows or gameplay light. [Rules and verification](native-gpu-lighting.md).

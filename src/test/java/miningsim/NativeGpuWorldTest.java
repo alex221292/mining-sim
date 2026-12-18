@@ -102,7 +102,7 @@ class NativeGpuWorldTest {
             assertEquals(player.x(),fake.lighting.source().x());
             assertEquals(player.y()-player.height()/2,fake.lighting.source().y());
             assertEquals(20,fake.lighting.left());
-            assertEquals(30,Byte.toUnsignedInt(fake.lighting.columns()[2]));
+            assertEquals(0,Byte.toUnsignedInt(fake.lighting.columns()[3])); // incomplete, not the geology profile
             assertTrue(fake.lighting.shadows().size()>0);
             var shadowKey=new java.awt.event.KeyEvent(ui,java.awt.event.KeyEvent.KEY_PRESSED,0,0,java.awt.event.KeyEvent.VK_H,java.awt.event.KeyEvent.CHAR_UNDEFINED);
             var shadowRelease=new java.awt.event.KeyEvent(ui,java.awt.event.KeyEvent.KEY_RELEASED,0,0,java.awt.event.KeyEvent.VK_H,java.awt.event.KeyEvent.CHAR_UNDEFINED);
@@ -125,7 +125,7 @@ class NativeGpuWorldTest {
             ui.installLoaded(new miningsim.persistence.FixedSessionIO.Loaded(replacement.world(),replacement));
             var release=new java.awt.event.KeyEvent(ui,java.awt.event.KeyEvent.KEY_RELEASED,0,0,java.awt.event.KeyEvent.VK_L,java.awt.event.KeyEvent.CHAR_UNDEFINED);
             for(var listener:ui.getKeyListeners()) { listener.keyReleased(release); listener.keyPressed(key); }
-            ui.presentBridge(); assertTrue(fake.lighting.enabled()); assertFalse(fake.lighting.hasProfile()); assertNull(fake.lighting.source());
+            ui.presentBridge(); assertTrue(fake.lighting.enabled()); assertTrue(fake.lighting.hasProfile()); assertNull(fake.lighting.source());
         });
     }
     private static byte[] save(FixedBlockSession s) throws java.io.IOException {

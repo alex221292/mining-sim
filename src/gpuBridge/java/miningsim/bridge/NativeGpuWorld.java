@@ -163,18 +163,17 @@ public final class NativeGpuWorld {
                 uniform float zoom, lightingEnabled, profileEnabled, profileLeft, profileWidth;
                 uniform vec4 lightSource;
                 uniform vec3 lightColor;
-                uniform vec2 atmosphereParams;
                 vec3 lighting() {
                     if (lightingEnabled < 0.5) return vec3(1.0);
                     vec2 screen=vec2(gl_FragCoord.x/framebuffer.x,1.0-gl_FragCoord.y/framebuffer.y)*viewport;
                     vec2 p=camera+screen/zoom;
                     if (p.x<0.0 || p.y<0.0 || p.x>=worldSize.x || p.y>=worldSize.y) return vec3(1.0);
-                    float ambient=1.0;
+                    float ambient=0.0;
                     if (profileEnabled>0.5 && floor(p.x)>=profileLeft && floor(p.x)<profileLeft+profileWidth) {
-                        vec3 b=floor(texture2D(lightProfile,vec2((floor(p.x)-profileLeft+0.5)/profileWidth,0.5)).rgb*255.0+0.5);
+                        vec4 sampleColumn=texture2D(lightProfile,vec2((floor(p.x)-profileLeft+0.5)/profileWidth,0.5));
+                        vec3 b=floor(sampleColumn.rgb*255.0+0.5);
                         float surface=b.r*65536.0+b.g*256.0+b.b;
-                        float t=clamp((p.y-surface)/atmosphereParams.y,0.0,1.0);
-                        ambient=1.0-(1.0-atmosphereParams.x)*t*t*(3.0-2.0*t);
+                        if (sampleColumn.a>0.5 && floor(p.y)<=surface) ambient=1.0;
                     }
                     float t=clamp(1.0-distance(p,lightSource.xy)/max(lightSource.z,0.0001),0.0,1.0);
                     float local=lightSource.w*t*t*(3.0-2.0*t);
@@ -245,7 +244,6 @@ public final class NativeGpuWorld {
             glUniform1f(glGetUniformLocation(p,"profileLeft"),lighting==null?0:lighting.left());
             glUniform1f(glGetUniformLocation(p,"profileWidth"),lighting==null?1:Math.max(1,lighting.width()));
             glUniform2f(glGetUniformLocation(p,"worldSize"),lighting==null?0:lighting.worldWidth(),lighting==null?0:lighting.worldHeight());
-            glUniform2f(glGetUniformLocation(p,"atmosphereParams"),(float)ExperimentalLighting.UNDERGROUND,(float)ExperimentalLighting.TRANSITION);
             var source=lighting==null?null:lighting.source();
             glUniform4f(glGetUniformLocation(p,"lightSource"),source==null?0:(float)source.x(),source==null?0:(float)source.y(),source==null?1:(float)source.radius(),source==null?0:(float)source.intensity());
             glUniform3f(glGetUniformLocation(p,"lightColor"),source==null?0:(float)source.red(),source==null?0:(float)source.green(),source==null?0:(float)source.blue());

@@ -1,4 +1,24 @@
-# Native GPU World: experimental shadowless lighting
+# Native GPU World: experimental sky and local lighting
+
+## Direct sky light — implemented, manual acceptance pending
+
+The current Native-only visual model replaces the historical atmosphere below. Sky light travels vertically from the top of each world column. AIR, WATER and current cellular WOOD transmit it; STONE, GRANITE, LIMESTONE, MARBLE, BEDROCK, SAND, GRAVEL, SOIL and all rock GRIT block it. The first opaque cell is lit; below it sky contribution is zero. An unobstructed column is lit to the bottom. Sky does not spread sideways. Cells, not geology, determine the light, including above the viewport and without a profile. The profile remains unchanged and still selects the background. Future passable wooden supports must transmit both player and light; cellular WOOD does not define every future wooden object.
+
+Sky and the existing player source are independent additive contributions, saturated per RGB channel. Neither contribution means black. L disables all lighting for comparison; H switches only local shadows. Moving away removes local illumination. F9 and cracks are shaded with the GPU layers; F3 and other explicitly diagnostic CPU contours, cursor, HUD and Swing remain visible. Historical rigid-body fragments remain unlit in the CPU overlay. This is not gameplay visibility: actions in darkness remain possible, and diagnostics may reveal information. No sideways propagation, exploration memory, torches or gameplay light sources are implemented. Outside-world color remains unchanged; Java2D and GPU Bridge retain their original presentation.
+
+`World` stores a material-change version for each column up to width 4096 (8 bytes per column, at most 32 KiB plus array overhead). It uses the existing checked mutation revision and a separate last-clear token; it does not install a listener or know lighting rules. Successful single, swap and batch writes mark affected columns before existing change callbacks; ore-only metadata does not. Wider worlds retain their original behavior but Native lighting falls back safely because tracking is unavailable. New/generated/loaded/replacement worlds start with an unknown renderer cache; profile replacement does not affect it. No light data is saved.
+
+The renderer keeps one long and two int arrays per world column (up to 64 KiB plus headers); a visible-column texture and its CPU staging use four bytes per visible column each. It checks versions and scans top down using the same opacity predicate as local shadows. Each frame has a 65,536-cell budget, a 256-cell per-column quantum and at most one round through the visible columns. The round-robin cursor ensures stable columns eventually complete even while other columns change. A column changed during preparation is invalidated and restarted; a continuously changing column can stay unknown, but recovers after changes stop. Unknown/incomplete columns contribute zero sky light, explicitly reported as not ready; local light remains functional. This can temporarily darken or flicker and requires user assessment. No stale or partial result is presented as ready. Bounds are experimental; an unsupported width, invalid data or recoverable presentation failure invokes the existing Java2D fallback, preserving the session.
+
+HUD reports sky CPU preparation time, cell reads, ready/visible columns and restarted columns, in addition to existing shadow and transfer diagnostics. These are CPU measurements, not GPU time; no `glFinish` or GPU timer is added. Every material write now includes a column-version store (two for swaps, per-cell in batches); its impact on simulation hot paths has **not been measured**. No performance regression claim is made.
+
+Headless verification with process-local JDK 25: focused `SkyLightColumnsTest`, `ShadowMaskTest`, `ExperimentalLightingTest`, `NativeGpuWorldTest`, `GpuBridgeTest`, `GpuBlockPreparationTest`, `PlayerPresentationTest`, `GlCompatibilityCheckTest` and `compileGpuBridgeJava` passed; `gradlew.bat test build compileGpuBridgeJava` passed. These do not prove actual GL shader output, visual quality or GPU performance. No GUI or GPU benchmark was launched by the agent.
+
+User acceptance: compare lighting off, lighting on/H off and lighting on/H on under identical conditions. Check surface, closed cave, opening/closing shafts, offscreen roofs, water/WOOD and granular blockers, local shadows, F9/F3 and the documented overlays, pan/zoom/resize, world edges, replacement and profile-free worlds. In particular inspect **flicker and recovery time while granular matter moves and after it stops**. Record FPS, tick cost, sky CPU time/cell reads/readiness, transfer and shadow metrics for surface and cave, with viewport, zoom, hardware and driver. Check one block size primarily, the other selectively if relevant. Manual visual and performance acceptance remain pending.
+
+## Historical experiments (superseded lighting model)
+
+The following describes the earlier accepted atmosphere and shadow experiments, not the current sky-light rules.
 
 ## Shadow experiment: accepted by the user
 

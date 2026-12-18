@@ -1,18 +1,12 @@
 package miningsim.render;
 
 import miningsim.player.PlayerSnapshot;
-import miningsim.world.GeologyProfile;
 
-/** Visual-only lighting rules. Coordinates and radius are in world cells, with y down.
- * The original surface is sampled per column, irrespective of subsequent terrain edits.
- * Outside the world or without a profile the atmosphere is full brightness.
- */
+/** Visual-only lighting rules. Coordinates and radius are in world cells, with y down. */
 public final class ExperimentalLighting {
     public static final double RADIUS = 48.0;
     public static final double INTENSITY = 0.65;
     public static final double RED = 1.0, GREEN = 0.92, BLUE = 0.80;
-    public static final double UNDERGROUND = 0.35;
-    public static final double TRANSITION = 80.0;
 
     private ExperimentalLighting() { }
 
@@ -38,10 +32,11 @@ public final class ExperimentalLighting {
         return source.intensity() * t * t * (3 - 2 * t);
     }
 
-    public static double atmosphere(GeologyProfile profile, double x, double y) {
-        if (profile == null || !Double.isFinite(x) || !Double.isFinite(y)
-                || x < 0 || x >= profile.width() || y < 0 || y >= profile.height()) return 1;
-        double t = Math.max(0, Math.min(1, (y - profile.surface((int) x)) / TRANSITION));
-        return 1 - (1 - UNDERGROUND) * t * t * (3 - 2 * t);
+    /** Reference composition for a single color channel; unknown sky is conservative darkness. */
+    public static double channel(boolean skyReady, int firstOpaque, int cellY, double local, double color) {
+        if (!Double.isFinite(local) || !Double.isFinite(color) || local < 0 || color < 0)
+            throw new IllegalArgumentException("Invalid light contribution");
+        return Math.min(1, (skyReady && cellY <= firstOpaque ? 1 : 0) + local * color);
     }
+
 }
