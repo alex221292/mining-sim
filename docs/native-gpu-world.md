@@ -8,7 +8,7 @@ With JDK 25 configured as in `AGENTS.md`, run `gradlew.bat run` (Java2D, default
 
 ## Data and layers
 
-The subsequent experimental shadowless lighting and its agreed unlit historical-fragment exception are documented in [Native GPU lighting](native-gpu-lighting.md); user acceptance is pending.
+The subsequent experimental shadowless lighting and its agreed unlit historical-fragment exception are documented in [Native GPU lighting](native-gpu-lighting.md); the user reports manual acceptance.
 
 **GPU player transfer: manually accepted by the user.** Native draws the existing validated standing and crouching PNGs as two context-owned textures, uploaded once per context, nearest-neighbor filtered and mirrored by texture coordinates. Their bottom centre is anchored to the player's feet; the current snapshot and camera are read each frame, and absent or wholly offscreen players submit no sprite. The textures are released with the surface. The GPU sequence is world, GRIT and ordered block layers, then player; the transparent CPU overlay contains the F3 player collider/feet mark, structural diagnostics, cursor and HUD, with Swing above it. Java2D and Bridge still draw the player on the CPU. Historical fragment sessions and fixed-block player sessions are mutually exclusive in supported scene transitions; a simultaneous combination falls back to Java2D rather than reversing their order. The existing recoverable GPU failure path retains the session. No GPU execution time is measured; broader driver compatibility remains unverified.
 

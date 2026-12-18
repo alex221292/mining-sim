@@ -1,6 +1,6 @@
 # Native GPU World: experimental shadowless lighting
 
-Status: implemented; **user visual acceptance and GPU performance comparison pending**. Only Native GPU World is affected. Java2D remains the default; Java2D and GPU Bridge retain their previous rendering. This is presentation only, not a gameplay light, inventory item or visibility rule. No shadows or obstruction checks are performed: light passes through rock. Future shadows may require a different GPU algorithm.
+Status: **manually accepted by the user**. The user reported that the appearance looks good and manual tests passed; no individual case breakdown or controlled on/off performance measurements were supplied. Only Native GPU World is affected. Java2D remains the default; Java2D and GPU Bridge retain their previous rendering. This is presentation only, not a gameplay light, inventory item or visibility rule. No shadows or obstruction checks are performed: light passes through rock. Future shadows may require a different GPU algorithm.
 
 ## Initial rules
 
@@ -24,5 +24,7 @@ With process-local JDK 25 as documented in `AGENTS.md`, the following passed:
 ```
 
 The first full-build attempt timed out after 120 seconds during tests; the retry with a longer timeout passed. Headless checks exercise rules and actual frame preparation, backend isolation, toggle state and safe fallback, but do **not** establish shader compilation on a real driver, blending, visuals, or GPU performance. No GUI or GPU benchmark was launched by the agent. Windows x64, GPU/driver and DPI compatibility beyond the user's earlier Native GPU World configuration remains unverified; shader initialization or recoverable presentation errors fall back to Java2D, while native driver/process crashes cannot be recovered in-process.
+
+The user subsequently reported that the result looks good and manual tests passed, with a screenshot of the effect. No pass count, individual case breakdown or comparable lighting-on/off performance measurements were provided; the screenshot is not a controlled benchmark.
 
 User should compare L on/off in the same paused scene, at identical seed, world/block dimensions, player/camera position, zoom, viewport, overlays and FPS limit. Record surface, underground transition and deep cave FPS/frame time, tick cost, CPU preparation, block and overlay transfer/call timings, viewport, zoom, GPU, driver, Windows and DPI. Profiling F12 should normally be off; if used, compare both states separately. Never call CPU GL-call time GPU time. Check light softness and color, movement, camera pan/zoom/resize, readable materials/F9/seams/cracks/player, unlit HUD/cursor/Swing and historical fragments, absent player, replacement and profile-free worlds, and light passing through rock. Primarily check one block size; check the other selectively if a size-dependent difference appears. Record regressions as well as improvements; no performance outcome is assumed.
