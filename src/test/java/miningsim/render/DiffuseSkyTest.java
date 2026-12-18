@@ -46,7 +46,7 @@ class DiffuseSkyTest {
         for(int i=0;i<20;i++) {
             w.set(0,20,(i%2==0)?Material.SAND:Material.AIR);
             sky.prepare(w,0,0,64,64);
-            assertTrue(sky.calculations()<=1);
+            assertTrue(sky.calculations()<=DiffuseSky.FAST_BUDGET+1);
             assertTrue(sky.ready()<=sky.tileCount());
         }
         assertTrue(sky.ready()>0); finish(sky,w);
@@ -109,5 +109,55 @@ class DiffuseSkyTest {
         int value=light(sky,48,30);
         for(int i=0;i<30;i++) sky.prepare(w,40,16,72,48);
         assertEquals(value,light(sky,48,30));
+    }
+    @Test void returningCameraReusesOffscreenReadyTiles() {
+        var w=new World(64,64);
+        for(int x=0;x<64;x++) w.set(x,16,Material.STONE);
+        var sky=new DiffuseSky(); finish(sky,w);
+        int value=light(sky,40,30);
+        sky.prepare(w,0,0,16,16);
+        sky.prepare(w,0,0,64,64);
+        assertEquals(sky.tileCount(),sky.ready());
+        assertEquals(0,sky.calculations()); assertEquals(value,light(sky,40,30));
+    }
+    @Test void broadViewCompletesSimpleSkyAndDeepTilesWithoutWaitingForEveryDiffuseTile() {
+        var w=new World(800,401,World.Mode.BEDROCK_ENABLED);
+        for(int x=0;x<800;x++) w.set(x,160,Material.STONE);
+        var sky=new DiffuseSky();
+        for(int i=0;i<20;i++) sky.prepare(w,0,0,800,400);
+        assertTrue(sky.ready()>1000, "open sky and deep tiles should be prepared promptly");
+        assertEquals(255,light(sky,300,20)); assertEquals(0,light(sky,300,320));
+        w.set(300,350,Material.SAND);
+        sky.prepare(w,0,0,800,400);
+        assertEquals(255,light(sky,300,20)); assertEquals(0,light(sky,300,320));
+        for(int i=0;i<200 && sky.ready()<sky.tileCount();i++) sky.prepare(w,0,0,800,400);
+        assertEquals(sky.tileCount(),sky.ready());
+    }
+    @Test void unrelatedDeepChangeDoesNotInvalidateReadySurfaceTiles() {
+        var w=new World(64,256);
+        for(int x=0;x<64;x++) w.set(x,16,Material.STONE);
+        var sky=new DiffuseSky();
+        for(int i=0;i<60;i++) sky.prepare(w,16,16,32,48);
+        assertEquals(sky.tileCount(),sky.ready());
+        int original=light(sky,20,20);
+        w.set(20,200,Material.SAND);
+        sky.prepare(w,16,16,32,48);
+        assertEquals(sky.tileCount(),sky.ready()); assertEquals(0,sky.calculations());
+        assertEquals(original,light(sky,20,20));
+        assertTrue(sky.validationReads()<=DiffuseSky.VALIDATION_BUDGET);
+        w.set(20,25,Material.STONE); sky.prepare(w,16,16,32,48);
+        assertTrue(sky.ready()<sky.tileCount());
+        for(int i=0;i<60;i++) sky.prepare(w,16,16,32,48);
+        assertEquals(sky.tileCount(),sky.ready());
+    }
+    @Test void retainedCacheEvictsOnlyOutsideTheVisibleAreaWithinBound() {
+        var w=new World(4096,401); var sky=new DiffuseSky();
+        for(int x=0;x<4096;x+=1024) for(int frame=0;frame<12;frame++)
+            sky.prepare(w,x,0,x+1024,240);
+        assertTrue(sky.cachedTileCount()<=DiffuseSky.MAX_CACHED_TILES);
+        for(int frame=0;frame<12;frame++) sky.prepare(w,0,240,1024,400);
+        assertTrue(sky.cachedTileCount()<=DiffuseSky.MAX_CACHED_TILES);
+        for(int frame=0;frame<12;frame++) sky.prepare(w,0,0,1024,240);
+        assertEquals(sky.tileCount(),sky.ready()); assertEquals(255,light(sky,5,5));
     }
 }
