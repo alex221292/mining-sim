@@ -140,4 +140,86 @@ class ExteriorConnectivityTest {
         w.set(8,5,Material.STONE); finish(c,w,4); assertEquals(255,c.brightness(10,13));
         w.set(12,5,Material.STONE); finish(c,w,4); assertEquals(0,c.brightness(10,13));
     }
+    @Test void wideSurfaceRemainsReadyDuringContinuousWaterEdits() {
+        var w=new World(800,401,World.Mode.BEDROCK_ENABLED);
+        for(int x=0;x<800;x++) w.set(x,70,Material.WATER);
+        var frame=new LightingFrame(); var camera=new miningsim.app.Camera2D();
+        for(int tick=0;tick<45;tick++) {
+            Material next=(tick%2==0)?Material.AIR:Material.WATER;
+            for(int x=0;x<800;x++) w.set(x,70,next);
+            frame.prepare(true,false,false,w,null,null,camera,1600,800,4);
+        }
+        assertTrue(frame.exterior().ready());
+        assertEquals(800,frame.sky().readyCount());
+        assertEquals(0,frame.exterior().scanReads()); assertEquals(0,frame.sky().reads());
+        assertEquals(0,frame.exterior().work());
+        int index=(60*frame.width()+400)*2;
+        assertEquals(255,Byte.toUnsignedInt(frame.columns()[index]));
+        assertEquals(255,Byte.toUnsignedInt(frame.columns()[index+1]));
+    }
+    @Test void journalOverflowNeverPublishesStaleDaylight() {
+        var w=new World(800,401);
+        for(int x=0;x<800;x++) if(x!=400) w.set(x,100,Material.STONE);
+        var c=new ExteriorConnectivity(); finish(c,w,4);
+        var sky=new SkyLightColumns();
+        for(int i=0;i<20 && (i==0 || !sky.ready(400));i++) sky.prepare(w,0,800);
+        assertTrue(sky.ready(400)); assertEquals(401,sky.firstOpaque(400));
+        for(int i=0;i<=w.materialJournalCapacity();i++) w.set(10,10,(i%2==0)?Material.WATER:Material.AIR);
+        w.set(400,100,Material.STONE);
+        c.prepare(w,4); sky.prepare(w,0,800);
+        assertEquals(1,c.resyncs()); assertEquals(1,sky.resyncs());
+        assertNotEquals(255,c.brightness(400,200));
+        for(int i=0;i<100 && !c.ready();i++) c.prepare(w,4);
+        assertTrue(c.ready()); assertEquals(0,c.brightness(400,200));
+        for(int i=0;i<20 && !sky.ready(400);i++) sky.prepare(w,0,800);
+        assertTrue(sky.ready(400)); assertEquals(100,sky.firstOpaque(400));
+    }
+    @Test void editsDuringPartialInitialColumnScanDoNotProduceStaleSnapshot() {
+        var w=new World(1,262_145); var c=new ExteriorConnectivity(); var sky=new SkyLightColumns();
+        c.prepare(w,4); sky.prepare(w,0,1);
+        assertFalse(c.snapshotCurrent()); assertFalse(sky.ready(0));
+        w.set(0,100,Material.STONE); w.set(0,200_000,Material.STONE);
+        c.prepare(w,4); sky.prepare(w,0,1);
+        assertTrue(sky.ready(0)); assertEquals(100,sky.firstOpaque(0));
+        for(int i=0;i<100 && !c.ready();i++) c.prepare(w,4);
+        assertTrue(c.ready()); assertEquals(255,c.brightness(0,100));
+        assertEquals(0,c.brightness(0,200_001));
+    }
+    @Test void continuouslyChangingEntranceNeverRestoresStaleDaylight() {
+        var w=new World(800,401);
+        for(int x=0;x<800;x++) if(x!=400) w.set(x,100,Material.STONE);
+        var c=new ExteriorConnectivity();
+        for(int i=0;i<30;i++) {
+            w.set(400,100,i%2==0?Material.STONE:Material.AIR);
+            c.prepare(w,4);
+            if(i%2==0) assertNotEquals(255,c.brightness(400,200));
+        }
+        w.set(400,100,Material.STONE); finish(c,w,4);
+        assertEquals(0,c.brightness(400,200));
+    }
+    @Test void reenabledLightingRecoversSafelyIfJournalOverflowsWhileOff() {
+        var w=new World(20,20);
+        for(int x=0;x<20;x++) if(x!=10) w.set(x,5,Material.STONE);
+        var frame=new LightingFrame(); var camera=new miningsim.app.Camera2D();
+        frame.prepare(true,false,false,w,null,null,camera,40,40,4);
+        int cave=(15*frame.width()+10)*2;
+        assertEquals(255,Byte.toUnsignedInt(frame.columns()[cave]));
+        frame.prepare(false,false,false,w,null,null,camera,40,40,4);
+        for(int i=0;i<=w.materialJournalCapacity();i++) w.set(0,0,i%2==0?Material.WATER:Material.AIR);
+        w.set(10,5,Material.STONE);
+        frame.prepare(true,false,false,w,null,null,camera,40,40,4);
+        assertEquals(1,frame.exterior().resyncs()); assertEquals(1,frame.sky().resyncs());
+        assertEquals(0,Byte.toUnsignedInt(frame.columns()[cave]));
+    }
+    @Test void clearMarkerForcesSafeResnapshotForBothConsumers() {
+        var w=new World(64,64);
+        for(int x=0;x<64;x++) w.set(x,20,Material.STONE);
+        var c=new ExteriorConnectivity(); finish(c,w,4);
+        var sky=new SkyLightColumns(); sky.prepare(w,0,64);
+        assertEquals(0,c.brightness(30,40)); assertEquals(20,sky.firstOpaque(30));
+        w.clear(); c.prepare(w,4); sky.prepare(w,0,64);
+        assertEquals(1,c.resyncs()); assertEquals(1,sky.resyncs());
+        finish(c,w,4); assertEquals(255,c.brightness(30,40));
+        assertEquals(64,sky.firstOpaque(30));
+    }
 }

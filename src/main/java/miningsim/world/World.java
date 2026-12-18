@@ -47,6 +47,18 @@ public final class World {
     private static final int MAX_TRACKED_COLUMNS = 4096;
     private final long[] columnRevisions;
     private long clearedColumnRevision;
+    /**
+     * Bounded, allocation-free owner-thread material journal. It is not a listener and carries no
+     * material interpretation. Writes in a transaction precede its existing callbacks; consumers
+     * cannot observe partial publication on the owner thread. Constructor/ore-only writes are not
+     * journaled. A reset marker or an unavailable cursor requires a fresh snapshot. The ring may
+     * overwrite unread records; saturation disables the journal without rejecting world mutations.
+     */
+    public static final int MAX_MATERIAL_JOURNAL = 131_072;
+    public static final long MATERIAL_JOURNAL_RESET = -1L;
+    private final long[] materialJournal;
+    private long materialJournalSequence;
+    private boolean materialJournalExhausted;
     // Coupled rigid bodies collide only with STONE, WOOD and immutable BEDROCK.
     // Cellular motion must not wake the whole sleeping rigid-body system.
     private long rigidTerrainRevision;
@@ -59,8 +71,17 @@ public final class World {
         this.mode = Objects.requireNonNull(mode);
         this.width = width;
         this.height = height;
+        int cellCount=Math.multiplyExact(width, height);
         columnRevisions = width <= MAX_TRACKED_COLUMNS ? new long[width] : null;
-        Math.multiplyExact(width, height);
+        int journalSize=1024;
+        long desired=Math.min(MAX_MATERIAL_JOURNAL,Math.max(1024L,(long)cellCount*2));
+        while(journalSize<desired) journalSize<<=1;
+        long[] journalStorage=null;
+        if(columnRevisions!=null) {
+            try { journalStorage=new long[journalSize]; }
+            catch(OutOfMemoryError failure) { /* World remains usable; journal consumers fall back. */ }
+        }
+        materialJournal=journalStorage;
         chunkColumns = (width - 1) / CHUNK_SIZE + 1;
         int chunkRows = (height - 1) / CHUNK_SIZE + 1;
         chunks = new Chunk[Math.multiplyExact(chunkColumns, chunkRows)];
@@ -98,6 +119,31 @@ public final class World {
     }
     private void changedColumn(int x, long revision) {
         if (columnRevisions != null) columnRevisions[x] = revision;
+    }
+    /** -1 means unavailable/exhausted. Each consumer maintains its own cursor. */
+    public long materialJournalSequence() { return materialJournal==null || materialJournalExhausted ? -1 : materialJournalSequence; }
+    public int materialJournalCapacity() { return materialJournal==null?0:materialJournal.length; }
+    public boolean materialJournalAvailableAfter(long cursor) {
+        long end=materialJournalSequence();
+        return end>=0 && cursor>=0 && cursor<=end && cursor>=Math.max(0,end-materialJournal.length);
+    }
+    /** Sequence is one-based; packed data is cell index, previous ID, next ID, or RESET. */
+    public long materialJournalEntry(long sequence) {
+        if (sequence<=0 || !materialJournalAvailableAfter(sequence-1) || sequence>materialJournalSequence)
+            throw new IllegalArgumentException("Material journal sequence unavailable");
+        return materialJournal[(int)((sequence-1)&(materialJournal.length-1))];
+    }
+    public static int materialJournalCell(long entry) { return (int)(entry>>>16); }
+    public static byte materialJournalPrevious(long entry) { return (byte)(entry>>>8); }
+    public static byte materialJournalNext(long entry) { return (byte)entry; }
+    private void journal(long entry) {
+        if(materialJournal==null || materialJournalExhausted) return;
+        if(materialJournalSequence==Long.MAX_VALUE) { materialJournalExhausted=true; return; }
+        materialJournal[(int)(materialJournalSequence&(materialJournal.length-1))]=entry;
+        materialJournalSequence++;
+    }
+    private void journalCell(int x,int y,byte previous,byte next) {
+        if(previous!=next) journal(((long)(y*width+x)<<16)|((long)Byte.toUnsignedInt(previous)<<8)|Byte.toUnsignedInt(next));
     }
     /** Changes when coupled rigid-body obstacle geometry or material may change. */
     public long rigidTerrainRevision() { return rigidTerrainRevision; }
@@ -139,6 +185,7 @@ public final class World {
         if (!ore.components().isEmpty() && chunk.ores == null) chunk.ores = new OreComposition[Chunk.SIZE * Chunk.SIZE];
         chunk.putOre(index,ore);
         chunk.cells[index] = material.id();
+        journalCell(x,y,Material.AIR.id(),material.id());
         mutationRevision++;
         changedColumn(x, mutationRevision);
         if (trackActivity) changedTiles[(y / ACTIVITY_TILE_SIZE) * tileColumns + x / ACTIVITY_TILE_SIZE] = true;
@@ -168,6 +215,7 @@ public final class World {
             if (chunk.ores!=null) chunk.ores[index]=present?t.replacementOre():null;
             if (old!=present) chunk.oreCount+=present?1:-1;
             chunk.cells[index]=t.replacement().id();
+            journalCell(t.x(),t.y(),t.expected().id(),t.replacement().id());
             changedColumn(t.x(), next);
             if (trackActivity) changedTiles[(t.y()/ACTIVITY_TILE_SIZE)*tileColumns+t.x()/ACTIVITY_TILE_SIZE]=true;
         }
@@ -195,6 +243,7 @@ public final class World {
             Chunk chunk=chunkAt(cx,cy);
             int index=((cy & CHUNK_MASK)<<CHUNK_SHIFT)|(cx & CHUNK_MASK);
             chunk.cells[index]=grit.id();
+            journalCell(cx,cy,rock.id(),grit.id());
             changedColumn(cx, next);
             chunk.putOre(index,ore);
             if (trackActivity) changedTiles[(cy / ACTIVITY_TILE_SIZE)*tileColumns+cx / ACTIVITY_TILE_SIZE]=true;
@@ -226,6 +275,7 @@ public final class World {
             if (b.oreCount == 0) b.ores = null;
         }
         a.cells[ai] = bv; b.cells[bi] = av;
+        journalCell(x,y,av,bv); journalCell(nx,ny,bv,av);
         changedColumn(x, next); changedColumn(nx, next);
         mutationRevision = next; rigidTerrainRevision = terrain;
         if (trackActivity) {
@@ -263,6 +313,7 @@ public final class World {
         boolean rigidChange=rigidTerrain(Material.fromId(previous)) || rigidTerrain(material);
         long nextRigidRevision=rigidChange?Math.addExact(rigidTerrainRevision,1):rigidTerrainRevision;
         chunk.cells[localIndex] = id;
+        journalCell(x,y,previous,id);
         changedColumn(x, nextRevision);
         chunk.putOre(localIndex, OreComposition.EMPTY);
         mutationRevision = nextRevision;
@@ -301,6 +352,7 @@ public final class World {
         for(var change:changes) {
             Chunk chunk=chunkAt(change.x(),change.y());
             chunk.cells[((change.y() & CHUNK_MASK) << CHUNK_SHIFT) | (change.x() & CHUNK_MASK)]=Material.STONE.id();
+            journalCell(change.x(),change.y(),change.expected().id(),change.replacement().id());
             changedColumn(change.x(), nextRevision);
             if(trackActivity) changedTiles[(change.y()/ACTIVITY_TILE_SIZE)*tileColumns+change.x()/ACTIVITY_TILE_SIZE]=true;
         }
@@ -326,6 +378,7 @@ public final class World {
         for(var change:changes) {
             Chunk chunk=chunkAt(change.x(),change.y());
             chunk.cells[((change.y() & CHUNK_MASK) << CHUNK_SHIFT) | (change.x() & CHUNK_MASK)]=Material.STONE.id();
+            journalCell(change.x(),change.y(),change.expected().id(),change.replacement().id());
             changedColumn(change.x(), nextRevision);
             if(trackActivity) changedTiles[(change.y()/ACTIVITY_TILE_SIZE)*tileColumns+change.x()/ACTIVITY_TILE_SIZE]=true;
         }
@@ -351,6 +404,7 @@ public final class World {
         for(var change:changes) {
             Chunk chunk=chunkAt(change.x(),change.y());
             chunk.cells[((change.y() & CHUNK_MASK) << CHUNK_SHIFT) | (change.x() & CHUNK_MASK)]=Material.AIR.id();
+            journalCell(change.x(),change.y(),change.expected().id(),change.replacement().id());
             changedColumn(change.x(), nextRevision);
             if(trackActivity) changedTiles[(change.y()/ACTIVITY_TILE_SIZE)*tileColumns+change.x()/ACTIVITY_TILE_SIZE]=true;
         }
@@ -376,6 +430,7 @@ public final class World {
         for(var change:changes) {
             Chunk chunk=chunkAt(change.x(),change.y());
             chunk.cells[((change.y() & CHUNK_MASK) << CHUNK_SHIFT) | (change.x() & CHUNK_MASK)]=Material.AIR.id();
+            journalCell(change.x(),change.y(),change.expected().id(),change.replacement().id());
             changedColumn(change.x(), nextRevision);
             if(trackActivity) changedTiles[(change.y()/ACTIVITY_TILE_SIZE)*tileColumns+change.x()/ACTIVITY_TILE_SIZE]=true;
         }
@@ -439,6 +494,7 @@ public final class World {
             Chunk chunk = chunkAt(c.x(),c.y());
             int index = ((c.y() & CHUNK_MASK) << CHUNK_SHIFT) | (c.x() & CHUNK_MASK);
             chunk.cells[index] = c.replacement().id();
+            journalCell(c.x(),c.y(),c.expected().id(),c.replacement().id());
             changedColumn(c.x(), nextRevision);
             chunk.putOre(index, OreComposition.EMPTY);
             if (trackActivity) changedTiles[(c.y() / ACTIVITY_TILE_SIZE) * tileColumns + c.x() / ACTIVITY_TILE_SIZE] = true;
@@ -468,6 +524,7 @@ public final class World {
         Arrays.fill(changedTiles, true);
         mutationRevision = nextRevision;
         clearedColumnRevision = nextRevision;
+        journal(MATERIAL_JOURNAL_RESET);
         rigidTerrainRevision=nextRigidRevision;
         if (changeSink != null) changeSink.invalidated();
     }

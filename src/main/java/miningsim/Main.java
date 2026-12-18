@@ -1120,7 +1120,7 @@ public final class Main {
                 g.drawString(String.format(Locale.ROOT,"GL presentation CPU %.2f ms | GPU time unknown",presentNanos/1e6),8,getHeight()-57);
             if (bridge instanceof NativeWorldSurface && nativeLighting && lightingFrame.hasProfile()) {
                 var exterior=lightingFrame.exterior();
-                g.drawString(String.format(Locale.ROOT,"Exterior %s | CPU %.2f ms | scan %d | work %d | columns %d/%d",exterior.status(),exterior.nanos()/1e6,exterior.scanReads(),exterior.work(),exterior.checkedColumns(),world.width()),8,getHeight()-87);
+                g.drawString(String.format(Locale.ROOT,"Exterior %s | CPU %.2f ms | scan %d | work %d | columns %d/%d | journal %d/%d resync total %d/%d",exterior.status(),exterior.nanos()/1e6,exterior.scanReads(),exterior.work(),exterior.checkedColumns(),world.width(),exterior.journalEvents(),lightingFrame.sky().journalEvents(),exterior.totalResyncs(),lightingFrame.sky().totalResyncs()),8,getHeight()-87);
             }
             if(session!=null && session.failure()!=null) {
                 String reason=session.failure(); if(reason.length()>85) reason=reason.substring(0,82)+"...";

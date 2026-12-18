@@ -7,9 +7,10 @@ import miningsim.world.World;
 public final class SkyLightColumns {
     public static final int CELL_BUDGET = 65_536, COLUMN_QUANTUM = 256;
     private World world;
-    private long[] revisions = new long[0];
     private int[] next = new int[0], first = new int[0];
-    private int cursor, reads, ready, updates;
+    private long journalCursor;
+    private long totalResyncs;
+    private int cursor, reads, ready, updates, journalEvents, resyncs;
     private long nanos;
 
     public void prepare(World current, int left, int width) {
@@ -18,11 +19,34 @@ public final class SkyLightColumns {
         if (left < 0 || width < 0 || left > current.width() - width) throw new IllegalArgumentException("Invalid columns");
         if (world != current) {
             world = current;
-            revisions = new long[current.width()]; Arrays.fill(revisions, -1);
             next = new int[current.width()]; first = new int[current.width()];
             Arrays.fill(first, -2); cursor = 0;
+            totalResyncs=0;
+            journalCursor=current.materialJournalSequence();
+            if(journalCursor<0) throw new IllegalStateException("Material journal unavailable");
         }
-        reads = ready = updates = 0;
+        reads = ready = updates = journalEvents = resyncs = 0;
+        long end=current.materialJournalSequence();
+        if(end<0) throw new IllegalStateException("Material journal unavailable");
+        if(!current.materialJournalAvailableAfter(journalCursor)) {
+            Arrays.fill(first,-2); Arrays.fill(next,0); journalCursor=end; resyncs++; totalResyncs++;
+        } else while(journalCursor<end) {
+            long entry=current.materialJournalEntry(++journalCursor); journalEvents++;
+            if(entry==World.MATERIAL_JOURNAL_RESET) {
+                Arrays.fill(first,-2); Arrays.fill(next,0); resyncs++; totalResyncs++; continue;
+            }
+            int index=World.materialJournalCell(entry), x=index%current.width(), y=index/current.width();
+            boolean previous=ShadowMask.opaque(miningsim.world.Material.fromId(World.materialJournalPrevious(entry)));
+            boolean replacement=ShadowMask.opaque(miningsim.world.Material.fromId(World.materialJournalNext(entry)));
+            if(previous==replacement) continue;
+            updates++;
+            if(first[x]==-2) {
+                if(y<next[x]) next[x]=y;
+            } else if(replacement && y<first[x]) first[x]=y;
+            else if(previous && y==first[x]) {
+                next[x]=y+1; first[x]=next[x]==current.height()?current.height():-2;
+            }
+        }
         if (width > 0) {
             if (cursor < left || cursor >= left + width) cursor = left;
             int visits = 0;
@@ -30,10 +54,6 @@ public final class SkyLightColumns {
                 int x = cursor;
                 cursor = left + (cursor - left + 1) % width;
                 visits++;
-                long version = current.columnRevision(x);
-                if (revisions[x] != version) {
-                    revisions[x] = version; next[x] = 0; first[x] = -2; updates++;
-                }
                 int limit = Math.min(COLUMN_QUANTUM, CELL_BUDGET - reads);
                 while (first[x] == -2 && limit-- > 0) {
                     int y = next[x]++;
@@ -42,12 +62,7 @@ public final class SkyLightColumns {
                     else if (next[x] == current.height()) first[x] = current.height();
                 }
             }
-            for (int x = left; x < left + width; x++) {
-                if (revisions[x] != current.columnRevision(x)) {
-                    revisions[x] = -1; first[x] = -2;
-                }
-                if (first[x] != -2) ready++;
-            }
+            for (int x = left; x < left + width; x++) if (first[x] != -2) ready++;
         }
         nanos = System.nanoTime() - start;
     }
@@ -59,5 +74,8 @@ public final class SkyLightColumns {
     public int reads() { return reads; }
     public int readyCount() { return ready; }
     public int updates() { return updates; }
+    public int journalEvents() { return journalEvents; }
+    public int resyncs() { return resyncs; }
+    public long totalResyncs() { return totalResyncs; }
     public long preparationNanos() { return nanos; }
 }

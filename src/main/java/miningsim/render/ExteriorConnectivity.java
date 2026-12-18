@@ -15,15 +15,17 @@ public final class ExteriorConnectivity {
     private long[] revisions = new long[0];
     private int width, height, count, blockSize, phase=SCANNING;
     private int scanCursor, activeColumn=-1, scanY, checkedColumns, clearCursor, seedCursor, head, tail;
-    private long activeRevision;
+    private long journalCursor;
+    private long totalResyncs;
     private boolean changed, snapshotCurrent;
-    private int scanReads, work;
+    private int scanReads, work, journalEvents, resyncs;
     private long nanos;
 
     public void prepare(World current, int requestedBlockSize) {
         long start=System.nanoTime();
         if (requestedBlockSize!=4 && requestedBlockSize!=8) throw new IllegalArgumentException("Invalid block size");
         if (!current.columnRevisionsAvailable()) throw new IllegalStateException("Connectivity column tracking unavailable");
+        if (current.materialJournalSequence()<0) throw new IllegalStateException("Material journal unavailable");
         int size=Math.multiplyExact(current.width(),current.height());
         if (size>MAX_CELLS) throw new IllegalStateException("Connectivity world limit exceeded");
         if (world!=current) {
@@ -39,31 +41,46 @@ public final class ExteriorConnectivity {
             forms=nextForms; state=nextState; queue=nextQueue; revisions=nextRevisions;
             scanCursor=0; activeColumn=-1; scanY=0; phase=SCANNING; changed=true;
             blockSize=requestedBlockSize; snapshotCurrent=false;
+            totalResyncs=0;
+            journalCursor=current.materialJournalSequence();
+            if(journalCursor<0) throw new IllegalStateException("Material journal unavailable");
         } else if (blockSize!=requestedBlockSize) {
             blockSize=requestedBlockSize; changed=true;
         }
-        scanReads=work=0;
+        scanReads=work=journalEvents=resyncs=0;
+        long end=world.materialJournalSequence();
+        if(end<0) throw new IllegalStateException("Material journal unavailable");
+        if(!world.materialJournalAvailableAfter(journalCursor)) {
+            resetSnapshot(end);
+        } else while(journalCursor<end) {
+            long entry=world.materialJournalEntry(++journalCursor); journalEvents++;
+            if(entry==World.MATERIAL_JOURNAL_RESET) { resetSnapshot(end); break; }
+            int i=World.materialJournalCell(entry), x=i%width, y=i/width;
+            if(revisions[x]>=0 || activeColumn==x && y<scanY) {
+                byte previous=form(Material.fromId(World.materialJournalPrevious(entry)));
+                if(forms[i]!=previous) { resetSnapshot(end); break; }
+                byte replacement=form(Material.fromId(World.materialJournalNext(entry)));
+                if(forms[i]!=replacement) { forms[i]=replacement; changed=true; }
+            }
+        }
         int inspected=0;
         while (scanReads<SCAN_BUDGET && inspected<width) {
             if (activeColumn<0) {
                 int x=scanCursor;
                 scanCursor=(scanCursor+1)%width; inspected++;
-                if (revisions[x]==world.columnRevision(x)) continue;
-                activeColumn=x; scanY=0; activeRevision=world.columnRevision(x);
+                if (revisions[x]>=0) continue;
+                activeColumn=x; scanY=0;
             }
             int x=activeColumn;
-            if (world.columnRevision(x)!=activeRevision) {
-                activeRevision=world.columnRevision(x); scanY=0;
-            }
             while (scanY<height && scanReads<SCAN_BUDGET) {
                 int i=scanY*width+x; byte next=form(world.get(x,scanY));
                 if (forms[i]!=next) { forms[i]=next; changed=true; }
                 scanY++; scanReads++;
             }
-            if (scanY==height) { revisions[x]=activeRevision; activeColumn=-1; }
+            if (scanY==height) { revisions[x]=0; activeColumn=-1; }
         }
         checkedColumns=0;
-        for(int x=0;x<width;x++) if(revisions[x]==world.columnRevision(x)) checkedColumns++;
+        for(int x=0;x<width;x++) if(revisions[x]>=0) checkedColumns++;
         snapshotCurrent=activeColumn<0 && checkedColumns==width;
         if (!snapshotCurrent) { nanos=System.nanoTime()-start; return; }
         if (changed) {
@@ -102,6 +119,10 @@ public final class ExteriorConnectivity {
         }
         nanos=System.nanoTime()-start;
     }
+    private void resetSnapshot(long cursor) {
+        Arrays.fill(revisions,-1); scanCursor=0; activeColumn=-1; scanY=0;
+        changed=true; snapshotCurrent=false; phase=SCANNING; journalCursor=cursor; resyncs++; totalResyncs++;
+    }
     private static byte form(Material m) {
         if (!ShadowMask.opaque(m)) return OPEN;
         if (m.isFixedRock()) return ROCK;
@@ -136,6 +157,9 @@ public final class ExteriorConnectivity {
     public int scanReads() { return scanReads; }
     public int work() { return work; }
     public int checkedColumns() { return checkedColumns; }
+    public int journalEvents() { return journalEvents; }
+    public int resyncs() { return resyncs; }
+    public long totalResyncs() { return totalResyncs; }
     public long nanos() { return nanos; }
     public String status() {
         if (!snapshotCurrent) return "VERIFY";

@@ -33,7 +33,8 @@ class SkyLightColumnsTest {
             sky.prepare(w, 0, 300);
             assertTrue(sky.reads() <= SkyLightColumns.CELL_BUDGET);
         }
-        assertTrue(sky.ready(299)); assertFalse(sky.ready(0));
+        // A change at the bottom no longer restarts an already verified transparent prefix.
+        assertTrue(sky.ready(299)); assertTrue(sky.ready(0));
         for (int i=0; i<10 && !sky.ready(0); i++) sky.prepare(w,0,300);
         assertTrue(sky.ready(0)); assertEquals(1000,sky.firstOpaque(0));
         var replacement=new World(300,1000); replacement.set(0,1,Material.STONE);
