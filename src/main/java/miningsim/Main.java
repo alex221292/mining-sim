@@ -1109,7 +1109,7 @@ public final class Main {
             g.drawString(String.format(Locale.ROOT, "Tick ms: last %.3f | avg %.3f | max %.3f (120 ticks)",
                     metrics.lastMillis(), metrics.averageMillis(), metrics.maxMillis()), 8, 50);
             String backend = bridge == null ? "Backend: Java2D | world/overlay upload n/a | GPU time n/a" : bridge instanceof NativeWorldSurface n
-                    ? String.format(Locale.ROOT, "Native | prepare %.2f ms (%d+%d B) | sky %.2f ms columns/verify %d/%d tiles %d/%d calc %d fast %d | shadow %.2f ms %dx%d (%d B) | overlay %.2f ms (%d B)", worldPrepareNanos / 1e6, visibleWorld.size(), lightingFrame.hasProfile()?lightingFrame.diffuse().width()*lightingFrame.diffuse().height()*2:0, nativeLighting && lightingFrame.hasProfile()?lightingFrame.diffuse().nanos()/1e6:0, nativeLighting && lightingFrame.hasProfile()?lightingFrame.sky().reads():0, nativeLighting && lightingFrame.hasProfile()?lightingFrame.diffuse().validationReads():0, nativeLighting && lightingFrame.hasProfile()?lightingFrame.diffuse().ready():0, nativeLighting && lightingFrame.hasProfile()?lightingFrame.diffuse().tileCount():0, nativeLighting && lightingFrame.hasProfile()?lightingFrame.diffuse().calculations():0, nativeLighting && lightingFrame.hasProfile()?lightingFrame.diffuse().fastCalculations():0, lightingFrame.shadows().preparationNanos()/1e6, lightingFrame.shadows().width(),lightingFrame.shadows().height(),lightingFrame.shadows().size(), frameNanos / 1e6, (long)getWidth()*getHeight()*4)
+                    ? String.format(Locale.ROOT, "Native | prepare %.2f ms (%d+%d B) | sky columns %.2f ms %d cells | shadow %.2f ms %dx%d (%d B) | overlay %.2f ms (%d B)", worldPrepareNanos / 1e6, visibleWorld.size(), lightingFrame.hasProfile()?lightingFrame.diffuse().width()*lightingFrame.diffuse().height()*2:0, nativeLighting && lightingFrame.hasProfile()?lightingFrame.diffuse().nanos()/1e6:0, nativeLighting && lightingFrame.hasProfile()?lightingFrame.sky().reads():0, lightingFrame.shadows().preparationNanos()/1e6, lightingFrame.shadows().width(),lightingFrame.shadows().height(),lightingFrame.shadows().size(), frameNanos / 1e6, (long)getWidth()*getHeight()*4)
                     : String.format(Locale.ROOT, "GPU Bridge | CPU frame %.2f ms | upload %d B / %.2f ms CPU", frameNanos / 1e6, (long)getWidth()*getHeight()*4, bridge.frameUploadNanos()/1e6);
             g.drawString(backend, 8, getHeight()-42);
             if (bridge instanceof NativeWorldSurface n)
@@ -1118,6 +1118,10 @@ public final class Main {
                 g.drawString(String.format(Locale.ROOT,"GPU blocks %d | %d B | CPU prep %.2f | stage %.2f | upload %.2f | draw %.2f ms",gpuBlocks.blocks(),n.blockTransferBytes(),blockPrepareNanos/1e6,n.blockStageNanos()/1e6,n.blockUploadNanos()/1e6,n.blockDrawNanos()/1e6),8,getHeight()-72);
             else if (bridge != null)
                 g.drawString(String.format(Locale.ROOT,"GL presentation CPU %.2f ms | GPU time unknown",presentNanos/1e6),8,getHeight()-57);
+            if (bridge instanceof NativeWorldSurface && nativeLighting && lightingFrame.hasProfile()) {
+                var exterior=lightingFrame.exterior();
+                g.drawString(String.format(Locale.ROOT,"Exterior %s | CPU %.2f ms | scan %d | work %d | columns %d/%d",exterior.status(),exterior.nanos()/1e6,exterior.scanReads(),exterior.work(),exterior.checkedColumns(),world.width()),8,getHeight()-87);
+            }
             if(session!=null && session.failure()!=null) {
                 String reason=session.failure(); if(reason.length()>85) reason=reason.substring(0,82)+"...";
                 g.drawString(reason+" | F11 retry",8,67);

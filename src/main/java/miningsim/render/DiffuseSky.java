@@ -32,6 +32,26 @@ public final class DiffuseSky {
 
     private static long key(int x, int y) { return ((long)y << 32) | (x & 0xffffffffL); }
 
+    /** Prepare only direct-sky proof and the reusable output buffer for exterior composition. */
+    public void prepareDirect(World current,int left,int top,int right,int bottom) {
+        long start=System.nanoTime();
+        if (!current.columnRevisionsAvailable()) throw new IllegalStateException("Sky column tracking unavailable");
+        if (left<0 || top<0 || right<left || bottom<top || right>current.width() || bottom>current.height())
+            throw new IllegalArgumentException("Invalid light rectangle");
+        this.left=Math.max(0,left-1); this.top=Math.max(0,top-1);
+        int r=Math.min(current.width(),right+1), b=Math.min(current.height(),bottom+1);
+        width=r-this.left; height=b-this.top;
+        int tx0=this.left/TILE, ty0=this.top/TILE;
+        int tx1=(r+TILE-1)/TILE, ty1=(b+TILE-1)/TILE;
+        tileCount=Math.multiplyExact(tx1-tx0,ty1-ty0);
+        if(tileCount>MAX_TILES) throw new IllegalStateException("Sky tile limit exceeded");
+        int size=Math.multiplyExact(Math.multiplyExact(width,height),2);
+        if(pixels.length<size) pixels=new byte[size];
+        columns.prepare(current,this.left,width);
+        ready=calculations=fastCalculations=validationReads=0;
+        nanos=System.nanoTime()-start;
+    }
+
     public void prepare(World world, int left, int top, int right, int bottom) {
         prepare(world,left,top,right,bottom,4);
     }

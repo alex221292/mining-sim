@@ -58,6 +58,8 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 
 ## GPU Rendering & Visual Effects — after M7.8, before M8
 
+**Experimental exterior connectivity:** implemented and headless-tested after the user rejected surface behavior during water removal. Daylight fills all transparent cells connected to the top, including deep open shafts; enclosed areas use the player light. Incremental bounded validation and traversal, conservative unknown state and water-equivalence limitations are documented in [the lighting contract](native-gpu-lighting.md). User visual/performance acceptance is pending; a distance gradient is future work.
+
 **Native sky-light acceptance correction:** both the initial direct-sky implementation and correction `451bbb3` were rejected visually. The user reported that the cache fix looks good and no longer recalculates on camera movement, with minor sky flicker at whole-map zoom; no controlled performance results were reported. The user found that the surface-readability adjustment did not apply to player light. A bounded local-light correction is implemented and headless-tested; visual acceptance remains pending. [Contract and limitations](native-gpu-lighting.md).
 
 **Experimental Native local-light shadows:** accepted by the user after the proposed abbreviated manual checks passed. The user liked the pixelated shadows and noticed no performance drop; no controlled comparison or full original case breakdown was reported. Cell-resolution bounded visual occlusion, H comparison toggle, no gameplay visibility or changes to CPU backends. [Rules and limitations](native-gpu-lighting.md).
