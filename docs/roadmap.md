@@ -62,7 +62,9 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 
 **Overlay diagnostics and staging optimization:** user reports visually unchanged output and higher FPS on the surface, with a substantial underground slowdown still observed. The observations are not a controlled benchmark. [Details](native-gpu-world.md).
 
-**Native overlay profiling:** implemented for a user-directed diagnostic experiment; headless verification complete and user measurements pending. No layer has been identified as the cause of the slowdown. [Method](native-gpu-world.md).
+**Native overlay profiling:** user observations identify CPU seam drawing as the dominant measured overlay component in the reported dense cave; per-block instrumentation overhead remains unknown. [Method and measurements](native-gpu-world.md).
+
+**GPU block seams:** experimental implementation; user visual acceptance and performance measurements pending. Ordered GRIT F9 and per-block F9/seam/crack composition are retained; GPU parity is not yet established. [Details](native-gpu-world.md).
 
 **GPU Bridge:** experimental CPU-composed game frame presented through an OpenGL texture in the existing Swing window; manually accepted by the user on their configuration, without an individual case breakdown. Java2D remains the default. The user observed substantially lower Bridge FPS in a PLAYER scene; broad GPU parity or vendor support is not established. [Contract and limitations](gpu-bridge.md).
 

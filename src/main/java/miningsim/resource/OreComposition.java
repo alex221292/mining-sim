@@ -32,7 +32,7 @@ public final class OreComposition {
         return new OreComposition(List.of(copy));
     }
     public List<Component> components() { return components; }
-    public int ppm(OreId ore) { for(var c:components) if(c.ore()==ore) return c.ppm(); return 0; }
+    public int ppm(OreId ore) { for(int i=0;i<components.size();i++) { var c=components.get(i); if(c.ore()==ore) return c.ppm(); } return 0; }
     @Override public boolean equals(Object other) { return other instanceof OreComposition c && components.equals(c.components); }
     @Override public int hashCode() { return components.hashCode(); }
     @Override public String toString() { return components.toString(); }

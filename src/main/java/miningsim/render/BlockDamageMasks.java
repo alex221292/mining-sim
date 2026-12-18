@@ -28,4 +28,5 @@ public final class BlockDamageMasks {
     public void draw(Graphics2D g,int stage,int x,int y,int size) {
         if(stage>0 && size>0) g.drawImage(masks[stage],x,y,size,size,null);
     }
+    public BufferedImage mask(int stage) { return masks[stage]; }
 }

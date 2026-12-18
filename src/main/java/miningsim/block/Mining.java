@@ -30,6 +30,9 @@ public final class Mining {
     public void stop() { active=false; }
     /** Read on the session owner thread; absent IDs have no accumulated work. */
     public int accumulatedWork(long blockId) { return work.getOrDefault(blockId,0); }
+    @FunctionalInterface public interface WorkConsumer { void accept(long id,int amount); }
+    /** Read-only owner-thread iteration; consumer must not mutate mining progress. */
+    public void forEachWork(WorkConsumer consumer) { for(var entry:work.entrySet()) consumer.accept(entry.getKey(),entry.getValue()); }
     public Progress progressAt(int x,int y) {
         var b=blocks.blockAt(x,y); if(b==null) return null;
         var material=world.get(x,y);

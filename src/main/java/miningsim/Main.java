@@ -145,6 +145,8 @@ public final class Main {
         private long presentNanos;
         private final miningsim.render.VisibleWorldData visibleWorld = new miningsim.render.VisibleWorldData();
         private long worldPrepareNanos;
+        private final miningsim.render.BlockOverlayData gpuBlocks = new miningsim.render.BlockOverlayData();
+        private long blockPrepareNanos;
         private boolean overlayProfiling;
         private long profileReportAt;
         static final class OverlayProfile {
@@ -207,12 +209,12 @@ public final class Main {
                     worldPrepareNanos = System.nanoTime() - start;
                     var overlay = composeNativeOverlay();
                     start = System.nanoTime();
-                    nativeSurface.presentWorld(visibleWorld, camera, overlay);
+                    nativeSurface.presentWorld(visibleWorld, camera, overlay, gpuBlocks);
                     presentNanos = System.nanoTime() - start;
                     if (overlayProfiling && System.nanoTime() >= profileReportAt) {
                         profileReportAt = System.nanoTime() + 1_000_000_000L;
                         var p=overlayProfile;
-                        System.out.printf(Locale.ROOT,"Overlay profile ms: clear %.3f | blocks traversal %.3f | block F9 %.3f | seams %.3f | cracks %.3f | GRIT F9 %.3f | player %.3f | other %.3f | total %.3f%nBlocks visited %d visible %d seams %d cracks %d block F9 %d GRIT F9 %d | F9 %d | F3 %s | viewport %dx%d zoom %.3f | FPS %d TPS %d | copy %.3f upload CPU %.3f presentation CPU %.3f | GPU unknown%n",p.clear/1e6,p.blocks/1e6,p.blockF9/1e6,p.seams/1e6,p.cracks/1e6,p.grit/1e6,p.player/1e6,p.other/1e6,frameNanos/1e6,p.visited,p.visible,p.seamCount,p.crackCount,p.blockF9Count,p.gritCount,p.oreMode,p.diagnostics,getWidth(),getHeight(),camera.zoom(),fps,tps,nativeSurface.overlayCopyNanos()/1e6,nativeSurface.overlayUploadNanos()/1e6,presentNanos/1e6);
+                        System.out.printf(Locale.ROOT,"Overlay CPU profile ms: clear %.3f | block preparation %.3f | GRIT preparation %.3f | player %.3f | other %.3f | total %.3f%nBlocks visited %d visible %d GPU seams %d cracks %d block F9 %d GRIT F9 %d | F9 %d | F3 %s | viewport %dx%d zoom %.3f | FPS %d TPS %d | block stage/upload/draw CPU %.3f/%.3f/%.3f (%d B) | copy %.3f upload CPU %.3f presentation CPU %.3f | GPU unknown%n",p.clear/1e6,p.blocks/1e6,p.grit/1e6,p.player/1e6,p.other/1e6,frameNanos/1e6,p.visited,p.visible,p.seamCount,p.crackCount,p.blockF9Count,p.gritCount,p.oreMode,p.diagnostics,getWidth(),getHeight(),camera.zoom(),fps,tps,nativeSurface.blockStageNanos()/1e6,nativeSurface.blockUploadNanos()/1e6,nativeSurface.blockDrawNanos()/1e6,nativeSurface.blockTransferBytes(),nativeSurface.overlayCopyNanos()/1e6,nativeSurface.overlayUploadNanos()/1e6,presentNanos/1e6);
                     }
                     return;
                 }
@@ -237,6 +239,8 @@ public final class Main {
                 g.fillRect(0, 0, getWidth(), getHeight());
                 g.setComposite(java.awt.AlphaComposite.SrcOver);
                 if (overlayProfiling) overlayProfile.clear = System.nanoTime()-clearStart;
+                gpuBlocks.clear();
+                blockPrepareNanos=0;
                 paintFrame(g, false);
             } finally { g.dispose(); }
             frameNanos = System.nanoTime() - start;
@@ -996,11 +1000,13 @@ public final class Main {
         }
         private void paintFrame(Graphics graphics, boolean drawWorld) {
             Graphics2D g = (Graphics2D) graphics.create();
+            boolean gpuBlockPath=!drawWorld && bridge instanceof NativeWorldSurface;
             boolean profile=!drawWorld && overlayProfiling;
             var p=overlayProfile;
             if(profile) { p.oreMode=oreOverlay; p.diagnostics=diagnostics; }
             if (drawWorld) renderer.render(g, world, camera, getWidth(), getHeight(), fixed==null?null:fixed.geologyProfile());
             if(oreOverlay>0) {
+                long gpuGritStart=gpuBlockPath?System.nanoTime():0;
                 long gritStart=profile?System.nanoTime():0;
                 var visible=camera.visibleCells(getWidth(),getHeight(),world.width(),world.height());
                 var ore=miningsim.resource.OreId.values()[oreOverlay-1];
@@ -1012,14 +1018,36 @@ public final class Main {
                     int alpha=45+(int)(180*Math.sqrt(Math.min(1.0,ppm/(double)max)));
                     int sx=(int)Math.floor(camera.worldToScreenX(x)),sy=(int)Math.floor(camera.worldToScreenY(y));
                     int ex=(int)Math.ceil(camera.worldToScreenX(x+1)),ey=(int)Math.ceil(camera.worldToScreenY(y+1));
-                    g.setColor(ORE_COLORS[alpha]); g.fillRect(sx,sy,ex-sx,ey-sy);
+                    if(gpuBlockPath) gpuBlocks.grit(sx,sy,ex-sx,ey-sy,alpha);
+                    else { g.setColor(ORE_COLORS[alpha]); g.fillRect(sx,sy,ex-sx,ey-sy); }
                     if(profile) p.gritCount++;
                 }
                 if(profile) p.grit=System.nanoTime()-gritStart;
+                if(gpuBlockPath) blockPrepareNanos+=System.nanoTime()-gpuGritStart;
             }
             if(fixed!=null) {
+                long gpuBlocksStart=gpuBlockPath?System.nanoTime():0;
                 long blocksStart=profile?System.nanoTime():0;
-                for(var block:fixed.blocks().blocks()) {
+                if(gpuBlockPath) {
+                    int size=(int)Math.round(fixed.blocks().rockBlockSizeCells()*camera.zoom());
+                    var ore=oreOverlay>0?miningsim.resource.OreId.values()[oreOverlay-1]:null;
+                    int max=oreOverlay>0?new int[]{400000,80000,500,50}[oreOverlay-1]:1;
+                    fixed.mining().forEachWork(gpuBlocks::work);
+                    gpuBlocks.orderWork();
+                    fixed.blocks().forEachRenderBlock((id,bx,by,substance,ores)-> {
+                        if(profile) p.visited++;
+                        int x=(int)Math.round(camera.worldToScreenX(bx)),y=(int)Math.round(camera.worldToScreenY(by));
+                        if(x>=getWidth() || y>=getHeight() || x+size<=0 || y+size<=0) return;
+                        if(profile) p.visible++;
+                        int ppm=ore==null?0:ores.ppm(ore);
+                        int alpha=ppm>0?45+(int)(180*Math.sqrt(Math.min(1.0,ppm/(double)max))):0;
+                        int work=gpuBlocks.workAt(id); var material=world.get(bx,by); int stage=0;
+                        if(work>0 && material.isFixedRock() && material.rockSubstance().equals(substance.rockSubstance())) stage=BlockDamage.stage(work,Mining.requiredWork(material,fixed.blocks().rockBlockSizeCells()));
+                        gpuBlocks.block(id,x,y,size,miningsim.render.BlockSeams.variant(bx,by),stage,alpha);
+                        if(profile) { p.seamCount++; if(stage>0) p.crackCount++; if(alpha>0) p.blockF9Count++; }
+                    });
+                    gpuBlocks.orderBlocks();
+                } else for(var block:fixed.blocks().blocks()) {
                     if(profile) p.visited++;
                     int x=(int)Math.round(camera.worldToScreenX(block.x())),y=(int)Math.round(camera.worldToScreenY(block.y()));
                     int size=(int)Math.round(fixed.blocks().rockBlockSizeCells()*camera.zoom());
@@ -1051,6 +1079,7 @@ public final class Main {
                     }
                 }
                 if(profile) p.blocks=Math.max(0,System.nanoTime()-blocksStart-p.blockF9-p.seams-p.cracks);
+                if(gpuBlockPath) blockPrepareNanos+=System.nanoTime()-gpuBlocksStart;
             }
             if (session!=null && session.isCoupled()) FragmentOverlay.renderBodies(g,camera,session.physics().bodies());
             if(fixed!=null && fixed.player()!=null) { long playerStart=profile?System.nanoTime():0; drawPlayer(g,fixed.player()); if(profile) p.player=System.nanoTime()-playerStart; }
@@ -1073,6 +1102,8 @@ public final class Main {
             g.drawString(backend, 8, getHeight()-42);
             if (bridge instanceof NativeWorldSurface n)
                 g.drawString(String.format(Locale.ROOT,"Overlay copy %.2f ms | upload CPU %.2f ms | presentation CPU %.2f ms | GPU time unknown",n.overlayCopyNanos()/1e6,n.overlayUploadNanos()/1e6,presentNanos/1e6),8,getHeight()-57);
+            if (bridge instanceof NativeWorldSurface n)
+                g.drawString(String.format(Locale.ROOT,"GPU blocks %d | %d B | CPU prep %.2f | stage %.2f | upload %.2f | draw %.2f ms",gpuBlocks.blocks(),n.blockTransferBytes(),blockPrepareNanos/1e6,n.blockStageNanos()/1e6,n.blockUploadNanos()/1e6,n.blockDrawNanos()/1e6),8,getHeight()-72);
             else if (bridge != null)
                 g.drawString(String.format(Locale.ROOT,"GL presentation CPU %.2f ms | GPU time unknown",presentNanos/1e6),8,getHeight()-57);
             if(session!=null && session.failure()!=null) {

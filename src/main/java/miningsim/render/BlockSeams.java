@@ -53,13 +53,17 @@ public final class BlockSeams {
     /** Coordinates are block origin in world cells; size is the on-screen square in pixels. */
     public static void draw(Graphics2D graphics, int worldX, int worldY, int x, int y, int size) {
         if (size <= 0) return;
-        int hash = worldX * 0x1f123bb5 ^ worldY * 0x5f356495;
-        hash ^= hash >>> 16;
-        graphics.drawImage(MASKS[hash & (MASKS.length - 1)], x, y, size, size, null);
-        // The narrow cached edge can disappear under nearest-neighbour minification.
+        int variant = variant(worldX, worldY);
+        graphics.drawImage(MASKS[variant], x, y, size, size, null);
         graphics.setColor(OUTLINE);
         graphics.drawRect(x, y, size - 1, size - 1);
     }
+    public static int variant(int worldX, int worldY) {
+        int hash = worldX * 0x1f123bb5 ^ worldY * 0x5f356495;
+        hash ^= hash >>> 16;
+        return hash & (MASKS.length - 1);
+    }
+    public static BufferedImage mask(int variant) { return MASKS[variant]; }
 
     private BlockSeams() { }
 }

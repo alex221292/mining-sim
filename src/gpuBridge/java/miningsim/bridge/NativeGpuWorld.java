@@ -12,6 +12,9 @@ import miningsim.render.Java2DRenderer;
 import miningsim.render.GlCompatibilityCheck;
 import miningsim.render.VisibleWorldData;
 import miningsim.render.OverlayStaging;
+import miningsim.render.BlockOverlayData;
+import miningsim.render.BlockSeams;
+import miningsim.render.BlockDamageMasks;
 import miningsim.world.Material;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.awt.AWTGLCanvas;
@@ -20,6 +23,7 @@ import org.lwjgl.system.MemoryUtil;
 import static org.lwjgl.opengl.GL11.*;
 import static org.lwjgl.opengl.GL12.GL_BGRA;
 import static org.lwjgl.opengl.GL13.*;
+import static org.lwjgl.opengl.GL15.*;
 import static org.lwjgl.opengl.GL20.*;
 
 /** Experimental EDT-only GL 2.1 compatibility renderer. */
@@ -36,8 +40,11 @@ public final class NativeGpuWorld {
         private ByteBuffer worldBytes;
         private final OverlayStaging overlayStaging = new OverlayStaging(Surface::allocateOverlay, MemoryUtil::memFree);
         private int worldTexture, overlayTexture, atlas, sky, rock, program;
+        private int blockAtlas, blockVbo, blockBytes;
+        private ByteBuffer blockVertices;
+        private BlockOverlayData blockData;
         private int ww, wh, ow, oh;
-        private long worldNanos, overlayNanos, overlayCopyNanos;
+        private long worldNanos, overlayNanos, overlayCopyNanos, blockDrawNanos, blockUploadNanos, blockStageNanos;
         Surface() { super(request()); }
         private static ByteBuffer allocateOverlay(int size) {
             try { return MemoryUtil.memAlloc(size); }
@@ -47,8 +54,15 @@ public final class NativeGpuWorld {
         public long worldUploadNanos() { return worldNanos; }
         public long overlayUploadNanos() { return overlayNanos; }
         public long overlayCopyNanos() { return overlayCopyNanos; }
+        public long blockDrawNanos() { return blockDrawNanos; }
+        public long blockUploadNanos() { return blockUploadNanos; }
+        public long blockStageNanos() { return blockStageNanos; }
+        public int blockTransferBytes() { return blockBytes; }
         public void presentWorld(VisibleWorldData data, Camera2D camera, BufferedImage overlay) {
             this.data = data; this.camera = camera; this.overlay = overlay; render();
+        }
+        @Override public void presentWorld(VisibleWorldData data,Camera2D camera,BufferedImage overlay,BlockOverlayData blocks) {
+            this.blockData=blocks; presentWorld(data,camera,overlay);
         }
         @Override public void initGL() {
             var caps = GL.createCapabilities();
@@ -74,6 +88,15 @@ public final class NativeGpuWorld {
             GlCompatibilityCheck.verifyLegacyProbe(glGetError());
             program = link();
             worldTexture = texture(); overlayTexture = texture(); atlas = texture(); sky = texture(); rock = texture();
+            blockAtlas=texture(); blockVbo=glGenBuffers(); if(blockVbo==0) throw new IllegalStateException("Block VBO allocation failed");
+            BufferedImage blockImage=new BufferedImage(2048,128,BufferedImage.TYPE_INT_ARGB);
+            var blockGraphics=blockImage.createGraphics();
+            try {
+                for(int i=0;i<4;i++) blockGraphics.drawImage(BlockSeams.mask(i),i*96,0,null);
+                var damage=new BlockDamageMasks();
+                for(int i=1;i<=10;i++) blockGraphics.drawImage(damage.mask(i),384+(i-1)*128,0,null);
+            } finally { blockGraphics.dispose(); }
+            blockImage.setRGB(1664,0,0xffffffff); uploadStatic(blockAtlas,blockImage);
             BufferedImage patterns = new BufferedImage(64, 64 * Material.values().length, BufferedImage.TYPE_INT_ARGB);
             for (Material m : Material.values()) for (int y=0;y<64;y++) for (int x=0;x<64;x++)
                 patterns.setRGB(x, Byte.toUnsignedInt(m.id())*64+y, Java2DRenderer.materialPixel(m,x,y));
@@ -144,6 +167,57 @@ public final class NativeGpuWorld {
         }
         private void vec(String name,float x,float y) { glUniform2f(glGetUniformLocation(program,name),x,y); }
         private static void quad() { glBegin(GL_QUADS); glTexCoord2f(0,0);glVertex2f(-1,1); glTexCoord2f(1,0);glVertex2f(1,1); glTexCoord2f(1,1);glVertex2f(1,-1); glTexCoord2f(0,1);glVertex2f(-1,-1); glEnd(); }
+        private void vertex(float x,float y,float u,float v,int color) {
+            blockVertices.putFloat(x).putFloat(y).putFloat(u).putFloat(v);
+            blockVertices.put((byte)(color>>>16)).put((byte)(color>>>8)).put((byte)color).put((byte)(color>>>24));
+        }
+        private void blockQuad(int x,int y,int w,int h,int tx,int tw,int th,int color) {
+            if(w<=0 || h<=0) return;
+            float u0=tx/2048f,u1=(tx+tw)/2048f,v1=th/128f;
+            vertex(x,y,u0,0,color);vertex(x+w,y,u1,0,color);vertex(x+w,y+h,u1,v1,color);vertex(x,y+h,u0,v1,color);
+        }
+        private void drawBlocks(int sw,int sh) {
+            long start=System.nanoTime(); int count=blockData==null?0:blockData.count();
+            int quads=0; int[] entries=count==0?null:blockData.data();
+            for(int i=0;i<count*BlockOverlayData.STRIDE;i+=BlockOverlayData.STRIDE) {
+                int style=entries[i+4], h=entries[i+3], w=entries[i+2];
+                int add=entries[i+5]>0?1:0;
+                if(style>=0) add+=1+1+(h>1?1:0)+(h>2?1+(w>1?1:0):0)+((style>>>2)>0?1:0);
+                quads=Math.addExact(quads,add);
+            }
+            int capacity=Math.multiplyExact(quads,80);
+            if(capacity>0 && (blockVertices==null || blockVertices.capacity()<capacity)) {
+                if(blockVertices!=null) { MemoryUtil.memFree(blockVertices); blockVertices=null; }
+                blockVertices=allocateOverlay(capacity).order(java.nio.ByteOrder.nativeOrder());
+            }
+            blockBytes=0;
+            blockDrawNanos=blockUploadNanos=0;
+            if(count>0) {
+                blockVertices.clear(); int[] a=entries;
+                for(int i=0;i<count*BlockOverlayData.STRIDE;i+=BlockOverlayData.STRIDE) {
+                    int x=a[i],y=a[i+1],w=a[i+2],h=a[i+3],style=a[i+4],alpha=a[i+5];
+                    if(alpha>0) blockQuad(x,y,w,h,1664,1,1,(alpha<<24)|0x00ffbe14);
+                    if(style<0) continue;
+                    blockQuad(x,y,w,h,(style&3)*96,96,96,0xffffffff);
+                    int outline=0x41242b30;
+                    blockQuad(x,y,w,1,1664,1,1,outline);
+                    if(h>1) blockQuad(x,y+h-1,w,1,1664,1,1,outline);
+                    if(h>2) { blockQuad(x,y+1,1,h-2,1664,1,1,outline); if(w>1) blockQuad(x+w-1,y+1,1,h-2,1664,1,1,outline); }
+                    int stage=style>>>2;
+                    if(stage>0) blockQuad(x,y,w,h,384+(stage-1)*128,128,128,0xffffffff);
+                }
+                blockVertices.flip(); blockBytes=blockVertices.remaining();
+                glBindTexture(GL_TEXTURE_2D,blockAtlas); glEnable(GL_TEXTURE_2D); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+                glMatrixMode(GL_PROJECTION); glLoadIdentity(); glOrtho(0,sw,sh,0,-1,1); glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+                glBindBuffer(GL_ARRAY_BUFFER,blockVbo); blockStageNanos=System.nanoTime()-start;
+                long uploadStart=System.nanoTime(); glBufferData(GL_ARRAY_BUFFER,blockVertices,GL_STREAM_DRAW); blockUploadNanos=System.nanoTime()-uploadStart;
+                glEnableClientState(GL_VERTEX_ARRAY); glEnableClientState(GL_TEXTURE_COORD_ARRAY); glEnableClientState(GL_COLOR_ARRAY);
+                glVertexPointer(2,GL_FLOAT,20,0L); glTexCoordPointer(2,GL_FLOAT,20,8L); glColorPointer(4,GL_UNSIGNED_BYTE,20,16L);
+                long drawStart=System.nanoTime(); glDrawArrays(GL_QUADS,0,blockBytes/20); blockDrawNanos=System.nanoTime()-drawStart;
+                glDisableClientState(GL_COLOR_ARRAY); glDisableClientState(GL_TEXTURE_COORD_ARRAY); glDisableClientState(GL_VERTEX_ARRAY); glBindBuffer(GL_ARRAY_BUFFER,0);
+                glMatrixMode(GL_PROJECTION); glLoadIdentity(); glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+            } else blockStageNanos=System.nanoTime()-start;
+        }
         @Override public void paintGL() {
             int w=Math.max(1,data.width()),h=Math.max(1,data.height()), n=w*h;
             long start=System.nanoTime();
@@ -171,7 +245,7 @@ public final class NativeGpuWorld {
             unit(0,worldTexture,"cells"); unit(1,atlas,"patterns"); unit(2,sky,"skytex"); unit(3,rock,"rocktex");
             vec("origin",data.left(),data.top()); vec("extent",data.width(),data.height()); vec("camera",(float)camera.x(),(float)camera.y());
             vec("viewport",sw,sh); vec("framebuffer",getFramebufferWidth(),getFramebufferHeight()); glUniform1f(glGetUniformLocation(program,"zoom"),(float)camera.zoom());
-            quad(); glUseProgram(0); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,overlayTexture); glEnable(GL_TEXTURE_2D);
+            quad(); glUseProgram(0); glActiveTexture(GL_TEXTURE0); drawBlocks(sw,sh); glBindTexture(GL_TEXTURE_2D,overlayTexture); glEnable(GL_TEXTURE_2D);
             glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA); glColor4f(1,1,1,1); quad(); glDisable(GL_BLEND); glDisable(GL_TEXTURE_2D);
             check(); swapBuffers();
         }
@@ -179,6 +253,8 @@ public final class NativeGpuWorld {
         @Override protected void disposeGL() {
             if(worldBytes!=null) { MemoryUtil.memFree(worldBytes);worldBytes=null; }
             overlayStaging.close();
+            if(blockVertices!=null) { MemoryUtil.memFree(blockVertices);blockVertices=null; }
+            blockData=null; blockVbo=blockAtlas=blockBytes=0;
             ww=wh=ow=oh=0; GL.setCapabilities(null);
         }
     }

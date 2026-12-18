@@ -127,6 +127,13 @@ public final class FixedBlockWorld {
         return e.reason==Reason.GRANULAR_NO_SPACE?"GRANULAR":e.supportDistance>0?"HORIZONTAL":"STRUCTURAL_OR_SOLID";
     }
     public List<Block> blocks() { return byCell.values().stream().sorted(Comparator.comparingLong(e->e.id)).map(Entry::snapshot).toList(); }
+    /** Read-only owner-thread iteration. Order is unspecified; presentation must order by stable ID. */
+    @FunctionalInterface public interface RenderBlockConsumer {
+        void accept(long id, int x, int y, Material material, OreComposition ores);
+    }
+    public void forEachRenderBlock(RenderBlockConsumer consumer) {
+        for (var entry : byCell.values()) consumer.accept(entry.id,entry.x,entry.y,entry.material,entry.ores);
+    }
     public SavedState saveState() {
         return new SavedState(nextId,byCell.values().stream().sorted(Comparator.comparingLong(e->e.id))
                 .map(e->new SavedBlock(e.id,e.x,e.y,e.state,e.unsupportedTicks,e.pinned,e.material,e.ores)).toList());
