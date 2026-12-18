@@ -25,6 +25,10 @@ public final class LightingFrame {
     }
     public void prepare(boolean enabled, boolean shadowsEnabled, boolean sandbox, World world, GeologyProfile profile, PlayerSnapshot player,
                         Camera2D camera, int viewportWidth, int viewportHeight) {
+        prepare(enabled,shadowsEnabled,sandbox,world,profile,player,camera,viewportWidth,viewportHeight,4);
+    }
+    public void prepare(boolean enabled, boolean shadowsEnabled, boolean sandbox, World world, GeologyProfile profile, PlayerSnapshot player,
+                        Camera2D camera, int viewportWidth, int viewportHeight, int blockSize) {
         if (profile != null && (profile.width() != world.width() || profile.height() != world.height()))
             throw new IllegalArgumentException("Profile/world dimensions mismatch");
         if (world.height() > 0xffffff) throw new IllegalArgumentException("Lighting world height exceeds 24-bit surface encoding");
@@ -37,7 +41,7 @@ public final class LightingFrame {
         left = rect.left(); width = rect.right() - left;
         hasProfile = enabled && width > 0 && rect.bottom() > rect.top();
         if (hasProfile) {
-            diffuse.prepare(world, rect.left(), rect.top(), rect.right(), rect.bottom());
+            diffuse.prepare(world, rect.left(), rect.top(), rect.right(), rect.bottom(),blockSize);
             columns=diffuse.pixels(); left=diffuse.left(); width=diffuse.width();
         }
     }

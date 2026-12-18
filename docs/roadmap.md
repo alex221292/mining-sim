@@ -58,7 +58,7 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 
 ## GPU Rendering & Visual Effects — after M7.8, before M8
 
-**Native sky-light acceptance correction:** both the initial direct-sky implementation and correction `451bbb3` were rejected visually; the latter recalculated on camera movement and showed unfinished areas. A further bounded cache and preparation fix is implemented and headless-tested; repeat user acceptance, visual quality and performance remain pending. [Contract and limitations](native-gpu-lighting.md).
+**Native sky-light acceptance correction:** both the initial direct-sky implementation and correction `451bbb3` were rejected visually. The user reported that the cache fix looks good and no longer recalculates on camera movement, with minor sky flicker at whole-map zoom; no controlled performance results were reported. The subsequently approved surface-material readability adjustment is implemented and headless-tested; its visual acceptance remains pending. [Contract and limitations](native-gpu-lighting.md).
 
 **Experimental Native local-light shadows:** accepted by the user after the proposed abbreviated manual checks passed. The user liked the pixelated shadows and noticed no performance drop; no controlled comparison or full original case breakdown was reported. Cell-resolution bounded visual occlusion, H comparison toggle, no gameplay visibility or changes to CPU backends. [Rules and limitations](native-gpu-lighting.md).
 

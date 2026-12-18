@@ -211,7 +211,7 @@ public final class Main {
                     long start = System.nanoTime();
                     visibleWorld.prepare(world, fixed == null ? null : fixed.geologyProfile(), camera, getWidth(), getHeight());
                     var player = fixed == null ? null : fixed.player();
-                    lightingFrame.prepare(nativeLighting, nativeShadows, !playerMode(), world, fixed == null ? null : fixed.geologyProfile(), player, camera, getWidth(), getHeight());
+                    lightingFrame.prepare(nativeLighting, nativeShadows, !playerMode(), world, fixed == null ? null : fixed.geologyProfile(), player, camera, getWidth(), getHeight(), fixed==null ? rockBlockSizeCells : fixed.blocks().rockBlockSizeCells());
                     worldPrepareNanos = System.nanoTime() - start;
                     var overlay = composeNativeOverlay();
                     start = System.nanoTime();

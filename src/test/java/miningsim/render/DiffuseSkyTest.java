@@ -160,4 +160,38 @@ class DiffuseSkyTest {
         for(int frame=0;frame<12;frame++) sky.prepare(w,0,0,1024,240);
         assertEquals(sky.tileCount(),sky.ready()); assertEquals(255,light(sky,5,5));
     }
+    @Test void surfaceReadabilityMatchesBlockSizeAndNeverBecomesPropagation() {
+        var w=new World(32,24);
+        for(int y=5;y<13;y++) for(int x=0;x<32;x++) w.set(x,y,Material.STONE);
+        var sky=new DiffuseSky();
+        for(int i=0;i<30;i++) sky.prepare(w,0,0,32,24,4);
+        assertEquals(255,light(sky,16,5));
+        assertEquals(212,light(sky,16,6));
+        assertEquals(170,light(sky,16,7));
+        assertEquals(127,light(sky,16,8));
+        assertEquals(0,light(sky,16,9));
+        sky.prepare(w,0,0,32,24,8);
+        assertEquals(0,sky.calculations());
+        assertEquals(127,light(sky,16,12)); assertEquals(0,light(sky,16,13));
+        for(int y=5;y<13;y++) w.set(16,y,Material.SAND);
+        for(int i=0;i<30;i++) sky.prepare(w,0,0,32,24,8);
+        assertEquals(127,light(sky,16,8)); assertEquals(0,light(sky,16,9));
+        for(int y=9;y<13;y++) w.set(16,y,Material.AIR);
+        for(int i=0;i<30;i++) sky.prepare(w,0,0,32,24,8);
+        int airLight=light(sky,16,9);
+        sky.prepare(w,0,0,32,24,4);
+        assertEquals(airLight,light(sky,16,9));
+    }
+    @Test void allGranularMaterialsReceiveTheSameFourCellTreatment() {
+        for(var material:Material.values()) {
+            if(material.category()!=Material.Category.GRANULAR) continue;
+            var w=new World(8,16);
+            for(int y=4;y<12;y++) for(int x=0;x<8;x++) w.set(x,y,material);
+            var sky=new DiffuseSky();
+            for(int i=0;i<10;i++) sky.prepare(w,0,0,8,16,8);
+            assertEquals(255,light(sky,4,4),material.name());
+            assertEquals(127,light(sky,4,7),material.name());
+            assertEquals(0,light(sky,4,8),material.name());
+        }
+    }
 }

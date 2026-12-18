@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.ArrayDeque;
+import miningsim.world.Material;
 import miningsim.world.World;
 
 /** World-aligned bounded visual light tiles. Only complete, revision-checked tiles are published. */
@@ -32,7 +33,11 @@ public final class DiffuseSky {
     private static long key(int x, int y) { return ((long)y << 32) | (x & 0xffffffffL); }
 
     public void prepare(World world, int left, int top, int right, int bottom) {
+        prepare(world,left,top,right,bottom,4);
+    }
+    public void prepare(World world, int left, int top, int right, int bottom, int blockSize) {
         long start = System.nanoTime();
+        if (blockSize!=4 && blockSize!=8) throw new IllegalArgumentException("Invalid block size");
         if (!world.columnRevisionsAvailable()) throw new IllegalStateException("Sky column tracking unavailable");
         if (left < 0 || top < 0 || right < left || bottom < top || right > world.width() || bottom > world.height())
             throw new IllegalArgumentException("Invalid light rectangle");
@@ -91,6 +96,25 @@ public final class DiffuseSky {
                 int i=((wy-this.top)*width+wx-this.left)*2;
                 pixels[i]=tile.ready ? tile.light[(wy%TILE)*TILE+wx%TILE] : 0;
                 pixels[i+1]=(byte)(tile.ready?255:0);
+            }
+        }
+        // Presentation only: do not feed surface readability back into propagation.
+        for (int x=this.left;x<r;x++) {
+            if (!columns.ready(x)) continue;
+            int first=columns.firstOpaque(x);
+            if (first>=world.height() || first>=b || (long)first+blockSize<=this.top) continue;
+            Material surface=world.get(x,first);
+            boolean rock=surface.isFixedRock(), granular=surface.category()==Material.Category.GRANULAR;
+            int depth=rock?blockSize:granular?4:0;
+            for (int d=0;d<depth && first+d<world.height();d++) {
+                Material current=world.get(x,first+d);
+                if (rock?!current.isFixedRock():current.category()!=Material.Category.GRANULAR) break;
+                int y=first+d;
+                if (y<this.top || y>=b) continue;
+                int i=((y-this.top)*width+x-this.left)*2;
+                if (pixels[i+1]==0) continue;
+                int floor=255*(2*(depth-1)-d)/(2*(depth-1));
+                if (Byte.toUnsignedInt(pixels[i])<floor) pixels[i]=(byte)floor;
             }
         }
         nanos=System.nanoTime()-start;

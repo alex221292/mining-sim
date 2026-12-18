@@ -1,6 +1,16 @@
 # Native GPU World: experimental sky and local lighting
 
-## Camera/cache correction — implemented, user acceptance pending
+## Surface-material readability — implemented, repeat acceptance pending
+
+The user reported that the camera/cache correction looks good and does not recalculate on camera movement; almost no flicker remains, except some sky flicker at extreme zoom with the whole map visible. No controlled performance measurements or full case breakdown were provided. The user subsequently approved a gameplay-oriented surface readability adjustment.
+
+For each current-cell column, if the first sky-facing opaque material is fixed rock, its contiguous surface layer receives a visual brightness floor through up to the current block size (4 or 8 cells). If it is granular (SAND, GRAVEL, SOIL or rock GRIT), the corresponding contiguous layer is up to four cells. The floor is 100% in the first cell, linearly falling to 50% in the last; existing brighter light wins. It stops at a different material form or AIR/WATER/WOOD. BEDROCK gets no additional floor. It uses actual cells and the first obstacle, not geology; it is not applied to unknown tiles. A column with a granular roof does not grant the rock underneath a second surface layer. The result is a gameplay presentation approximation, not physical transmission.
+
+This floor is applied only when packaging the existing ready light pixels, **after** propagation; it is not a light source and does not illuminate a cave behind the material. The existing GPU interpolation can blend at a cell edge, but the floor is not fed back into neighboring cells. Local shadows, SANDBOX floor, L/H, F9/debug exceptions, Java2D and GPU Bridge are unchanged. The actual current fixed-block size is supplied each frame; changing size changes presentation without invalidating the propagation cache. The pass reads at most nine cells per visible column for an 8-cell layer, reuses existing buffers, and does not modify the world. Its performance impact is not measured.
+
+Focused `DiffuseSkyTest`, `SkyLightColumnsTest`, `ExperimentalLightingTest`, `NativeGpuWorldTest`, `ShadowMaskTest`, `GpuBridgeTest`, `GpuBlockPreparationTest`, `PlayerPresentationTest`, `GlCompatibilityCheckTest` and `compileGpuBridgeJava` passed, followed by `gradlew.bat test build compileGpuBridgeJava` with process-local JDK 25. No GUI or GPU benchmark was launched. Headless checks do not prove real GL output, readability, flicker or performance. The user should inspect surface rock and granular layers, 4×4 and 8×8 block depth, closed caves, excavation and camera motion, including the reported sky flicker at whole-map zoom. Visual acceptance of this adjustment is pending.
+
+## Camera/cache correction — user-reported visual improvement
 
 The user rejected commit `451bbb3`: light visibly recalculated when moving the camera and large rectangular areas remained unfinished. Screenshots show 260/1300 and 949/1300 tiles ready in different views; these are observations, not controlled timing measurements. Its immediate eviction of offscreen tiles and one-tile-per-frame limit caused unnecessary delays. Whole-column invalidation also discarded results when material moved far outside a tile's influence.
 
