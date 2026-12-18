@@ -58,7 +58,7 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 
 ## GPU Rendering & Visual Effects — after M7.8, before M8
 
-**Native direct sky light:** implemented; headless verification passed, user visual and performance acceptance pending. Current-cell vertical sky light, bounded incremental column preparation with conservative darkness while unknown, existing local light and shadows; no gameplay visibility or sideways spread. [Contract and limitations](native-gpu-lighting.md).
+**Native sky-light acceptance correction:** the initial direct-sky implementation was not visually accepted. The correction adds bounded obstacle-aware lateral propagation and a SANDBOX editing floor; PLAYER retains complete darkness without sources. Headless verification and repeat user acceptance are recorded in [the contract](native-gpu-lighting.md); visual quality and performance remain unaccepted.
 
 **Experimental Native local-light shadows:** accepted by the user after the proposed abbreviated manual checks passed. The user liked the pixelated shadows and noticed no performance drop; no controlled comparison or full original case breakdown was reported. Cell-resolution bounded visual occlusion, H comparison toggle, no gameplay visibility or changes to CPU backends. [Rules and limitations](native-gpu-lighting.md).
 

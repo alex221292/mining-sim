@@ -7,6 +7,7 @@ public final class ExperimentalLighting {
     public static final double RADIUS = 48.0;
     public static final double INTENSITY = 0.65;
     public static final double RED = 1.0, GREEN = 0.92, BLUE = 0.80;
+    public static final double SANDBOX_FLOOR = 0.15;
 
     private ExperimentalLighting() { }
 
@@ -32,11 +33,11 @@ public final class ExperimentalLighting {
         return source.intensity() * t * t * (3 - 2 * t);
     }
 
-    /** Reference composition for a single color channel; unknown sky is conservative darkness. */
-    public static double channel(boolean skyReady, int firstOpaque, int cellY, double local, double color) {
-        if (!Double.isFinite(local) || !Double.isFinite(color) || local < 0 || color < 0)
-            throw new IllegalArgumentException("Invalid light contribution");
-        return Math.min(1, (skyReady && cellY <= firstOpaque ? 1 : 0) + local * color);
+    /** Reference composition for a single color channel; unknown sky is supplied as zero. */
+    public static double channel(double sky, double local, double color, boolean sandbox) {
+        if (!Double.isFinite(sky) || !Double.isFinite(local) || !Double.isFinite(color)
+                || sky < 0 || local < 0 || color < 0) throw new IllegalArgumentException("Invalid light contribution");
+        return Math.min(1, sky + (sandbox ? SANDBOX_FLOOR : 0) + local * color);
     }
 
 }

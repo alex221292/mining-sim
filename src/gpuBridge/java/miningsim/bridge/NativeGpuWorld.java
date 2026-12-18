@@ -43,7 +43,7 @@ public final class NativeGpuWorld {
         private BufferedImage overlay;
         private ByteBuffer worldBytes;
         private final OverlayStaging overlayStaging = new OverlayStaging(Surface::allocateOverlay, MemoryUtil::memFree);
-        private int worldTexture, overlayTexture, atlas, sky, rock, program, layerProgram, profileTexture, profileWidth;
+        private int worldTexture, overlayTexture, atlas, sky, rock, program, layerProgram, profileTexture, profileWidth, profileHeight;
         private int shadowTexture, shadowWidth, shadowHeight;
         private ByteBuffer shadowBytes;
         private ByteBuffer profileBytes;
@@ -160,7 +160,8 @@ public final class NativeGpuWorld {
                 uniform vec2 shadowOrigin, shadowExtent;
                 uniform float shadowsEnabled;
                 uniform vec2 camera, viewport, framebuffer, worldSize;
-                uniform float zoom, lightingEnabled, profileEnabled, profileLeft, profileWidth;
+                uniform float zoom, lightingEnabled, profileEnabled, sandboxFloor;
+                uniform vec2 profileOrigin, profileExtent;
                 uniform vec4 lightSource;
                 uniform vec3 lightColor;
                 vec3 lighting() {
@@ -169,11 +170,23 @@ public final class NativeGpuWorld {
                     vec2 p=camera+screen/zoom;
                     if (p.x<0.0 || p.y<0.0 || p.x>=worldSize.x || p.y>=worldSize.y) return vec3(1.0);
                     float ambient=0.0;
-                    if (profileEnabled>0.5 && floor(p.x)>=profileLeft && floor(p.x)<profileLeft+profileWidth) {
-                        vec4 sampleColumn=texture2D(lightProfile,vec2((floor(p.x)-profileLeft+0.5)/profileWidth,0.5));
-                        vec3 b=floor(sampleColumn.rgb*255.0+0.5);
-                        float surface=b.r*65536.0+b.g*256.0+b.b;
-                        if (sampleColumn.a>0.5 && floor(p.y)<=surface) ambient=1.0;
+                    if (profileEnabled>0.5) {
+                        vec2 base=floor(p-vec2(0.5)), f=fract(p-vec2(0.5));
+                        vec2 raw=base-profileOrigin;
+                        vec2 q=clamp(raw,vec2(0.0),profileExtent-vec2(1.0));
+                        vec2 qx=clamp(raw+vec2(1.0,0.0),vec2(0.0),profileExtent-vec2(1.0));
+                        vec2 qy=clamp(raw+vec2(0.0,1.0),vec2(0.0),profileExtent-vec2(1.0));
+                        vec2 qxy=clamp(raw+vec2(1.0),vec2(0.0),profileExtent-vec2(1.0));
+                        vec4 a=texture2D(lightProfile,(q+0.5)/profileExtent);
+                        vec4 b=texture2D(lightProfile,(qx+0.5)/profileExtent);
+                        vec4 c=texture2D(lightProfile,(qy+0.5)/profileExtent);
+                        vec4 d=texture2D(lightProfile,(qxy+0.5)/profileExtent);
+                        if (a.a>0.5 && b.a>0.5 && c.a>0.5 && d.a>0.5)
+                            ambient=mix(mix(a.r,b.r,f.x),mix(c.r,d.r,f.x),f.y);
+                        else {
+                            vec2 nearest=clamp(floor(p)-profileOrigin,vec2(0.0),profileExtent-vec2(1.0));
+                            ambient=texture2D(lightProfile,(nearest+0.5)/profileExtent).r;
+                        }
                     }
                     float t=clamp(1.0-distance(p,lightSource.xy)/max(lightSource.z,0.0001),0.0,1.0);
                     float local=lightSource.w*t*t*(3.0-2.0*t);
@@ -183,7 +196,7 @@ public final class NativeGpuWorld {
                             local*=texture2D(shadowMask,(q+0.5)/shadowExtent).r;
                         else local=0.0;
                     }
-                    return min(vec3(1.0),vec3(ambient)+local*lightColor);
+                    return min(vec3(1.0),vec3(ambient+sandboxFloor)+local*lightColor);
                 }
                 """;
         private static int linkWorld() {
@@ -241,8 +254,10 @@ public final class NativeGpuWorld {
             glUniform1f(glGetUniformLocation(p,"zoom"),(float)camera.zoom());
             glUniform1f(glGetUniformLocation(p,"lightingEnabled"),lighting!=null && lighting.enabled()?1:0);
             glUniform1f(glGetUniformLocation(p,"profileEnabled"),lighting!=null && lighting.hasProfile()?1:0);
-            glUniform1f(glGetUniformLocation(p,"profileLeft"),lighting==null?0:lighting.left());
-            glUniform1f(glGetUniformLocation(p,"profileWidth"),lighting==null?1:Math.max(1,lighting.width()));
+            var skyData=lighting==null?null:lighting.diffuse();
+            glUniform2f(glGetUniformLocation(p,"profileOrigin"),skyData==null?0:skyData.left(),skyData==null?0:skyData.top());
+            glUniform2f(glGetUniformLocation(p,"profileExtent"),skyData==null?1:Math.max(1,skyData.width()),skyData==null?1:Math.max(1,skyData.height()));
+            glUniform1f(glGetUniformLocation(p,"sandboxFloor"),lighting!=null && lighting.sandbox()?(float)ExperimentalLighting.SANDBOX_FLOOR:0f);
             glUniform2f(glGetUniformLocation(p,"worldSize"),lighting==null?0:lighting.worldWidth(),lighting==null?0:lighting.worldHeight());
             var source=lighting==null?null:lighting.source();
             glUniform4f(glGetUniformLocation(p,"lightSource"),source==null?0:(float)source.x(),source==null?0:(float)source.y(),source==null?1:(float)source.radius(),source==null?0:(float)source.intensity());
@@ -330,18 +345,18 @@ public final class NativeGpuWorld {
                 glTexSubImage2D(GL_TEXTURE_2D,0,0,0,shadow.width(),shadow.height(),GL_LUMINANCE,GL_UNSIGNED_BYTE,shadowBytes);
             }
             if(lighting!=null && lighting.hasProfile()) {
-                int bytes=Math.multiplyExact(lighting.width(),4);
+                int bytes=Math.multiplyExact(Math.multiplyExact(lighting.diffuse().width(),lighting.diffuse().height()),2);
                 if(profileBytes==null || profileBytes.capacity()<bytes) {
                     if(profileBytes!=null) { MemoryUtil.memFree(profileBytes); profileBytes=null; }
                     profileBytes=allocateOverlay(bytes);
                 }
                 profileBytes.clear(); profileBytes.put(lighting.columns(),0,bytes).flip();
                 glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D,profileTexture); glPixelStorei(GL_UNPACK_ALIGNMENT,1);
-                if(profileWidth!=lighting.width()) {
-                    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,lighting.width(),1,0,GL_RGBA,GL_UNSIGNED_BYTE,(ByteBuffer)null);
-                    profileWidth=lighting.width();
+                if(profileWidth!=lighting.diffuse().width() || profileHeight!=lighting.diffuse().height()) {
+                    glTexImage2D(GL_TEXTURE_2D,0,GL_LUMINANCE_ALPHA,lighting.diffuse().width(),lighting.diffuse().height(),0,GL_LUMINANCE_ALPHA,GL_UNSIGNED_BYTE,(ByteBuffer)null);
+                    profileWidth=lighting.diffuse().width(); profileHeight=lighting.diffuse().height();
                 }
-                glTexSubImage2D(GL_TEXTURE_2D,0,0,0,lighting.width(),1,GL_RGBA,GL_UNSIGNED_BYTE,profileBytes);
+                glTexSubImage2D(GL_TEXTURE_2D,0,0,0,profileWidth,profileHeight,GL_LUMINANCE_ALPHA,GL_UNSIGNED_BYTE,profileBytes);
             }
             if(worldBytes==null || worldBytes.capacity()<n) { if(worldBytes!=null) { MemoryUtil.memFree(worldBytes); worldBytes=null; } worldBytes=MemoryUtil.memAlloc(n); }
             worldBytes.clear(); if(data.size()>0) worldBytes.put(data.cells(),0,data.size()); else worldBytes.put((byte)0); worldBytes.flip();
@@ -384,7 +399,7 @@ public final class NativeGpuWorld {
             shadowTexture=shadowWidth=shadowHeight=0;
             if(profileTexture!=0) glDeleteTextures(profileTexture);
             if(layerProgram!=0) glDeleteProgram(layerProgram);
-            profileTexture=profileWidth=layerProgram=0; lighting=null;
+            profileTexture=profileWidth=profileHeight=layerProgram=0; lighting=null;
             overlayStaging.close();
             if(blockVertices!=null) { MemoryUtil.memFree(blockVertices);blockVertices=null; }
             if(standingTexture!=0) glDeleteTextures(standingTexture);

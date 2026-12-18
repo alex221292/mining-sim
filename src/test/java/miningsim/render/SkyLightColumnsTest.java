@@ -53,13 +53,13 @@ class SkyLightColumnsTest {
         assertThrows(IllegalStateException.class,()->new SkyLightColumns().prepare(wide,0,1));
     }
     @Test void compositionKeepsSkyAndLocalIndependentAndHidesF9() {
-        assertEquals(1,ExperimentalLighting.channel(true,10,10,0,1));
-        assertEquals(0,ExperimentalLighting.channel(true,10,11,0,1));
-        assertEquals(0,ExperimentalLighting.channel(false,10,0,0,1));
-        assertEquals(.3,ExperimentalLighting.channel(false,10,0,.5,.6),1e-12);
-        assertEquals(1,ExperimentalLighting.channel(true,10,0,.5,.6));
+        // Sky is now a propagated intensity rather than a binary first-obstacle test.
+        assertEquals(1,ExperimentalLighting.channel(1,0,1,false));
+        assertEquals(0,ExperimentalLighting.channel(0,0,1,false));
+        assertEquals(.3,ExperimentalLighting.channel(0,.5,.6,false),1e-12);
+        assertEquals(1,ExperimentalLighting.channel(1,.5,.6,false));
         // Every lit GPU layer, including F9, is multiplied by the same channel.
-        assertEquals(0,255*ExperimentalLighting.channel(true,10,11,0,1));
+        assertEquals(0,255*ExperimentalLighting.channel(0,0,1,false));
     }
     @Test void cellularMotionAndWorldLoadRefreshColumns() throws Exception {
         var w=new World(4,8); w.set(1,1,Material.SAND);

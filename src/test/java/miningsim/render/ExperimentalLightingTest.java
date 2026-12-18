@@ -16,17 +16,18 @@ class ExperimentalLightingTest {
         var frame=new LightingFrame(); var camera=new Camera2D();
         camera.restore(new Camera2D.View(50,10,2));
         frame.prepare(true,world,profile,PlayerSnapshot.standing(60,40),camera,20,20);
-        assertEquals(10,frame.width()); assertEquals(50,frame.left());
-        assertEquals(40,frame.columns().length); assertEquals(199,Byte.toUnsignedInt(frame.columns()[2]));
-        assertEquals(199,Byte.toUnsignedInt(frame.columns()[6]));
+        assertEquals(12,frame.width()); assertEquals(49,frame.left());
+        assertTrue(frame.columns().length>=12*12*2);
+        assertEquals(199,frame.sky().firstOpaque(50));
+        assertEquals(199,frame.sky().firstOpaque(51));
         assertEquals(60,frame.source().x()); assertEquals(31,frame.source().y());
         world.set(50,50,miningsim.world.Material.WOOD);
         frame.prepare(true,world,profile,null,camera,20,20);
-        assertEquals(199,Byte.toUnsignedInt(frame.columns()[2])); assertNull(frame.source());
+        assertEquals(199,frame.sky().firstOpaque(50)); assertNull(frame.source());
         frame.prepare(true,world,null,null,camera,20,20); assertTrue(frame.hasProfile());
         java.util.Arrays.fill(surface,77); java.util.Arrays.fill(stone,77);
         frame.prepare(true,world,new GeologyProfile(200,surface,stone),null,camera,20,20);
-        assertEquals(199,Byte.toUnsignedInt(frame.columns()[2]));
+        assertEquals(199,frame.sky().firstOpaque(50));
         camera.restore(new Camera2D.View(-100,0,2)); frame.prepare(true,world,profile,null,camera,20,20);
         assertFalse(frame.hasProfile()); assertEquals(0,frame.width());
     }

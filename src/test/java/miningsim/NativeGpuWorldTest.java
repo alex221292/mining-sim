@@ -99,9 +99,10 @@ class NativeGpuWorldTest {
             var fake=new Fake(); ui.installBridge(() -> fake);
             ui.camera().restore(new Camera2D.View(20,0,2)); ui.presentBridge();
             assertTrue(fake.lighting.enabled()); assertTrue(fake.lighting.hasProfile());
+            assertTrue(fake.lighting.sandbox());
             assertEquals(player.x(),fake.lighting.source().x());
             assertEquals(player.y()-player.height()/2,fake.lighting.source().y());
-            assertEquals(20,fake.lighting.left());
+            assertEquals(19,fake.lighting.left());
             assertEquals(0,Byte.toUnsignedInt(fake.lighting.columns()[3])); // incomplete, not the geology profile
             assertTrue(fake.lighting.shadows().size()>0);
             var shadowKey=new java.awt.event.KeyEvent(ui,java.awt.event.KeyEvent.KEY_PRESSED,0,0,java.awt.event.KeyEvent.VK_H,java.awt.event.KeyEvent.CHAR_UNDEFINED);
@@ -111,10 +112,16 @@ class NativeGpuWorldTest {
             assertEquals(player,s.player()); assertArrayEquals(saved,assertDoesNotThrow(() -> save(s)));
             for(var listener:ui.getKeyListeners()) { listener.keyReleased(shadowRelease); listener.keyPressed(shadowKey); }
             ui.presentBridge(); assertTrue(fake.lighting.shadows().size()>0);
+            long worldRevision=world.mutationRevision(), ticks=s.cellularTicks();
+            assertTrue(s.setGameMode(FixedBlockSession.GameMode.PLAYER)); ui.presentBridge();
+            assertFalse(fake.lighting.sandbox()); assertEquals(worldRevision,world.mutationRevision());
+            assertEquals(ticks,s.cellularTicks()); assertEquals(player,s.player());
+            assertTrue(s.setGameMode(FixedBlockSession.GameMode.SANDBOX)); ui.presentBridge();
+            assertTrue(fake.lighting.sandbox()); assertEquals(worldRevision,world.mutationRevision());
             var source=fake.lighting.source(); var buffer=fake.lighting.columns();
             ui.camera().pan(10,5); ui.camera().zoomAt(4,100,100); ui.setSize(200,150); ui.presentBridge();
             assertEquals(source,fake.lighting.source()); assertSame(buffer,fake.lighting.columns());
-            assertEquals((int)Math.floor(ui.camera().x()),fake.lighting.left());
+            assertEquals((int)Math.floor(ui.camera().x())-1,fake.lighting.left());
             var key=new java.awt.event.KeyEvent(ui,java.awt.event.KeyEvent.KEY_PRESSED,0,0,java.awt.event.KeyEvent.VK_L,java.awt.event.KeyEvent.CHAR_UNDEFINED);
             for(var listener:ui.getKeyListeners()) listener.keyPressed(key);
             ui.presentBridge(); assertFalse(fake.lighting.enabled()); assertNull(fake.lighting.source());
@@ -130,6 +137,19 @@ class NativeGpuWorldTest {
     }
     private static byte[] save(FixedBlockSession s) throws java.io.IOException {
         var out=new java.io.ByteArrayOutputStream(); miningsim.persistence.FixedSessionIO.write(s,out); return out.toByteArray();
+    }
+    @Test void skyBudgetFallbackKeepsWorldAndSession() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var ui=new Main.Sandbox(false,4); ui.setSize(600,600);
+            var w=new World(1024,1025,World.Mode.BEDROCK_ENABLED);
+            var session=new FixedBlockSession(w,1,4);
+            ui.installLoaded(new miningsim.persistence.FixedSessionIO.Loaded(w,session));
+            ui.camera().restore(new Camera2D.View(0,0,.5));
+            ui.bridgeFailureNotice(failure -> {}); ui.installBridge(Fake::new);
+            ui.presentBridge();
+            assertFalse(ui.bridgeActive()); assertSame(session,ui.fixedSession());
+            assertEquals(0,session.cellularTicks()); assertEquals(0,w.mutationRevision());
+        });
     }
     @Test void overlayAndFallbackKeepCurrentSession() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
