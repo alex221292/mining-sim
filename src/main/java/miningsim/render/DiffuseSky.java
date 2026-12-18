@@ -104,16 +104,16 @@ public final class DiffuseSky {
             int first=columns.firstOpaque(x);
             if (first>=world.height() || first>=b || (long)first+blockSize<=this.top) continue;
             Material surface=world.get(x,first);
-            boolean rock=surface.isFixedRock(), granular=surface.category()==Material.Category.GRANULAR;
-            int depth=rock?blockSize:granular?4:0;
+            int depth=SurfaceReadability.depth(surface,blockSize);
+            if (depth==1) continue;
             for (int d=0;d<depth && first+d<world.height();d++) {
                 Material current=world.get(x,first+d);
-                if (rock?!current.isFixedRock():current.category()!=Material.Category.GRANULAR) break;
+                if (!SurfaceReadability.sameForm(surface,current)) break;
                 int y=first+d;
                 if (y<this.top || y>=b) continue;
                 int i=((y-this.top)*width+x-this.left)*2;
                 if (pixels[i+1]==0) continue;
-                int floor=255*(2*(depth-1)-d)/(2*(depth-1));
+                int floor=SurfaceReadability.intensity(d,depth);
                 if (Byte.toUnsignedInt(pixels[i])<floor) pixels[i]=(byte)floor;
             }
         }

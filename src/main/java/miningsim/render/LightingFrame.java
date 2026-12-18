@@ -36,7 +36,7 @@ public final class LightingFrame {
         this.sandbox = sandbox;
         worldWidth = world.width(); worldHeight = world.height();
         source = enabled ? ExperimentalLighting.playerSource(player) : null;
-        shadows.prepare(world, shadowsEnabled ? source : null);
+        shadows.prepare(world, shadowsEnabled ? source : null,blockSize);
         var rect = camera.visibleCells(viewportWidth, viewportHeight, world.width(), world.height());
         left = rect.left(); width = rect.right() - left;
         hasProfile = enabled && width > 0 && rect.bottom() > rect.top();

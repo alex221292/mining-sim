@@ -64,4 +64,59 @@ class ShadowMaskTest {
         frame.prepare(true,false,replacement,null,player,camera,5,5); assertEquals(0,frame.shadows().size());
         frame.prepare(true,true,replacement,null,null,camera,5,5); assertNull(frame.source()); assertEquals(0,frame.shadows().size());
     }
+    @Test void playerLightHighlightsRockByBlockSizeWithoutLightingAirBehindIt() {
+        var w=new World(120,121,World.Mode.BEDROCK_ENABLED); var m=new ShadowMask();
+        for(int x=52;x<60;x++) w.set(x,50,Material.GRANITE);
+        m.prepare(w,source(50.5,50.5),4);
+        assertEquals(255,at(m,52,50)); assertEquals(212,at(m,53,50));
+        assertEquals(170,at(m,54,50)); assertEquals(127,at(m,55,50));
+        assertEquals(0,at(m,56,50)); assertEquals(0,at(m,60,50));
+        m.prepare(w,source(50.5,50.5),8);
+        assertEquals(127,at(m,59,50)); assertEquals(0,at(m,60,50));
+        w.set(54,50,Material.AIR); m.prepare(w,source(50.5,50.5),8);
+        assertEquals(0,at(m,54,50)); assertEquals(0,at(m,55,50));
+        w.set(52,50,Material.AIR); w.set(53,50,Material.AIR);
+        m.prepare(w,source(50.5,50.5),8); assertEquals(255,at(m,54,50));
+    }
+    @Test void granularMaterialsUseFourCellsAndDifferentFormsStopTheLight() {
+        for (var material:Material.values()) {
+            if (material.category()!=Material.Category.GRANULAR) continue;
+            var w=new World(24,24); var m=new ShadowMask();
+            for(int y=8;y<14;y++) w.set(10,y,material);
+            m.prepare(w,source(10.5,6.5),8);
+            assertEquals(255,at(m,10,8),material.name());
+            assertEquals(127,at(m,10,11),material.name());
+            assertEquals(0,at(m,10,12),material.name());
+            assertEquals(0,at(m,10,14),material.name());
+            w.set(10,9,Material.STONE); m.prepare(w,source(10.5,6.5),8);
+            assertEquals(0,at(m,10,9),material.name());
+        }
+    }
+    @Test void framePassesBlockSizeAndKeepsToggleAndWorldState() {
+        var w=new World(120,121,World.Mode.BEDROCK_ENABLED); var camera=new Camera2D();
+        for(int x=52;x<60;x++) w.set(x,50,Material.STONE);
+        var player=PlayerSnapshot.standing(50.5,59.5); var frame=new LightingFrame();
+        long revision=w.mutationRevision();
+        frame.prepare(true,true,false,w,null,player,camera,30,30,8);
+        assertEquals(127,at(frame.shadows(),59,50));
+        frame.prepare(true,true,false,w,null,player,camera,30,30,4);
+        assertEquals(0,at(frame.shadows(),59,50));
+        frame.prepare(true,false,false,w,null,player,camera,30,30,8);
+        assertEquals(0,frame.shadows().size());
+        frame.prepare(false,true,false,w,null,player,camera,30,30,8);
+        assertNull(frame.source()); assertEquals(0,frame.shadows().size());
+        assertEquals(revision,w.mutationRevision());
+    }
+    @Test void surfaceDepthWorksOnWallsFloorAndCeiling() {
+        int[][] directions={{1,0},{-1,0},{0,1},{0,-1}};
+        for(var direction:directions) {
+            var w=new World(80,80); var mask=new ShadowMask();
+            int dx=direction[0],dy=direction[1];
+            for(int i=1;i<=8;i++) w.set(40+dx*i,40+dy*i,Material.MARBLE);
+            mask.prepare(w,source(40.5,40.5),8);
+            assertEquals(255,at(mask,40+dx,40+dy));
+            assertEquals(127,at(mask,40+8*dx,40+8*dy));
+            assertEquals(0,at(mask,40+9*dx,40+9*dy));
+        }
+    }
 }
