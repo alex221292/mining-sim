@@ -58,6 +58,8 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 
 ## GPU Rendering & Visual Effects — after M7.8, before M8
 
+**Experimental shadowless Native lighting:** implemented; user visual acceptance and controlled GPU performance comparison pending. Atmosphere and one player-following visual light shade GPU world, blocks and player; historical CPU fragments and diagnostic/UI overlays remain unlit by agreement. No shadows or gameplay light. [Rules and verification](native-gpu-lighting.md).
+
 **Native GPU player:** manually accepted by the user without reported regressions or FPS drops across different scenarios; no controlled benchmark or case breakdown was supplied. Existing sprites render after GPU block layers and before CPU diagnostics, cursor and HUD; Java2D and Bridge remain unchanged. Broader driver compatibility remains unverified. [Details](native-gpu-world.md).
 
 **Native GPU World:** experimental implementation; user reports functional checks passed on their configuration. The earlier substantial performance regression improved after GPU seam transfer; broader compatibility is not established. [Contract and observations](native-gpu-world.md).

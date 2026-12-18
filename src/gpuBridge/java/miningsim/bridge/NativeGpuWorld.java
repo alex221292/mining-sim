@@ -17,6 +17,8 @@ import miningsim.render.BlockSeams;
 import miningsim.render.BlockDamageMasks;
 import miningsim.render.PlayerPresentation;
 import miningsim.render.PlayerSprite;
+import miningsim.render.LightingFrame;
+import miningsim.render.ExperimentalLighting;
 import miningsim.world.Material;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.awt.AWTGLCanvas;
@@ -41,7 +43,9 @@ public final class NativeGpuWorld {
         private BufferedImage overlay;
         private ByteBuffer worldBytes;
         private final OverlayStaging overlayStaging = new OverlayStaging(Surface::allocateOverlay, MemoryUtil::memFree);
-        private int worldTexture, overlayTexture, atlas, sky, rock, program;
+        private int worldTexture, overlayTexture, atlas, sky, rock, program, layerProgram, profileTexture, profileWidth;
+        private ByteBuffer profileBytes;
+        private LightingFrame lighting;
         private int blockAtlas, blockVbo, blockBytes;
         private int standingTexture, crouchingTexture;
         private PlayerSprite player;
@@ -71,6 +75,9 @@ public final class NativeGpuWorld {
         @Override public void presentWorld(VisibleWorldData data,Camera2D camera,BufferedImage overlay,BlockOverlayData blocks,PlayerSprite player) {
             this.player=player; presentWorld(data,camera,overlay,blocks);
         }
+        @Override public void presentWorld(VisibleWorldData data,Camera2D camera,BufferedImage overlay,BlockOverlayData blocks,PlayerSprite player,LightingFrame lighting) {
+            this.lighting=lighting; presentWorld(data,camera,overlay,blocks,player);
+        }
         @Override public void initGL() {
             var caps = GL.createCapabilities();
             String version = glGetString(GL_VERSION), vendor = glGetString(GL_VENDOR), renderer = glGetString(GL_RENDERER);
@@ -93,8 +100,9 @@ public final class NativeGpuWorld {
             // Some legacy contexts report no profile bit. Probe what we use instead of claiming a profile.
             glBegin(GL_POINTS); glEnd();
             GlCompatibilityCheck.verifyLegacyProbe(glGetError());
-            program = link();
+            program = linkWorld(); layerProgram = linkLayer();
             worldTexture = texture(); overlayTexture = texture(); atlas = texture(); sky = texture(); rock = texture();
+            profileTexture=texture();
             blockAtlas=texture(); blockVbo=glGenBuffers(); if(blockVbo==0) throw new IllegalStateException("Block VBO allocation failed");
             standingTexture=texture(); crouchingTexture=texture();
             uploadStatic(standingTexture,PlayerPresentation.load("standing.png",48,72));
@@ -143,13 +151,35 @@ public final class NativeGpuWorld {
             if(glGetShaderi(s,GL_COMPILE_STATUS)==0) throw new IllegalStateException("Shader: "+glGetShaderInfoLog(s));
             return s;
         }
-        private static int link() {
+        private static final String LIGHTING = """
+                uniform sampler2D lightProfile;
+                uniform vec2 camera, viewport, framebuffer, worldSize;
+                uniform float zoom, lightingEnabled, profileEnabled, profileLeft, profileWidth;
+                uniform vec4 lightSource;
+                uniform vec3 lightColor;
+                uniform vec2 atmosphereParams;
+                vec3 lighting() {
+                    if (lightingEnabled < 0.5) return vec3(1.0);
+                    vec2 screen=vec2(gl_FragCoord.x/framebuffer.x,1.0-gl_FragCoord.y/framebuffer.y)*viewport;
+                    vec2 p=camera+screen/zoom;
+                    if (p.x<0.0 || p.y<0.0 || p.x>=worldSize.x || p.y>=worldSize.y) return vec3(1.0);
+                    float ambient=1.0;
+                    if (profileEnabled>0.5 && floor(p.x)>=profileLeft && floor(p.x)<profileLeft+profileWidth) {
+                        vec3 b=floor(texture2D(lightProfile,vec2((floor(p.x)-profileLeft+0.5)/profileWidth,0.5)).rgb*255.0+0.5);
+                        float surface=b.r*65536.0+b.g*256.0+b.b;
+                        float t=clamp((p.y-surface)/atmosphereParams.y,0.0,1.0);
+                        ambient=1.0-(1.0-atmosphereParams.x)*t*t*(3.0-2.0*t);
+                    }
+                    float t=clamp(1.0-distance(p,lightSource.xy)/max(lightSource.z,0.0001),0.0,1.0);
+                    float local=lightSource.w*t*t*(3.0-2.0*t);
+                    return min(vec3(1.0),vec3(ambient)+local*lightColor);
+                }
+                """;
+        private static int linkWorld() {
             int v=shader(GL_VERTEX_SHADER,"#version 120\nvoid main(){gl_Position=gl_Vertex;}");
-            int f=shader(GL_FRAGMENT_SHADER,"""
-                #version 120
+            int f=shader(GL_FRAGMENT_SHADER,"#version 120\n" + LIGHTING + """
                 uniform sampler2D cells, patterns, skytex, rocktex;
-                uniform vec2 origin, extent, camera, viewport, framebuffer;
-                uniform float zoom;
+                uniform vec2 origin, extent;
                 vec2 mirrorPixel(vec2 p, vec2 size) {
                     vec2 q=mod(p,size*2.0); return mix(q, size*2.0-1.0-q, step(size,q));
                 }
@@ -162,12 +192,21 @@ public final class NativeGpuWorld {
                         vec2 p=mirrorPixel(cell*4.0,vec2(1536.0,1024.0));
                         vec4 c=id>=128.0 ? texture2D(rocktex,(p+0.5)/vec2(1536.0,1024.0)) : texture2D(skytex,(p+0.5)/vec2(1536.0,1024.0));
                         if(id>=128.0) c.rgb=floor(c.rgb*255.0*0.72+0.5)/255.0;
-                        gl_FragColor=vec4(c.rgb,1.0); return;
+                        gl_FragColor=vec4(c.rgb*lighting(),1.0); return;
                     }
                     vec2 p=mod(cell,64.0);
-                    gl_FragColor=texture2D(patterns,vec2((p.x+0.5)/64.0,(id*64.0+p.y+0.5)/960.0));
+                    vec4 c=texture2D(patterns,vec2((p.x+0.5)/64.0,(id*64.0+p.y+0.5)/960.0));
+                    gl_FragColor=vec4(c.rgb*lighting(),c.a);
                 }
                 """);
+            return link(v,f);
+        }
+        private static int linkLayer() {
+            int v=shader(GL_VERTEX_SHADER,"#version 120\nvoid main(){gl_Position=gl_ModelViewProjectionMatrix*gl_Vertex; gl_TexCoord[0]=gl_MultiTexCoord0; gl_FrontColor=gl_Color;}");
+            int f=shader(GL_FRAGMENT_SHADER,"#version 120\n"+LIGHTING+"\nuniform sampler2D layer; void main(){vec4 c=texture2D(layer,gl_TexCoord[0].xy)*gl_Color; gl_FragColor=vec4(c.rgb*lighting(),c.a);}");
+            return link(v,f);
+        }
+        private static int link(int v,int f) {
             int p=glCreateProgram(); glAttachShader(p,v); glAttachShader(p,f); glLinkProgram(p);
             if(glGetProgrami(p,GL_LINK_STATUS)==0) throw new IllegalStateException("Program: "+glGetProgramInfoLog(p));
             glDeleteShader(v); glDeleteShader(f); return p;
@@ -176,6 +215,24 @@ public final class NativeGpuWorld {
             glActiveTexture(GL_TEXTURE0+unit); glBindTexture(GL_TEXTURE_2D,texture); glUniform1i(glGetUniformLocation(program,name),unit);
         }
         private void vec(String name,float x,float y) { glUniform2f(glGetUniformLocation(program,name),x,y); }
+        private void lightingUniforms(int p,int sw,int sh) {
+            glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D,profileTexture);
+            glUniform1i(glGetUniformLocation(p,"lightProfile"),4);
+            glUniform2f(glGetUniformLocation(p,"camera"),(float)camera.x(),(float)camera.y());
+            glUniform2f(glGetUniformLocation(p,"viewport"),sw,sh);
+            glUniform2f(glGetUniformLocation(p,"framebuffer"),getFramebufferWidth(),getFramebufferHeight());
+            glUniform1f(glGetUniformLocation(p,"zoom"),(float)camera.zoom());
+            glUniform1f(glGetUniformLocation(p,"lightingEnabled"),lighting!=null && lighting.enabled()?1:0);
+            glUniform1f(glGetUniformLocation(p,"profileEnabled"),lighting!=null && lighting.hasProfile()?1:0);
+            glUniform1f(glGetUniformLocation(p,"profileLeft"),lighting==null?0:lighting.left());
+            glUniform1f(glGetUniformLocation(p,"profileWidth"),lighting==null?1:Math.max(1,lighting.width()));
+            glUniform2f(glGetUniformLocation(p,"worldSize"),lighting==null?0:lighting.worldWidth(),lighting==null?0:lighting.worldHeight());
+            glUniform2f(glGetUniformLocation(p,"atmosphereParams"),(float)ExperimentalLighting.UNDERGROUND,(float)ExperimentalLighting.TRANSITION);
+            var source=lighting==null?null:lighting.source();
+            glUniform4f(glGetUniformLocation(p,"lightSource"),source==null?0:(float)source.x(),source==null?0:(float)source.y(),source==null?1:(float)source.radius(),source==null?0:(float)source.intensity());
+            glUniform3f(glGetUniformLocation(p,"lightColor"),source==null?0:(float)source.red(),source==null?0:(float)source.green(),source==null?0:(float)source.blue());
+            glActiveTexture(GL_TEXTURE0);
+        }
         private static void quad() { glBegin(GL_QUADS); glTexCoord2f(0,0);glVertex2f(-1,1); glTexCoord2f(1,0);glVertex2f(1,1); glTexCoord2f(1,1);glVertex2f(1,-1); glTexCoord2f(0,1);glVertex2f(-1,-1); glEnd(); }
         private void vertex(float x,float y,float u,float v,int color) {
             blockVertices.putFloat(x).putFloat(y).putFloat(u).putFloat(v);
@@ -245,6 +302,20 @@ public final class NativeGpuWorld {
         @Override public void paintGL() {
             int w=Math.max(1,data.width()),h=Math.max(1,data.height()), n=w*h;
             long start=System.nanoTime();
+            if(lighting!=null && lighting.hasProfile()) {
+                int bytes=Math.multiplyExact(lighting.width(),4);
+                if(profileBytes==null || profileBytes.capacity()<bytes) {
+                    if(profileBytes!=null) { MemoryUtil.memFree(profileBytes); profileBytes=null; }
+                    profileBytes=allocateOverlay(bytes);
+                }
+                profileBytes.clear(); profileBytes.put(lighting.columns(),0,bytes).flip();
+                glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D,profileTexture); glPixelStorei(GL_UNPACK_ALIGNMENT,1);
+                if(profileWidth!=lighting.width()) {
+                    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,lighting.width(),1,0,GL_RGBA,GL_UNSIGNED_BYTE,(ByteBuffer)null);
+                    profileWidth=lighting.width();
+                }
+                glTexSubImage2D(GL_TEXTURE_2D,0,0,0,lighting.width(),1,GL_RGBA,GL_UNSIGNED_BYTE,profileBytes);
+            }
             if(worldBytes==null || worldBytes.capacity()<n) { if(worldBytes!=null) { MemoryUtil.memFree(worldBytes); worldBytes=null; } worldBytes=MemoryUtil.memAlloc(n); }
             worldBytes.clear(); if(data.size()>0) worldBytes.put(data.cells(),0,data.size()); else worldBytes.put((byte)0); worldBytes.flip();
             glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,worldTexture); glPixelStorei(GL_UNPACK_ALIGNMENT,1);
@@ -269,13 +340,21 @@ public final class NativeGpuWorld {
             unit(0,worldTexture,"cells"); unit(1,atlas,"patterns"); unit(2,sky,"skytex"); unit(3,rock,"rocktex");
             vec("origin",data.left(),data.top()); vec("extent",data.width(),data.height()); vec("camera",(float)camera.x(),(float)camera.y());
             vec("viewport",sw,sh); vec("framebuffer",getFramebufferWidth(),getFramebufferHeight()); glUniform1f(glGetUniformLocation(program,"zoom"),(float)camera.zoom());
-            quad(); glUseProgram(0); glActiveTexture(GL_TEXTURE0); drawBlocks(sw,sh); drawPlayer(sw,sh); glBindTexture(GL_TEXTURE_2D,overlayTexture); glEnable(GL_TEXTURE_2D);
+            lightingUniforms(program,sw,sh); quad();
+            if(lighting!=null && lighting.enabled()) {
+                glUseProgram(layerProgram); glUniform1i(glGetUniformLocation(layerProgram,"layer"),0); lightingUniforms(layerProgram,sw,sh);
+            } else glUseProgram(0);
+            drawBlocks(sw,sh); drawPlayer(sw,sh); glUseProgram(0); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,overlayTexture); glEnable(GL_TEXTURE_2D);
             glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA); glColor4f(1,1,1,1); quad(); glDisable(GL_BLEND); glDisable(GL_TEXTURE_2D);
             check(); swapBuffers();
         }
         private static void check() { int e=glGetError(); if(e!=GL_NO_ERROR) throw new IllegalStateException("OpenGL error 0x"+Integer.toHexString(e)); }
         @Override protected void disposeGL() {
             if(worldBytes!=null) { MemoryUtil.memFree(worldBytes);worldBytes=null; }
+            if(profileBytes!=null) { MemoryUtil.memFree(profileBytes);profileBytes=null; }
+            if(profileTexture!=0) glDeleteTextures(profileTexture);
+            if(layerProgram!=0) glDeleteProgram(layerProgram);
+            profileTexture=profileWidth=layerProgram=0; lighting=null;
             overlayStaging.close();
             if(blockVertices!=null) { MemoryUtil.memFree(blockVertices);blockVertices=null; }
             if(standingTexture!=0) glDeleteTextures(standingTexture);

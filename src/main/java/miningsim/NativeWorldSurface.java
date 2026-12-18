@@ -9,6 +9,7 @@ public interface NativeWorldSurface extends BridgeSurface {
     void presentWorld(VisibleWorldData data, Camera2D camera, BufferedImage overlay);
     default void presentWorld(VisibleWorldData data, Camera2D camera, BufferedImage overlay, miningsim.render.BlockOverlayData blocks) { presentWorld(data,camera,overlay); }
     default void presentWorld(VisibleWorldData data, Camera2D camera, BufferedImage overlay, miningsim.render.BlockOverlayData blocks, miningsim.render.PlayerSprite player) { presentWorld(data,camera,overlay,blocks); }
+    default void presentWorld(VisibleWorldData data, Camera2D camera, BufferedImage overlay, miningsim.render.BlockOverlayData blocks, miningsim.render.PlayerSprite player, miningsim.render.LightingFrame lighting) { presentWorld(data,camera,overlay,blocks,player); }
     default long blockDrawNanos() { return 0; }
     default long blockUploadNanos() { return 0; }
     default long blockStageNanos() { return 0; }

@@ -21,6 +21,20 @@ class GpuBridgeTest {
         public void present(BufferedImage image) { if (fail) throw new IllegalStateException("test failure"); last = image; }
     }
 
+    @Test void lightingKeyDoesNotChangeJava2dOrBridgeFrames() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            for(boolean bridged : new boolean[]{false,true}) {
+                var ui=new Main.Sandbox(false,4); ui.setSize(300,200);
+                if(bridged) ui.installBridge(Fake::new);
+                int[] before=ui.composeBridgeFrame().getRGB(0,110,300,20,null,0,300);
+                var key=new KeyEvent(ui,KeyEvent.KEY_PRESSED,0,0,KeyEvent.VK_L,KeyEvent.CHAR_UNDEFINED);
+                for(var listener:ui.getKeyListeners()) listener.keyPressed(key);
+                int[] after=ui.composeBridgeFrame().getRGB(0,110,300,20,null,0,300);
+                assertArrayEquals(before,after);
+            }
+        });
+    }
+
     @Test void compositionReusesImageAndDoesNotAdvanceSession() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             var ui = new Main.Sandbox(false, 4); ui.setSize(800, 600);

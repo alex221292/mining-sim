@@ -148,6 +148,9 @@ public final class Main {
         private final miningsim.render.BlockOverlayData gpuBlocks = new miningsim.render.BlockOverlayData();
         private long blockPrepareNanos;
         private boolean overlayProfiling;
+        private boolean nativeLighting = true;
+        private boolean lightingKeyDown;
+        private final miningsim.render.LightingFrame lightingFrame = new miningsim.render.LightingFrame();
         private long profileReportAt;
         static final class OverlayProfile {
             long clear, grit, blocks, blockF9, seams, cracks, player, other;
@@ -206,12 +209,14 @@ public final class Main {
                 if (bridge instanceof NativeWorldSurface nativeSurface) {
                     long start = System.nanoTime();
                     visibleWorld.prepare(world, fixed == null ? null : fixed.geologyProfile(), camera, getWidth(), getHeight());
+                    var player = fixed == null ? null : fixed.player();
+                    lightingFrame.prepare(nativeLighting, world, fixed == null ? null : fixed.geologyProfile(), player, camera, getWidth(), getHeight());
                     worldPrepareNanos = System.nanoTime() - start;
                     var overlay = composeNativeOverlay();
                     start = System.nanoTime();
                     if (fixed != null && session != null) throw new IllegalStateException("Cannot compose player and historical session layers together");
-                    var sprite = miningsim.render.PlayerSprite.prepare(fixed == null ? null : fixed.player(), camera, getWidth(), getHeight());
-                    nativeSurface.presentWorld(visibleWorld, camera, overlay, gpuBlocks, sprite);
+                    var sprite = miningsim.render.PlayerSprite.prepare(player, camera, getWidth(), getHeight());
+                    nativeSurface.presentWorld(visibleWorld, camera, overlay, gpuBlocks, sprite, lightingFrame);
                     presentNanos = System.nanoTime() - start;
                     if (overlayProfiling && System.nanoTime() >= profileReportAt) {
                         profileReportAt = System.nanoTime() + 1_000_000_000L;
@@ -527,7 +532,7 @@ public final class Main {
                     if(inventoryOverlay!=null) return;
                     spawningPlayer=false; syncModeToolbar();
                     panLeft = panRight = panUp = panDown = left = right = false;
-                    pointerSuppressed=true; pointerVisible=false; hoverX=hoverY=-1; strokeStarted=false;
+                    pointerSuppressed=true; pointerVisible=false; hoverX=hoverY=-1; strokeStarted=false; lightingKeyDown=false;
                     endInteraction(); repaint();
                 }
                 @Override public void focusGained(FocusEvent e) { pointerSuppressed=false; }
@@ -578,6 +583,7 @@ public final class Main {
                         case KeyEvent.VK_F8 -> generateWorld();
                         case KeyEvent.VK_F9 -> { oreOverlay=(oreOverlay+1)%5; repaint(); }
                         case KeyEvent.VK_F12 -> { overlayProfiling(!overlayProfiling); System.out.println("Native overlay profiling: " + (overlayProfiling ? "ON" : "OFF")); }
+                        case KeyEvent.VK_L -> { if (!lightingKeyDown && bridge instanceof NativeWorldSurface) { nativeLighting=!nativeLighting; repaint(); } lightingKeyDown=true; }
                         case KeyEvent.VK_LEFT -> { if(!playerMode()) panLeft = true; }
                         case KeyEvent.VK_RIGHT -> { if(!playerMode()) panRight = true; }
                         case KeyEvent.VK_UP -> { if(!playerMode()) panUp = true; }
@@ -588,6 +594,7 @@ public final class Main {
                 }
                 @Override public void keyReleased(KeyEvent e) {
                     switch (e.getKeyCode()) {
+                        case KeyEvent.VK_L -> lightingKeyDown=false;
                         case KeyEvent.VK_P -> pauseKeyDown=false;
                         case KeyEvent.VK_A -> { playerLeft=false; blockedPlayerLeft=false; sendPlayerInput(false); }
                         case KeyEvent.VK_D -> { playerRight=false; blockedPlayerRight=false; sendPlayerInput(false); }
@@ -1099,7 +1106,7 @@ public final class Main {
             g.drawString(String.format(Locale.ROOT, "Tick ms: last %.3f | avg %.3f | max %.3f (120 ticks)",
                     metrics.lastMillis(), metrics.averageMillis(), metrics.maxMillis()), 8, 50);
             String backend = bridge == null ? "Backend: Java2D | world/overlay upload n/a | GPU time n/a" : bridge instanceof NativeWorldSurface n
-                    ? String.format(Locale.ROOT, "Native GPU World | prepare %.2f ms (%d B) | overlay %.2f ms (%d B)", worldPrepareNanos / 1e6, visibleWorld.size(), frameNanos / 1e6, (long)getWidth()*getHeight()*4)
+                    ? String.format(Locale.ROOT, "Native GPU World | prepare %.2f ms (%d+%d B) | overlay %.2f ms (%d B)", worldPrepareNanos / 1e6, visibleWorld.size(), lightingFrame.hasProfile()?lightingFrame.width()*4:0, frameNanos / 1e6, (long)getWidth()*getHeight()*4)
                     : String.format(Locale.ROOT, "GPU Bridge | CPU frame %.2f ms | upload %d B / %.2f ms CPU", frameNanos / 1e6, (long)getWidth()*getHeight()*4, bridge.frameUploadNanos()/1e6);
             g.drawString(backend, 8, getHeight()-42);
             if (bridge instanceof NativeWorldSurface n)
@@ -1112,7 +1119,7 @@ public final class Main {
                 String reason=session.failure(); if(reason.length()>85) reason=reason.substring(0,82)+"...";
                 g.drawString(reason+" | F11 retry",8,67);
             } else g.drawString(playerMode()?"P / toolbar: pause | N: step | Arrows: pan | Wheel: zoom | R: reset camera":"P / Space: pause | N: step | C: clear | Arrows: pan | Wheel: zoom | R: reset camera", 8, 67);
-            g.drawString("Ctrl+S: save | Ctrl+O: load", 8, 84);
+            g.drawString("Ctrl+S: save | Ctrl+O: load"+(bridge instanceof NativeWorldSurface ? " | L: lighting "+(nativeLighting?"ON":"OFF") : ""), 8, 84);
             g.drawString(fixed!=null?"F3: diagnostics | F4: scene | F7: size | F8: generate | F9 ore: "+(oreOverlay==0?"OFF":miningsim.resource.OreId.values()[oreOverlay-1]):"F3: diagnostics | F4: scene | F10: extract | F11: retry | F7: size | F8: generate",8,101);
             if(generationSeed!=null) g.drawString("Generated seed: "+generationSeed, 8, getHeight()-8);
             else if(fixed!=null && sceneIndex>=0) g.drawString("Scene: "+sceneName,8,getHeight()-8);

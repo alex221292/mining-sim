@@ -71,7 +71,7 @@ class NativeGpuWorldTest {
         assertEquals(0,Byte.toUnsignedInt(data.cells()[18*data.width()+17]));
     }
     private static final class Fake implements NativeWorldSurface {
-        final Canvas canvas=new Canvas(); VisibleWorldData data; BufferedImage overlay; boolean fail; miningsim.render.PlayerSprite player;
+        final Canvas canvas=new Canvas(); VisibleWorldData data; BufferedImage overlay; boolean fail; miningsim.render.PlayerSprite player; miningsim.render.LightingFrame lighting;
         public Component component(){return canvas;}
         public void presentWorld(VisibleWorldData data, Camera2D camera, BufferedImage overlay) {
             if(fail) throw new IllegalStateException("test"); this.data=data;this.overlay=overlay;
@@ -79,9 +79,49 @@ class NativeGpuWorldTest {
         public void presentWorld(VisibleWorldData data, Camera2D camera, BufferedImage overlay, miningsim.render.BlockOverlayData blocks, miningsim.render.PlayerSprite player) {
             this.player=player; presentWorld(data,camera,overlay);
         }
+        public void presentWorld(VisibleWorldData data, Camera2D camera, BufferedImage overlay, miningsim.render.BlockOverlayData blocks, miningsim.render.PlayerSprite player, miningsim.render.LightingFrame lighting) {
+            this.lighting=lighting; presentWorld(data,camera,overlay,blocks,player);
+        }
         public long worldUploadNanos(){return 0;}
         public long overlayUploadNanos(){return 0;}
         public long overlayCopyNanos(){return 0;}
+    }
+    @Test void lightingIsPreparedForNativeAndToggleDoesNotChangeSavedState() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var ui=new Main.Sandbox(false,4); ui.setSize(300,200);
+            var s=ui.fixedSession(); var world=s.world();
+            int[] surface=new int[world.width()], stone=new int[world.width()];
+            java.util.Arrays.fill(surface,30); java.util.Arrays.fill(stone,40);
+            var profile=new GeologyProfile(world.height(),surface,stone); s.installGeologyProfile(profile);
+            assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(50,50));
+            var saved=assertDoesNotThrow(() -> save(s)); var player=s.player();
+            var inventory=s.inventory().view(); var playerInventory=s.playerInventory().view();
+            var fake=new Fake(); ui.installBridge(() -> fake);
+            ui.camera().restore(new Camera2D.View(20,0,2)); ui.presentBridge();
+            assertTrue(fake.lighting.enabled()); assertTrue(fake.lighting.hasProfile());
+            assertEquals(player.x(),fake.lighting.source().x());
+            assertEquals(player.y()-player.height()/2,fake.lighting.source().y());
+            assertEquals(20,fake.lighting.left());
+            assertEquals(30,Byte.toUnsignedInt(fake.lighting.columns()[2]));
+            var source=fake.lighting.source(); var buffer=fake.lighting.columns();
+            ui.camera().pan(10,5); ui.camera().zoomAt(4,100,100); ui.setSize(200,150); ui.presentBridge();
+            assertEquals(source,fake.lighting.source()); assertSame(buffer,fake.lighting.columns());
+            assertEquals((int)Math.floor(ui.camera().x()),fake.lighting.left());
+            var key=new java.awt.event.KeyEvent(ui,java.awt.event.KeyEvent.KEY_PRESSED,0,0,java.awt.event.KeyEvent.VK_L,java.awt.event.KeyEvent.CHAR_UNDEFINED);
+            for(var listener:ui.getKeyListeners()) listener.keyPressed(key);
+            ui.presentBridge(); assertFalse(fake.lighting.enabled()); assertNull(fake.lighting.source());
+            assertSame(profile,s.geologyProfile()); assertEquals(player,s.player());
+            assertEquals(inventory,s.inventory().view()); assertEquals(playerInventory,s.playerInventory().view());
+            assertEquals(0,s.cellularTicks()); assertArrayEquals(saved,assertDoesNotThrow(() -> save(s)));
+            var replacement=new FixedBlockSession(new World(128,129,World.Mode.BEDROCK_ENABLED),1,4);
+            ui.installLoaded(new miningsim.persistence.FixedSessionIO.Loaded(replacement.world(),replacement));
+            var release=new java.awt.event.KeyEvent(ui,java.awt.event.KeyEvent.KEY_RELEASED,0,0,java.awt.event.KeyEvent.VK_L,java.awt.event.KeyEvent.CHAR_UNDEFINED);
+            for(var listener:ui.getKeyListeners()) { listener.keyReleased(release); listener.keyPressed(key); }
+            ui.presentBridge(); assertTrue(fake.lighting.enabled()); assertFalse(fake.lighting.hasProfile()); assertNull(fake.lighting.source());
+        });
+    }
+    private static byte[] save(FixedBlockSession s) throws java.io.IOException {
+        var out=new java.io.ByteArrayOutputStream(); miningsim.persistence.FixedSessionIO.write(s,out); return out.toByteArray();
     }
     @Test void overlayAndFallbackKeepCurrentSession() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
