@@ -1,5 +1,24 @@
 # Native GPU World: experimental sky and local lighting
 
+## Direct surface stability acceptance fix — implemented, repeat acceptance pending
+
+The user reports that cave lighting now looks significantly better, but sand movement on the open surface causes broad areas to darken and brighten in waves. Before this fix, `DirectSurfaceTest.wideSurfaceRemainsProvenDuringContinuousSandMovement` reproduced a zero proven value at an unchanged open-sky sand surface while diffuse tiles were pending; this is evidence of that code path, not proof of the only visual cause.
+
+For every visible column with a ready current direct-sky proof, the first opaque cell and its contiguous same-form vertical layer receive an independent proven direct-surface contribution. It is the existing 255-to-127 falloff: four cells for granular material, the actual 4- or 8-cell block size for fixed rock, and one cell for BEDROCK/other opaque material. The pass reads current cells, stops at a transparent cell or form change and takes the maximum of this contribution and ready diffuse light. It does not feed propagation or light air behind a wall. Unknown columns provide no direct-surface proof; closure, loss/overflow, `clear()` and world replacement use the established proof and reset rules.
+
+The proven direct-surface value is also a lower bound on the **display transition target**, including during tile coalescing. A surface that has already reached its still-proven direct brightness cannot fade below that contribution merely because a diffuse tile is pending. A genuinely newly exposed surface may still brighten with the existing visual transition; when proof is lost or a surface is covered, the prior displayed brightness is only temporary afterglow, not proof. The separate cave gradient, local light, H shadows, L, PLAYER/SANDBOX, layers and CPU backends remain unchanged.
+
+Validation also compares old and new first-obstacle heights clipped to each tile's 96-cell work region. If both heights are outside the same side of that region, direct seeds in the tile's dependency region are unchanged; local visual-form masks are still checked when required. This avoids unnecessary deep-tile invalidation from distant surface movement without assuming a stale result is current. Existing work budgets remain; the new pass reads at most eight material cells per visible column, at most 32,768 reads for the supported 4,096-column world, and clears at most 524,288 bytes per frame. One reusable one-byte-per-output-cell array adds at most 524,288 bytes plus array overhead; on growth old and new arrays may temporarily coexist. The existing output, cache, journal, propagation, column scan and validation bounds and safe fallback remain. These operation counts do not guarantee time or performance.
+
+With process-local JDK 25 as specified in `AGENTS.md`, both commands passed:
+
+```text
+.\gradlew.bat test --tests miningsim.render.DirectSurfaceTest --tests miningsim.render.SkyTransitionTest --tests miningsim.render.LocalSkyTest --tests miningsim.render.SkyEditReproductionTest --tests miningsim.render.SkyLightColumnsTest --tests miningsim.world.MaterialJournalTest --tests miningsim.render.ShadowMaskTest --tests miningsim.render.ExperimentalLightingTest --tests miningsim.NativeGpuWorldTest --tests miningsim.GpuBridgeTest --tests miningsim.GpuBlockPreparationTest --tests miningsim.PlayerPresentationTest --tests miningsim.render.GlCompatibilityCheckTest compileGpuBridgeJava
+.\gradlew.bat test build compileGpuBridgeJava
+```
+
+No GUI, GPU benchmark or separate headless benchmark was run. Repeat user acceptance should check continuous sand on a broad open surface, real cover and reopening, caves/mining/entrance closure and smoothness, water, camera motion, L/H, PLAYER/SANDBOX and local shadows, primarily 4×4 with representative 8×8. Real visuals, lack of flicker and GPU performance remain unverified.
+
 ## Edit-transition acceptance fix — implemented, repeat acceptance pending
 
 The user observed visible jumps and waves while mining and closing caves from above; the earlier local-gradient acceptance remains open. A headless reproduction confirms that an entrance edit can leave some visible tiles ready and others pending after a frame. It does not establish that this is the only cause of the reported appearance.

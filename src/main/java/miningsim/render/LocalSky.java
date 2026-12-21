@@ -12,6 +12,7 @@ public final class LocalSky {
     public static final int TILE=16, RANGE=32, HALO=40, SIDE=TILE+2*HALO;
     public static final int MAX_TILES=2048, MAX_CACHE=4096, VALIDATION_BUDGET=65_536;
     public static final int FAST_BUDGET=128;
+    public static final int SURFACE_READ_BUDGET=4096*8;
     public static final long TRANSITION_NANOS=300_000_000L, COALESCE_NANOS=100_000_000L;
     private static final class Tile {
         final byte[] light=new byte[TILE*TILE];
@@ -28,6 +29,7 @@ public final class LocalSky {
     private final ArrayDeque<Tile> free=new ArrayDeque<>();
     private final byte[] light=new byte[SIDE*SIDE], forms=new byte[SIDE*SIDE];
     private final int[] queue=new int[SIDE*SIDE];
+    private byte[] directSurface=new byte[0];
     private World world;
     private DirectSkyProof columns;
     private long[] formRevision=new long[0];
@@ -35,7 +37,7 @@ public final class LocalSky {
     private long nanos;
     private boolean coalescing;
     private long coalesceStart;
-    private int ready, count, calculations, validationReads, cursor, prefetchCursor, validationCursor;
+    private int ready, count, calculations, validationReads, surfaceReads, cursor, prefetchCursor, validationCursor;
 
     private static long key(int x,int y) { return ((long)y<<32)|(x&0xffffffffL); }
 
@@ -49,7 +51,7 @@ public final class LocalSky {
         if(blockSize!=4 && blockSize!=8) throw new IllegalArgumentException("Invalid block size");
         if(left<0 || top<0 || width<0 || height<0 || left>current.width()-width || top>current.height()-height
                 || (long)width*height*2>pixels.length) throw new IllegalArgumentException("Invalid light buffer or rectangle");
-        if(width==0 || height==0) { ready=count=calculations=validationReads=0; nanos=System.nanoTime()-start; return; }
+        if(width==0 || height==0) { ready=count=calculations=validationReads=surfaceReads=0; nanos=System.nanoTime()-start; return; }
         if(world!=current) {
             world=current; tiles.clear(); free.clear(); cursor=0; prefetchCursor=0; validationCursor=0;
             coalescing=false;
@@ -138,6 +140,9 @@ public final class LocalSky {
             prefetchCursor=next;
         }
         ready=0;
+        int outputCells=Math.multiplyExact(width,height);
+        if(directSurface.length<outputCells) directSurface=new byte[outputCells];
+        java.util.Arrays.fill(directSurface,0,outputCells,(byte)0);
         for(int ty=ty0;ty<ty1;ty++) for(int tx=tx0;tx<tx1;tx++) {
             Tile t=tiles.get(key(tx,ty)); if(t.ready) ready++;
             for(int y=Math.max(top,ty*TILE);y<Math.min(bottom,(ty+1)*TILE);y++)
@@ -148,6 +153,26 @@ public final class LocalSky {
                     pixels[i]=(byte)(direct?255:value);
                     pixels[i+1]=(byte)(t.ready || direct?255:0);
                 }
+        }
+        // Proven direct surface is independent of diffuse-tile readiness and is never propagated.
+        surfaceReads=0;
+        for(int x=left;x<right;x++) {
+            if(!columns.ready(x)) continue;
+            int first=columns.firstOpaque(x);
+            if(first>=world.height() || first>=bottom || (long)first+blockSize<=top) continue;
+            Material surface=world.get(x,first); surfaceReads++;
+            int depth=SurfaceReadability.depth(surface,blockSize);
+            for(int d=0;d<depth && first+d<world.height();d++) {
+                if(d>0) {
+                    surfaceReads++;
+                    if(!SurfaceReadability.sameForm(surface,world.get(x,first+d))) break;
+                }
+                int y=first+d; if(y<top || y>=bottom) continue;
+                int cell=(y-top)*width+x-left, floor=SurfaceReadability.intensity(d,depth), i=cell*2;
+                directSurface[cell]=(byte)floor;
+                if(Byte.toUnsignedInt(pixels[i])<floor) pixels[i]=(byte)floor;
+                pixels[i+1]=(byte)255;
+            }
         }
         nanos=System.nanoTime()-start;
     }
@@ -194,6 +219,8 @@ public final class LocalSky {
                     int target=Byte.toUnsignedInt(proven[i]);
                     if(Float.isNaN(tile.shown[j])) { tile.shown[j]=target; tile.target[j]=(byte)target; }
                     else if(publish) tile.target[j]=(byte)target;
+                    int floor=Byte.toUnsignedInt(directSurface[i/2]);
+                    if(Byte.toUnsignedInt(tile.target[j])<floor) tile.target[j]=(byte)floor;
                     output[i]=(byte)Math.round(tile.shown[j]);
                     output[i+1]=proven[i+1];
                 }
@@ -212,13 +239,16 @@ public final class LocalSky {
     }
     private boolean valid(Tile t,int tx,int ty) {
         int ox=tx*TILE-HALO,oy=ty*TILE-HALO;
+        int from=Math.max(0,oy),to=Math.min(world.height(),oy+SIDE);
         for(int i=0;i<SIDE;i++) {
             int x=ox+i; if(x<0 || x>=world.width()) continue;
-            if(!columns.ready(x) || columns.firstOpaque(x)!=t.sources[i]) return false;
+            if(!columns.ready(x)) return false;
+            int first=columns.firstOpaque(x);
+            if(Math.max(from,Math.min(to,first))!=Math.max(from,Math.min(to,t.sources[i]))) return false;
+            t.sources[i]=first;
             if(t.kind!=0) continue;
             long rev=formRevision[x];
             if(rev==t.revisions[i]) continue;
-            int from=Math.max(0,oy),to=Math.min(world.height(),oy+SIDE);
             if(to-from>VALIDATION_BUDGET-validationReads) return false;
             long low=0,high=0,rockLow=0,rockHigh=0,granularLow=0,granularHigh=0;
             for(int y=from;y<to;y++) {
@@ -322,6 +352,7 @@ public final class LocalSky {
     public int tileCount() { return count; }
     public int calculations() { return calculations; }
     public int validationReads() { return validationReads; }
+    public int surfaceReads() { return surfaceReads; }
     public int cachedTileCount() { return tiles.size(); }
     public long nanos() { return nanos; }
 }
