@@ -58,6 +58,8 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 
 ## GPU Rendering & Visual Effects — after M7.8, before M8
 
+**Calm water in Native GPU World:** implemented; user visual and performance acceptance pending. Static, locally classified water edge uses existing lighting; Java2D and Bridge retain their previous appearance. [Rules and checks](native-gpu-world.md#calm-water--implemented-user-acceptance-pending).
+
 **Local sky gradient: accepted by the user after manual testing.** Bounded world-aligned tiles replace the full-world exterior snapshot. The final fixes stabilize direct surface light and preserve proven diffuse lower bounds during pure excavation. The user found the result acceptable with reservations and reported that FPS returned to its previous level; no controlled FPS comparison or absence of flicker is established. [Acceptance, results and limits](native-gpu-lighting.md#user-acceptance).
 
 **Experimental exterior connectivity:** manually accepted by the user after the surface-water journal correction. The user reports good appearance outdoors and in caves, no visible flicker and no noticed FPS drop in the same worlds at the reported four-cell scale with different zoom levels. No per-case breakdown, 8×8 result or controlled benchmark was supplied. Daylight fills all transparent cells connected to the top, including deep open shafts; a distance gradient remains future work. [Contract, verification and limitations](native-gpu-lighting.md).

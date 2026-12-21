@@ -198,6 +198,13 @@ public final class NativeGpuWorld {
                     vec2 cell=floor(camera+screen/zoom), local=cell-origin;
                     if(any(lessThan(local,vec2(0.0))) || any(greaterThanEqual(local,extent))) { gl_FragColor=vec4(12.0/255.0,16.0/255.0,22.0/255.0,1.0); return; }
                     float id=floor(texture2D(cells,(local+0.5)/extent).r*255.0+0.5);
+                    // Water edge flag shares bit 6 with AIR's sky background marker.
+                    if(id==3.0 || id==67.0) {
+                        vec3 water=vec3(34.0,110.0,174.0)/255.0;
+                        if(id==67.0 && fract(camera.y+screen.y/zoom)<0.125)
+                            water=vec3(76.0,145.0,190.0)/255.0;
+                        gl_FragColor=vec4(water*lighting(),1.0); return;
+                    }
                     if(id>=64.0) {
                         vec2 p=mirrorPixel(cell*4.0,vec2(1536.0,1024.0));
                         vec4 c=id>=128.0 ? texture2D(rocktex,(p+0.5)/vec2(1536.0,1024.0)) : texture2D(skytex,(p+0.5)/vec2(1536.0,1024.0));
