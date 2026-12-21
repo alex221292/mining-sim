@@ -1,6 +1,10 @@
 # Native GPU World: experimental sky and local lighting
 
-## Diffuse excavation stability and CPU preparation — repeat acceptance pending
+## User acceptance
+
+The user accepted the local sky gradient with the follow-up fixes at `4e5158b58ae338ae7b701ea6a7ffb3a5b0294fac` after manual testing. In the scenes checked, the result was acceptable with reservations, and the user reported that FPS returned to its previous level. No per-case breakdown or controlled FPS comparison was supplied. This does not establish that flicker is gone in all scenes: mixed or large edits may still produce visible changes, and full light preparation can take several frames. The headless benchmark below measures CPU preparation, not FPS.
+
+## Diffuse excavation stability and CPU preparation
 
 The user saw the cave darken while excavating one wall and reported roughly **58 → 40 FPS** after the prior four-direction fix; the FPS observation was not a controlled comparison. On the instrumented baseline (`f5fe8bd`, unchanged algorithms), the new per-frame cave regression reproduced a lost proven contribution at a stationary sample. Work counters show that a cave edit changes local form masks while the shaft proof is unchanged. The solver still rebuilds only one general tile per frame; this fix changes what remains provable while it does so, not the exact gradient.
 
@@ -29,7 +33,7 @@ An additional after-only recovery probe gave identical results at both block siz
 
 Verification: `gradlew.bat test --tests 'miningsim.render.*Sky*' --tests 'miningsim.render.Direct*' --tests '*MaterialJournalTest' --tests '*ShadowMaskTest' --tests '*NativeGpuWorldTest' --tests '*ExperimentalLightingTest' compileGpuBridgeJava`, `gradlew.bat test build compileGpuBridgeJava` and the Gradle benchmark above. No GUI or GPU benchmark was launched. Repeat user acceptance on the same cave (including the unmoved wall, floor and air), close/reopen the shaft, verify afterglow and no permanent leaks, inspect the open well and sand, compare FPS with matching seed/camera/zoom/viewport/pause/overlays, and repeat L/H, PLAYER/SANDBOX and shadows in 4×4 and representative 8×8.
 
-## Direct-sky well walls acceptance fix — implemented, repeat acceptance pending
+## Earlier fix: direct-sky well walls
 
 The user reports the open surface became more stable, but editing the right side of an open well still dims and restores stationary walls and floor. Before this fix, `DirectWellTest.oppositeWallAndBottomStayLitDuringRightHandExcavation` reproduced the left-wall proven value dropping from 255 to zero on the first edit while diffuse tiles were pending. This confirms that path, not necessarily every cause of the visual effect.
 
@@ -48,7 +52,7 @@ With process-local JDK 25 as specified in `AGENTS.md`, both commands passed:
 
 GUI, GPU benchmarks and separate headless benchmarks were not run. Repeat user acceptance: edit the right side of the same open well and inspect the stationary wall and floor; close and reopen its top and check afterglow; check sand on the surface, caves around turns, camera, L/H, PLAYER/SANDBOX and local shadows, primarily 4×4 and representatively 8×8. Appearance, flicker and performance remain unverified.
 
-## Direct surface stability acceptance fix — implemented, repeat acceptance pending
+## Earlier fix: direct surface stability
 
 The user reports that cave lighting now looks significantly better, but sand movement on the open surface causes broad areas to darken and brighten in waves. Before this fix, `DirectSurfaceTest.wideSurfaceRemainsProvenDuringContinuousSandMovement` reproduced a zero proven value at an unchanged open-sky sand surface while diffuse tiles were pending; this is evidence of that code path, not proof of the only visual cause.
 
@@ -67,9 +71,9 @@ With process-local JDK 25 as specified in `AGENTS.md`, both commands passed:
 
 No GUI, GPU benchmark or separate headless benchmark was run. Repeat user acceptance should check continuous sand on a broad open surface, real cover and reopening, caves/mining/entrance closure and smoothness, water, camera motion, L/H, PLAYER/SANDBOX and local shadows, primarily 4×4 with representative 8×8. Real visuals, lack of flicker and GPU performance remain unverified.
 
-## Edit-transition acceptance fix — implemented, repeat acceptance pending
+## Earlier fix: edit transitions
 
-The user observed visible jumps and waves while mining and closing caves from above; the earlier local-gradient acceptance remains open. A headless reproduction confirms that an entrance edit can leave some visible tiles ready and others pending after a frame. It does not establish that this is the only cause of the reported appearance.
+During initial acceptance, the user observed visible jumps and waves while mining and closing caves from above. A headless reproduction confirms that an entrance edit can leave some visible tiles ready and others pending after a frame. It does not establish that this is the only cause of the reported appearance.
 
 Native now keeps **proven sky** and **displayed sky** separately. The user explicitly permits short visual afterglow after closure; it is not proof, gameplay visibility or an input to propagation. Both diffuse and direct sky use this display transition, including closure high above a shaft. Local player light and its pixelated H shadows are independent. GPU upload uses displayed luminance but retains the actual readiness byte; CPU tests can inspect the proven buffer separately. When target proof is unknown, the target becomes zero after the bounded publication window. The closed PLAYER cave eventually becomes black; SANDBOX retains its 0.15 floor. Nearest-cell sampling, layers, L/H, Java2D and Bridge remain unchanged.
 
@@ -88,7 +92,7 @@ With process-local JDK 25 as specified in `AGENTS.md`, both commands passed:
 
 GUI, GPU and separate headless benchmarks were not run. The user should repeat mining and closing caves from above, assess waves, transition duration and repeated edits, confirm afterglow disappears and walls do not leak permanently, and check water/granular movement, camera, L/H, PLAYER/SANDBOX, local shadows and perceived FPS. This is not a controlled benchmark.
 
-## Local sky gradient — implemented, user acceptance pending
+## Local sky gradient — initial implementation
 
 The active Native path now uses `LocalSky`, not the historical world-sized `ExteriorConnectivity` snapshot or historical `DiffuseSky.prepare()` solver. Those classes and their historical tests remain in the repository; passing those tests alone does not establish correctness of the new path. This is a visual experiment, not gameplay visibility, physical lighting or a streaming implementation. Java2D remains the default and GPU Bridge is unchanged. The sections below describe superseded sky experiments, except for the still applicable local player-light, layer and control rules.
 
@@ -115,7 +119,7 @@ With process-local JDK 25 as in `AGENTS.md`, the focused command was:
 .\gradlew.bat test build compileGpuBridgeJava
 ```
 
-Both passed. The agent ran no GUI, GPU benchmark or separate headless benchmark; real GLSL/driver behavior, appearance, flicker and performance are unverified. User acceptance is pending. Check surface and slopes, canopy, open vertical shaft, shaft with a turn, large cave and multiple entrances; open/close the last entrance, including a change high above the camera. Check water and moving granular materials, pan/zoom and return to cached areas, both PLAYER and SANDBOX, L/H, local shadows, absent player, F9, seams/cracks and unlit HUD/cursor. Check 4×4 and representative 8×8, and Java2D after fallback. Record any temporary darkening or performance regression; no FPS gain or lack of regression is claimed.
+Both passed. The agent ran no GUI, GPU benchmark or separate headless benchmark for this initial implementation. Headless checks do not validate real GLSL/driver behavior, appearance, flicker or FPS. The final manual acceptance of the follow-up fixes is recorded above.
 
 ## Surface-water journal correction — user-accepted
 

@@ -58,9 +58,7 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 
 ## GPU Rendering & Visual Effects — after M7.8, before M8
 
-**Local sky acceptance fix:** preserves proven diffuse lower bounds during pure excavation and reduces direct-surface CPU work. Headless before/after improved preparation in all measured cases; visual acceptance and the reported 58 → 40 FPS observation still require a matching user comparison. [Results and limits](native-gpu-lighting.md#diffuse-excavation-stability-and-cpu-preparation--repeat-acceptance-pending).
-
-**Local sky gradient:** implemented; user reports improved cave lighting and a more stable open surface, but stationary walls and floor of an open well still dimmed during editing. An acceptance fix independently proves direct light from adjacent air in four directions; repeat user acceptance is pending. Bounded world-aligned local tiles replace the active full-world binary exterior snapshot. No GUI or GPU benchmark was run by the agent. [Rules, limits and checks](native-gpu-lighting.md).
+**Local sky gradient: accepted by the user after manual testing.** Bounded world-aligned tiles replace the full-world exterior snapshot. The final fixes stabilize direct surface light and preserve proven diffuse lower bounds during pure excavation. The user found the result acceptable with reservations and reported that FPS returned to its previous level; no controlled FPS comparison or absence of flicker is established. [Acceptance, results and limits](native-gpu-lighting.md#user-acceptance).
 
 **Experimental exterior connectivity:** manually accepted by the user after the surface-water journal correction. The user reports good appearance outdoors and in caves, no visible flicker and no noticed FPS drop in the same worlds at the reported four-cell scale with different zoom levels. No per-case breakdown, 8×8 result or controlled benchmark was supplied. Daylight fills all transparent cells connected to the top, including deep open shafts; a distance gradient remains future work. [Contract, verification and limitations](native-gpu-lighting.md).
 
