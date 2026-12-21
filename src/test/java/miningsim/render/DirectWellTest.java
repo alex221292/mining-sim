@@ -8,6 +8,25 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DirectWellTest {
+    @Test void sparseAndReferenceSurfacePathsAgreeOnMixedTerrain() {
+        var world=new World(80,64,World.Mode.BEDROCK_ENABLED);
+        var random=new java.util.Random(108);
+        Material[] forms={Material.STONE,Material.SAND,Material.WATER,Material.WOOD,Material.AIR};
+        for(int x=0;x<80;x++) for(int y=16+x/3;y<60;y++) world.set(x,y,forms[random.nextInt(forms.length)]);
+        var columns=new SkyLightColumns(); columns.prepare(world,0,80);
+        DirectSkyProof reference=new DirectSkyProof() {
+            public boolean ready(int x) { return columns.ready(x); }
+            public int firstOpaque(int x) { return columns.firstOpaque(x); }
+        };
+        var optimized=new LocalSky(); var swept=new LocalSky();
+        byte[] a=new byte[52*40*2],b=a.clone();
+        for(int size:new int[]{4,8}) for(int frame=0;frame<24;frame++) {
+            optimized.prepare(world,columns,11,13,52,40,a,size);
+            swept.prepare(world,reference,11,13,52,40,b,size);
+            assertArrayEquals(b,a);
+            assertTrue(optimized.surfaceReads()<=swept.surfaceReads());
+        }
+    }
     @Test void oppositeWallAndBottomStayLitDuringRightHandExcavation() {
         var world=new World(64,96);
         for(int y=0;y<96;y++) for(int x=0;x<64;x++) world.set(x,y,Material.STONE);

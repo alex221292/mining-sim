@@ -157,6 +157,14 @@ tasks.register('atomicGranularBenchmark', JavaExec) {
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
 }
 
+tasks.register('localSkyBenchmark', JavaExec) {
+    group = 'verification'
+    description = 'Measures headless Native sky frame preparation without Swing or OpenGL.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'miningsim.render.LocalSkyBenchmark'
+    jvmArgs '-Djava.awt.headless=true'
+}
+
 tasks.register('benchmark', JavaExec) {
     group = 'verification'
     description = 'Runs the headless exploratory simulation benchmark.'

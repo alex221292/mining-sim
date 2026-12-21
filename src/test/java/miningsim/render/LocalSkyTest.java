@@ -7,6 +7,41 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LocalSkyTest {
+    @Test void pureExcavationKeepsProvenDiffuseAirAndUnchangedFaceWhileTilesArePending() {
+        var w=LocalSkyBenchmark.cave(); var clock=new java.util.concurrent.atomic.AtomicLong();
+        var f=new LightingFrame(clock::get); var c=new Camera2D(); c.restore(new Camera2D.View(16,16,2));
+        for(int n=0;n<240;n++) { clock.addAndGet(20_000_000); f.prepare(true,false,false,w,null,null,c,704,416,4); }
+        int[] points={index(f,181,145),index(f,184,145),index(f,176,152),index(f,170,145)};
+        int[] old=java.util.Arrays.stream(points).map(i->Byte.toUnsignedInt(f.columns()[i])).toArray();
+        for(int v:old) assertTrue(v>0);
+        boolean pending=false;
+        for(int n=0;n<42;n++) {
+            if(n<20) w.set(LocalSkyBenchmark.WALL,120+n,Material.AIR);
+            long rev=w.mutationRevision(); clock.addAndGet(20_000_000);
+            f.prepare(true,false,false,w,null,null,c,704,416,4);
+            pending|=f.localSky().ready()<f.localSky().tileCount();
+            for(int j=0;j<points.length;j++) {
+                assertTrue(Byte.toUnsignedInt(f.columns()[points[j]])>=old[j],"proof sample "+j+" frame "+n);
+                assertTrue(Byte.toUnsignedInt(f.displayColumns()[points[j]])>=old[j],"display sample "+j+" frame "+n);
+            }
+            assertEquals(rev,w.mutationRevision());
+        }
+        assertTrue(pending);
+        // A closure in the same journal batch as an excavation must not use the old floor.
+        w.set(LocalSkyBenchmark.WALL,140,Material.AIR);
+        w.set(LocalSkyBenchmark.SHAFT,48,Material.STONE);
+        f.prepare(true,false,false,w,null,null,c,704,416,4);
+        for(int p:points) assertEquals(0,Byte.toUnsignedInt(f.columns()[p]));
+        assertTrue(Byte.toUnsignedInt(f.displayColumns()[points[0]])>0);
+        for(int n=0;n<40;n++) { clock.addAndGet(20_000_000); f.prepare(true,false,false,w,null,null,c,704,416,4); }
+        for(int p:points) assertEquals(0,Byte.toUnsignedInt(f.displayColumns()[p]));
+        w.set(LocalSkyBenchmark.SHAFT,48,Material.AIR);
+        for(int n=0;n<90;n++) { clock.addAndGet(20_000_000); f.prepare(true,false,false,w,null,null,c,704,416,4); }
+        for(int p:points) assertTrue(Byte.toUnsignedInt(f.displayColumns()[p])>0);
+        assertTrue(f.localSky().retainedReads()<=LocalSky.RETAIN_READ_BUDGET);
+    }
+
+    private static int index(LightingFrame f,int x,int y) { return ((y-f.diffuse().top())*f.width()+x-f.left())*2; }
     private static void finish(LightingFrame f,World w,Camera2D camera,int width,int height,int size) {
         for(int i=0;i<300 && (i==0 || f.localSky().ready()!=f.localSky().tileCount());i++)
             f.prepare(true,false,false,w,null,null,camera,width,height,size);
