@@ -47,7 +47,9 @@ public final class DiffuseSky {
         if(tileCount>MAX_TILES) throw new IllegalStateException("Sky tile limit exceeded");
         int size=Math.multiplyExact(Math.multiplyExact(width,height),2);
         if(pixels.length<size) pixels=new byte[size];
-        columns.prepare(current,this.left,width);
+        int sourceLeft=Math.max(0,(tx0-1)*TILE-LocalSky.HALO);
+        int sourceRight=Math.min(current.width(),(tx1+1)*TILE+LocalSky.HALO);
+        columns.prepare(current,sourceLeft,sourceRight-sourceLeft);
         ready=calculations=fastCalculations=validationReads=0;
         nanos=System.nanoTime()-start;
     }

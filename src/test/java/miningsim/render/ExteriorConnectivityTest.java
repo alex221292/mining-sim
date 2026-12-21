@@ -53,7 +53,7 @@ class ExteriorConnectivityTest {
         var next=new World(800,401); next.set(1,0,Material.STONE);
         c.prepare(next,4); assertEquals(-1,c.brightness(1,1));
     }
-    @Test void nativeFrameActuallyUsesExteriorConnectivityAndRespondsToClosure() {
+    @Test void nativeFrameUsesLocalSkyAndRespondsToClosure() {
         var w=new World(20,20);
         for(int y=0;y<20;y++) for(int x=0;x<20;x++) w.set(x,y,Material.STONE);
         for(int y=0;y<3;y++) for(int x=0;x<20;x++) w.set(x,y,Material.AIR);
@@ -61,7 +61,8 @@ class ExteriorConnectivityTest {
         for(int y=10;y<15;y++) for(int x=7;x<14;x++) w.set(x,y,Material.AIR);
         var frame=new LightingFrame(); var camera=new miningsim.app.Camera2D();
         frame.prepare(true,true,false,w,null,null,camera,40,40,4);
-        assertTrue(frame.exterior().ready());
+        for(int n=0;n<20 && frame.localSky().ready()<frame.localSky().tileCount();n++) frame.prepare(true,true,false,w,null,null,camera,40,40,4);
+        assertEquals(frame.localSky().tileCount(),frame.localSky().ready());
         int i=(13*frame.width()+10)*2;
         assertEquals(255,Byte.toUnsignedInt(frame.columns()[i]));
         w.set(10,5,Material.STONE); long revision=w.mutationRevision();
@@ -76,6 +77,7 @@ class ExteriorConnectivityTest {
         assertEquals(255,Byte.toUnsignedInt(mask.cells()[(13-mask.top())*mask.width()+10-mask.left()]));
         w.set(10,5,Material.WATER);
         frame.prepare(true,true,false,w,null,null,camera,40,40,4);
+        for(int n=0;n<20 && frame.localSky().ready()<frame.localSky().tileCount();n++) frame.prepare(true,true,false,w,null,null,camera,40,40,4);
         assertEquals(255,Byte.toUnsignedInt(frame.columns()[i]));
     }
     @Test void continuousWaterMotionDoesNotRestartAStableRegion() {
@@ -93,9 +95,9 @@ class ExteriorConnectivityTest {
         for(int x=0;x<800;x++) if(x!=400) w.set(x,100,Material.STONE);
         var frame=new LightingFrame(); var camera=new miningsim.app.Camera2D();
         camera.restore(new miningsim.app.Camera2D.View(350,0,2));
-        for(int i=0;i<100 && (i==0 || !frame.exterior().ready());i++)
+        for(int i=0;i<200 && (i==0 || frame.localSky().ready()<frame.localSky().tileCount());i++)
             frame.prepare(true,false,false,w,null,null,camera,200,500,4);
-        assertTrue(frame.exterior().ready());
+        assertEquals(frame.localSky().tileCount(),frame.localSky().ready());
         int cave=((200-frame.diffuse().top())*frame.width()+400-frame.left())*2;
         int sky=((10-frame.diffuse().top())*frame.width()+390-frame.left())*2;
         assertEquals(255,Byte.toUnsignedInt(frame.columns()[cave]));
@@ -103,9 +105,9 @@ class ExteriorConnectivityTest {
         frame.prepare(true,false,false,w,null,null,camera,200,500,4);
         assertEquals(0,Byte.toUnsignedInt(frame.columns()[cave]));
         assertEquals(255,Byte.toUnsignedInt(frame.columns()[sky]));
-        for(int i=0;i<100 && !frame.exterior().ready();i++)
+        for(int i=0;i<200 && frame.localSky().ready()<frame.localSky().tileCount();i++)
             frame.prepare(true,false,false,w,null,null,camera,200,500,4);
-        assertTrue(frame.exterior().ready()); assertEquals(0,Byte.toUnsignedInt(frame.columns()[cave]));
+        assertEquals(frame.localSky().tileCount(),frame.localSky().ready()); assertEquals(0,Byte.toUnsignedInt(frame.columns()[cave]));
     }
     @Test void diagonalContactDoesNotConnectRegions() {
         var w=new World(3,3);
@@ -144,15 +146,14 @@ class ExteriorConnectivityTest {
         var w=new World(800,401,World.Mode.BEDROCK_ENABLED);
         for(int x=0;x<800;x++) w.set(x,70,Material.WATER);
         var frame=new LightingFrame(); var camera=new miningsim.app.Camera2D();
-        for(int tick=0;tick<45;tick++) {
+        for(int tick=0;tick<100;tick++) {
             Material next=(tick%2==0)?Material.AIR:Material.WATER;
             for(int x=0;x<800;x++) w.set(x,70,next);
             frame.prepare(true,false,false,w,null,null,camera,1600,800,4);
         }
-        assertTrue(frame.exterior().ready());
+        assertEquals(frame.localSky().tileCount(),frame.localSky().ready());
         assertEquals(800,frame.sky().readyCount());
-        assertEquals(0,frame.exterior().scanReads()); assertEquals(0,frame.sky().reads());
-        assertEquals(0,frame.exterior().work());
+        assertEquals(0,frame.sky().reads());
         int index=(60*frame.width()+400)*2;
         assertEquals(255,Byte.toUnsignedInt(frame.columns()[index]));
         assertEquals(255,Byte.toUnsignedInt(frame.columns()[index+1]));
@@ -208,7 +209,7 @@ class ExteriorConnectivityTest {
         for(int i=0;i<=w.materialJournalCapacity();i++) w.set(0,0,i%2==0?Material.WATER:Material.AIR);
         w.set(10,5,Material.STONE);
         frame.prepare(true,false,false,w,null,null,camera,40,40,4);
-        assertEquals(1,frame.exterior().resyncs()); assertEquals(1,frame.sky().resyncs());
+        assertEquals(1,frame.sky().resyncs());
         assertEquals(0,Byte.toUnsignedInt(frame.columns()[cave]));
     }
     @Test void clearMarkerForcesSafeResnapshotForBothConsumers() {

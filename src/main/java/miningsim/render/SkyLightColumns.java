@@ -4,7 +4,7 @@ import java.util.Arrays;
 import miningsim.world.World;
 
 /** Owner-thread, bounded incremental scan of current world cells, never a world snapshot. */
-public final class SkyLightColumns {
+public final class SkyLightColumns implements DirectSkyProof {
     public static final int CELL_BUDGET = 65_536, COLUMN_QUANTUM = 256;
     private World world;
     private int[] next = new int[0], first = new int[0];

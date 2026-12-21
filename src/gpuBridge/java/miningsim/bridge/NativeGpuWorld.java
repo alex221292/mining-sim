@@ -171,22 +171,8 @@ public final class NativeGpuWorld {
                     if (p.x<0.0 || p.y<0.0 || p.x>=worldSize.x || p.y>=worldSize.y) return vec3(1.0);
                     float ambient=0.0;
                     if (profileEnabled>0.5) {
-                        vec2 base=floor(p-vec2(0.5)), f=fract(p-vec2(0.5));
-                        vec2 raw=base-profileOrigin;
-                        vec2 q=clamp(raw,vec2(0.0),profileExtent-vec2(1.0));
-                        vec2 qx=clamp(raw+vec2(1.0,0.0),vec2(0.0),profileExtent-vec2(1.0));
-                        vec2 qy=clamp(raw+vec2(0.0,1.0),vec2(0.0),profileExtent-vec2(1.0));
-                        vec2 qxy=clamp(raw+vec2(1.0),vec2(0.0),profileExtent-vec2(1.0));
-                        vec4 a=texture2D(lightProfile,(q+0.5)/profileExtent);
-                        vec4 b=texture2D(lightProfile,(qx+0.5)/profileExtent);
-                        vec4 c=texture2D(lightProfile,(qy+0.5)/profileExtent);
-                        vec4 d=texture2D(lightProfile,(qxy+0.5)/profileExtent);
-                        if (a.a>0.5 && b.a>0.5 && c.a>0.5 && d.a>0.5)
-                            ambient=mix(mix(a.r,b.r,f.x),mix(c.r,d.r,f.x),f.y);
-                        else {
-                            vec2 nearest=clamp(floor(p)-profileOrigin,vec2(0.0),profileExtent-vec2(1.0));
-                            ambient=texture2D(lightProfile,(nearest+0.5)/profileExtent).r;
-                        }
+                        vec2 nearest=clamp(floor(p)-profileOrigin,vec2(0.0),profileExtent-vec2(1.0));
+                        ambient=texture2D(lightProfile,(nearest+0.5)/profileExtent).r;
                     }
                     float t=clamp(1.0-distance(p,lightSource.xy)/max(lightSource.z,0.0001),0.0,1.0);
                     float local=lightSource.w*t*t*(3.0-2.0*t);
