@@ -182,6 +182,7 @@ public final class Main {
 
         private void bridgeFailed(Throwable failure) {
             failure.printStackTrace();
+            lightingFrame.resetPresentation();
             if (bridge != null) {
                 try { remove(bridge.component()); } catch (RuntimeException | LinkageError cleanup) { failure.addSuppressed(cleanup); }
             }

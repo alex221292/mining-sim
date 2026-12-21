@@ -12,6 +12,7 @@ public final class LocalSky {
     public static final int TILE=16, RANGE=32, HALO=40, SIDE=TILE+2*HALO;
     public static final int MAX_TILES=2048, MAX_CACHE=4096, VALIDATION_BUDGET=65_536;
     public static final int FAST_BUDGET=128;
+    public static final long TRANSITION_NANOS=300_000_000L, COALESCE_NANOS=100_000_000L;
     private static final class Tile {
         final byte[] light=new byte[TILE*TILE];
         final long[] revisions=new long[SIDE], low=new long[SIDE], high=new long[SIDE];
@@ -19,6 +20,9 @@ public final class LocalSky {
         final int[] sources=new int[SIDE];
         boolean ready;
         int blockSize, kind;
+        float[] shown;
+        byte[] target;
+        long shownAt;
     }
     private final Map<Long,Tile> tiles=new LinkedHashMap<>(256,.75f,true);
     private final ArrayDeque<Tile> free=new ArrayDeque<>();
@@ -29,6 +33,8 @@ public final class LocalSky {
     private long[] formRevision=new long[0];
     private long journalCursor;
     private long nanos;
+    private boolean coalescing;
+    private long coalesceStart;
     private int ready, count, calculations, validationReads, cursor, prefetchCursor, validationCursor;
 
     private static long key(int x,int y) { return ((long)y<<32)|(x&0xffffffffL); }
@@ -46,20 +52,24 @@ public final class LocalSky {
         if(width==0 || height==0) { ready=count=calculations=validationReads=0; nanos=System.nanoTime()-start; return; }
         if(world!=current) {
             world=current; tiles.clear(); free.clear(); cursor=0; prefetchCursor=0; validationCursor=0;
+            coalescing=false;
             formRevision=new long[current.width()];
             journalCursor=current.materialJournalSequence();
         }
         long end=current.materialJournalSequence();
         if(end<0 || journalCursor<0) throw new IllegalStateException("Material journal unavailable");
+        boolean resetPresentation=false;
         if(!current.materialJournalAvailableAfter(journalCursor)) {
             java.util.Arrays.fill(formRevision,end); journalCursor=end;
+            resetPresentation=true;
         } else while(journalCursor<end) {
             long entry=current.materialJournalEntry(++journalCursor);
-            if(entry==World.MATERIAL_JOURNAL_RESET) { java.util.Arrays.fill(formRevision,journalCursor); continue; }
+            if(entry==World.MATERIAL_JOURNAL_RESET) { java.util.Arrays.fill(formRevision,journalCursor); resetPresentation=true; continue; }
             Material before=Material.fromId(World.materialJournalPrevious(entry));
             Material after=Material.fromId(World.materialJournalNext(entry));
             if(form(before)!=form(after)) formRevision[World.materialJournalCell(entry)%current.width()]=journalCursor;
         }
+        if(resetPresentation) resetPresentation();
         columns=proof;
         int right=left+width, bottom=top+height;
         int tx0=left/TILE, ty0=top/TILE, tx1=(right+TILE-1)/TILE, ty1=(bottom+TILE-1)/TILE;
@@ -77,7 +87,7 @@ public final class LocalSky {
         for(Iterator<Map.Entry<Long,Tile>> it=tiles.entrySet().iterator();remove>0 && it.hasNext();) {
             var e=it.next(); long k=e.getKey(); int x=(int)k,y=(int)(k>>>32);
             if(x<cx0 || x>=cx1 || y<cy0 || y>=cy1) {
-                Tile t=e.getValue(); t.ready=false; free.addLast(t); it.remove(); remove--;
+                Tile t=e.getValue(); t.ready=false; t.shown=null; t.target=null; free.addLast(t); it.remove(); remove--;
             }
         }
         if(remove!=0) throw new IllegalStateException("Sky cache exhausted");
@@ -149,6 +159,51 @@ public final class LocalSky {
             tiles.put(k,t);
         }
         if(t.ready && (t.blockSize!=blockSize || !valid(t,tx,ty))) t.ready=false;
+    }
+    /** Presentation only. Proven pixels stay unchanged and never use this state as a source. */
+    void present(int left,int top,int width,int height,byte[] proven,byte[] output,long now) {
+        int right=left+width,bottom=top+height;
+        boolean freeze=false;
+        if(ready<count) {
+            if(!coalescing) { coalescing=true; coalesceStart=now; freeze=true; }
+        } else coalescing=false;
+        long elapsed=now-coalesceStart;
+        if(coalescing && elapsed<0) { coalesceStart=now; elapsed=0; }
+        boolean publish=!coalescing || elapsed>=COALESCE_NANOS;
+        int tx0=left/TILE,ty0=top/TILE,tx1=(right+TILE-1)/TILE,ty1=(bottom+TILE-1)/TILE;
+        for(int ty=ty0;ty<ty1;ty++) for(int tx=tx0;tx<tx1;tx++) {
+            Tile tile=tiles.get(key(tx,ty));
+            if(tile.shown==null) {
+                tile.shown=new float[TILE*TILE]; java.util.Arrays.fill(tile.shown,Float.NaN);
+                tile.target=new byte[TILE*TILE]; tile.shownAt=now;
+            }
+            long delta=now-tile.shownAt;
+            if(delta<0) delta=0;
+            if(delta>TRANSITION_NANOS) delta=TRANSITION_NANOS;
+            float step=(float)(255.0*delta/TRANSITION_NANOS);
+            for(int j=0;j<TILE*TILE;j++) {
+                float current=tile.shown[j]; if(Float.isNaN(current)) continue;
+                int target=Byte.toUnsignedInt(tile.target[j]);
+                tile.shown[j]=current<target?Math.min(target,current+step):Math.max(target,current-step);
+                if(freeze) tile.target[j]=(byte)Math.round(tile.shown[j]);
+            }
+            tile.shownAt=now;
+            for(int y=Math.max(top,ty*TILE);y<Math.min(bottom,(ty+1)*TILE);y++)
+                for(int x=Math.max(left,tx*TILE);x<Math.min(right,(tx+1)*TILE);x++) {
+                    int i=((y-top)*width+x-left)*2, j=(y%TILE)*TILE+x%TILE;
+                    int target=Byte.toUnsignedInt(proven[i]);
+                    if(Float.isNaN(tile.shown[j])) { tile.shown[j]=target; tile.target[j]=(byte)target; }
+                    else if(publish) tile.target[j]=(byte)target;
+                    output[i]=(byte)Math.round(tile.shown[j]);
+                    output[i+1]=proven[i+1];
+                }
+        }
+    }
+    /** Discard visual history on loss of session/proof or lighting disable. */
+    void resetPresentation() {
+        for(Tile tile:tiles.values()) { tile.shown=null; tile.target=null; }
+        for(Tile tile:free) { tile.shown=null; tile.target=null; }
+        coalescing=false;
     }
     private boolean sourcesReady(int tx) {
         for(int x=Math.max(0,tx*TILE-HALO);x<Math.min(world.width(),tx*TILE+TILE+HALO);x++)

@@ -336,7 +336,7 @@ public final class NativeGpuWorld {
                     if(profileBytes!=null) { MemoryUtil.memFree(profileBytes); profileBytes=null; }
                     profileBytes=allocateOverlay(bytes);
                 }
-                profileBytes.clear(); profileBytes.put(lighting.columns(),0,bytes).flip();
+                profileBytes.clear(); profileBytes.put(lighting.displayColumns(),0,bytes).flip();
                 glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D,profileTexture); glPixelStorei(GL_UNPACK_ALIGNMENT,1);
                 if(profileWidth!=lighting.diffuse().width() || profileHeight!=lighting.diffuse().height()) {
                     glTexImage2D(GL_TEXTURE_2D,0,GL_LUMINANCE_ALPHA,lighting.diffuse().width(),lighting.diffuse().height(),0,GL_LUMINANCE_ALPHA,GL_UNSIGNED_BYTE,(ByteBuffer)null);

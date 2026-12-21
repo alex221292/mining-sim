@@ -58,7 +58,7 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 
 ## GPU Rendering & Visual Effects — after M7.8, before M8
 
-**Local sky gradient:** implemented; user visual acceptance pending. Bounded world-aligned local light tiles replace the active full-world binary exterior snapshot. Direct sky remains full in open shafts; four-neighbor diffuse light fades behind cover, with separate surface readability. No GUI or GPU benchmark was run by the agent. [Rules, limits and checks](native-gpu-lighting.md).
+**Local sky gradient:** implemented; initial visual acceptance identified jumps and waves during edits. The acceptance fix adds bounded visual adaptation and coalesced tile publication; repeat user acceptance is pending. Bounded world-aligned local light tiles replace the active full-world binary exterior snapshot. Direct sky remains full in open shafts; four-neighbor diffuse light fades behind cover, with separate surface readability. No GUI or GPU benchmark was run by the agent. [Rules, limits and checks](native-gpu-lighting.md).
 
 **Experimental exterior connectivity:** manually accepted by the user after the surface-water journal correction. The user reports good appearance outdoors and in caves, no visible flicker and no noticed FPS drop in the same worlds at the reported four-cell scale with different zoom levels. No per-case breakdown, 8×8 result or controlled benchmark was supplied. Daylight fills all transparent cells connected to the top, including deep open shafts; a distance gradient remains future work. [Contract, verification and limitations](native-gpu-lighting.md).
 
