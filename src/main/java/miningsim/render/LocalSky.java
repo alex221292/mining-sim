@@ -12,7 +12,8 @@ public final class LocalSky {
     public static final int TILE=16, RANGE=32, HALO=40, SIDE=TILE+2*HALO;
     public static final int MAX_TILES=2048, MAX_CACHE=4096, VALIDATION_BUDGET=65_536;
     public static final int FAST_BUDGET=128;
-    public static final int SURFACE_READ_BUDGET=4096*8;
+    public static final int SURFACE_MARGIN=8;
+    public static final int SURFACE_READ_BUDGET=4*MAX_TILES*TILE*TILE+32*(4096+MAX_TILES*TILE);
     public static final long TRANSITION_NANOS=300_000_000L, COALESCE_NANOS=100_000_000L;
     private static final class Tile {
         final byte[] light=new byte[TILE*TILE];
@@ -154,27 +155,43 @@ public final class LocalSky {
                     pixels[i+1]=(byte)(t.ready || direct?255:0);
                 }
         }
-        // Proven direct surface is independent of diffuse-tile readiness and is never propagated.
+        // Four bounded line sweeps use only proven direct air; they never seed the diffuse solver.
         surfaceReads=0;
+        int x0=Math.max(0,left-SURFACE_MARGIN), x1=Math.min(world.width(),right+SURFACE_MARGIN);
+        int y0=Math.max(0,top-SURFACE_MARGIN), y1=Math.min(world.height(),bottom+SURFACE_MARGIN);
+        for(int y=top;y<bottom;y++) {
+            surfaceSweep(x0,y,1,0,x1-x0,left,top,width,height,blockSize,pixels,false);
+            surfaceSweep(x1-1,y,-1,0,x1-x0,left,top,width,height,blockSize,pixels,false);
+        }
         for(int x=left;x<right;x++) {
-            if(!columns.ready(x)) continue;
-            int first=columns.firstOpaque(x);
-            if(first>=world.height() || first>=bottom || (long)first+blockSize<=top) continue;
-            Material surface=world.get(x,first); surfaceReads++;
-            int depth=SurfaceReadability.depth(surface,blockSize);
-            for(int d=0;d<depth && first+d<world.height();d++) {
-                if(d>0) {
-                    surfaceReads++;
-                    if(!SurfaceReadability.sameForm(surface,world.get(x,first+d))) break;
-                }
-                int y=first+d; if(y<top || y>=bottom) continue;
-                int cell=(y-top)*width+x-left, floor=SurfaceReadability.intensity(d,depth), i=cell*2;
-                directSurface[cell]=(byte)floor;
-                if(Byte.toUnsignedInt(pixels[i])<floor) pixels[i]=(byte)floor;
-                pixels[i+1]=(byte)255;
-            }
+            boolean skyFace=y0==0 && columns.ready(x) && columns.firstOpaque(x)==0;
+            surfaceSweep(x,y0,0,1,y1-y0,left,top,width,height,blockSize,pixels,skyFace);
+            surfaceSweep(x,y1-1,0,-1,y1-y0,left,top,width,height,blockSize,pixels,false);
         }
         nanos=System.nanoTime()-start;
+    }
+    private void surfaceSweep(int x,int y,int dx,int dy,int length,int left,int top,int width,int height,
+                              int blockSize,byte[] pixels,boolean exposed) {
+        byte previous=1; int run=0;
+        for(int n=0;n<length;n++,x+=dx,y+=dy) {
+            Material material=world.get(x,y); surfaceReads++;
+            byte current=form(material);
+            if(current==1) {
+                exposed=columns.ready(x) && y<columns.firstOpaque(x);
+                run=0;
+            } else {
+                if(current==previous) run++;
+                else { exposed=previous==1 && exposed; run=1; }
+                int depth=SurfaceReadability.depth(material,blockSize);
+                if(exposed && run<=depth && x>=left && x<left+width && y>=top && y<top+height) {
+                    int cell=(y-top)*width+x-left, floor=SurfaceReadability.intensity(run-1,depth), i=cell*2;
+                    if(Byte.toUnsignedInt(directSurface[cell])<floor) directSurface[cell]=(byte)floor;
+                    if(Byte.toUnsignedInt(pixels[i])<floor) pixels[i]=(byte)floor;
+                    pixels[i+1]=(byte)255;
+                }
+            }
+            previous=current;
+        }
     }
     private void validateOrAllocate(int tx,int ty,int blockSize) {
         long k=key(tx,ty); Tile t=tiles.get(k);
