@@ -99,12 +99,12 @@ Simulation and authoritative gameplay remain headless and backend-independent; r
 
 ## M8 — Equipment & Tool Usage
 
-Provisional design slices, not approved gameplay rules:
+Design slices: M8a decisions below are approved for design, not implemented or authorized for BUILD. Later slices remain provisional:
 
-- **M8a — Equipment model:** equipment references concrete uniquely owned item instances, without copying or duplication. Agree slots, ownership transfers and unequip behavior before BUILD.
+- **M8a — Equipment model:** one active tool slot references an eligible unique instance in the player's personal inventory. UI and persistence are included in this slice; mining and wear remain unchanged. The agreed decisions, open questions and future carousel are in the [M8a contract](m8a-equipment.md). Agree the visual reference and BUILD specification before implementation.
 - **M8b — Tool use:** define tool eligibility and interaction with mining and collection, including rates and failure feedback. Preserve matter, ore and instance identity.
 - **M8c — Durability:** wear occurs only for useful work. Define precisely what counts as useful work, granularity, exhaustion and failed/cancelled operations before BUILD.
-- **M8d — Integration:** UI, persistence and regression scenarios as specifically agreed. No crafting or repair is implied.
+- **M8d — Integration:** any additional UI, persistence and regression scenarios as specifically agreed; M8a's own UI and persistence belong to M8a. No crafting or repair is implied.
 
 Dependencies: M7.6–M7.8 and item-instance foundation. Verify deterministic behavior and conservation under capacity limits and interrupted operations.
 
