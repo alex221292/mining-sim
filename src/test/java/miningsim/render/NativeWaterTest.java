@@ -108,4 +108,51 @@ class NativeWaterTest {
         data.prepare(world, null, camera, 48, 48);
         assertTrue(edge(2, 2));
     }
+    @Test void oneRowStepsBevelTowardConnectedLowerWaterAndKeepTheirRim() {
+        set(4, 4, Material.WATER); set(5, 4, Material.WATER);
+        for (int x = 2; x <= 7; x++) set(x, 5, Material.WATER);
+        long revision = world.mutationRevision();
+        prepare();
+        assertEquals(BEVEL_BASE + BEVEL_LEFT + BEVEL_OTHER_WATER, code(4, 4));
+        assertEquals(BEVEL_BASE + BEVEL_RIGHT + BEVEL_OTHER_WATER, code(5, 4));
+        assertTrue(code(3, 5) < BEVEL_BASE); // Keep the connected lower surface flat.
+        assertEquals(revision, world.mutationRevision());
+
+        camera.restore(new Camera2D.View(4, 4, 16));
+        prepareContour(world, 1, 1); // The entire lower row lies outside the viewport.
+        assertEquals(BEVEL_BASE + BEVEL_LEFT + BEVEL_OTHER_WATER, code(4, 4));
+        set(3, 5, Material.AIR);
+        prepareContour(world, 1, 1);
+        assertTrue(code(4, 4) < BEVEL_BASE);
+        assertTrue(edge(4, 4));
+    }
+    @Test void aSingleConnectedBumpBevelsOnBothSidesButNotThroughObstacles() {
+        set(4, 4, Material.WATER);
+        for (int x = 3; x <= 5; x++) set(x, 5, Material.WATER);
+        prepare();
+        assertEquals(BEVEL_BASE + BEVEL_BOTH, code(4, 4));
+        set(3, 4, Material.STONE);
+        prepare();
+        assertEquals(BEVEL_BASE + BEVEL_RIGHT, code(4, 4));
+        set(4, 3, Material.WOOD); // Under a ceiling.
+        prepare();
+        assertTrue(code(4, 4) < BEVEL_BASE);
+        set(4, 3, Material.AIR); set(4, 5, Material.AIR); // Only diagonal water remains.
+        prepare();
+        assertTrue(code(4, 4) < BEVEL_BASE);
+    }
+    @Test void bevelPreservesBackgroundAndDoesNotRunOnOverviewOrAtWorldBoundary() {
+        set(0, 4, Material.WATER); set(0, 5, Material.WATER); set(1, 5, Material.WATER);
+        set(4, 0, Material.WATER); set(4, 1, Material.WATER); set(5, 1, Material.WATER);
+        prepare();
+        assertEquals(BEVEL_BASE + BEVEL_RIGHT, code(0, 4));
+        assertTrue(code(4, 0) < BEVEL_BASE);
+        int[] surface = new int[12], stone = new int[12];
+        var profile = new miningsim.world.GeologyProfile(12, surface, stone);
+        data.prepare(world, profile, camera, 48, 48);
+        assertEquals(BEVEL_BASE + 2 * BEVEL_BACKGROUND_STRIDE + BEVEL_RIGHT, code(0, 4));
+        camera.zoomAt(3.99, 0, 0);
+        data.prepare(world, profile, camera, 48, 48);
+        assertEquals(Material.WATER.id(), code(0, 4));
+    }
 }

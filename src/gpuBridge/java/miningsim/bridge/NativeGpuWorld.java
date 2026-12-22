@@ -223,9 +223,30 @@ public final class NativeGpuWorld {
                     float code=id-129.0, flags=mod(code,32.0);
                     float topOpen=mod(flags,2.0), bottomOpen=mod(floor(flags/2.0),2.0);
                     float leftOpen=mod(floor(flags/4.0),2.0), rightOpen=mod(floor(flags/8.0),2.0);
+                    float bg=floor(code/32.0);
+                    bool rim=flags>=16.0;
                     vec2 q=fract(camera+screen/zoom);
                     float mask=1.0, topInset=0.0;
-                    if(mod(flags,16.0)==15.0) {
+                    if(id>=225.0) {
+                        // 0..2 slope left, 3..5 slope right, 6 both. For one slope the
+                        // other face is closed by default, water at +1, air at +2.
+                        float bevel=id-225.0, shape=mod(bevel,8.0);
+                        bg=floor(bevel/8.0);
+                        rim=shape==1.0 || shape==4.0;
+                        bool sloped=q.x<0.5 ? shape<3.0 || shape==6.0 : shape>=3.0;
+                        if(sloped) {
+                            // Reach the lower surface at the side without painting in AIR.
+                            topInset=max(0.0,1.0-2.0*min(q.x,1.0-q.x));
+                            float feather=min(0.035,topInset*0.5);
+                            if(feather>0.0) mask=smoothstep(-feather,feather,q.y-topInset);
+                        } else if(shape==2.0 || shape==5.0) {
+                            // Preserve the shallow corner round on the other exposed side.
+                            float radius=0.24;
+                            float dx=max(0.0,radius-min(q.x,1.0-q.x));
+                            topInset=radius-sqrt(max(0.0,radius*radius-dx*dx));
+                            if(dx>0.0) mask=smoothstep(topInset,topInset+0.07,q.y);
+                        }
+                    } else if(mod(flags,16.0)==15.0) {
                         // Fully exposed isolated drop. Never reaches a diagonal neighbor.
                         mask=1.0-smoothstep(0.82,1.0,length((q-0.5)/vec2(0.32,0.44)));
                     } else {
@@ -244,12 +265,11 @@ public final class NativeGpuWorld {
                         }
                     }
                     vec3 water=vec3(34.0,110.0,174.0)/255.0;
-                    if(flags>=16.0) {
+                    if(rim) {
                         float edge=1.0-smoothstep(0.085,0.125,q.y-topInset);
                         water=mix(water,vec3(76.0,145.0,190.0)/255.0,edge);
                     }
                     if(mask<1.0) {
-                        float bg=floor(code/32.0);
                         vec3 backdrop;
                         if(bg<0.5) {
                             vec2 p=mod(cell,64.0);

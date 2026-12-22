@@ -12,6 +12,9 @@ public final class VisibleWorldData {
     public static final int CONTOUR_BASE = 129;
     public static final int OPEN_TOP = 1, OPEN_BOTTOM = 2, OPEN_LEFT = 4, OPEN_RIGHT = 8, CONTOUR_EDGE = 16;
     public static final int BACKGROUND_STRIDE = 32;
+    public static final int BEVEL_BASE = 225, BEVEL_BACKGROUND_STRIDE = 8;
+    public static final int BEVEL_LEFT = 0, BEVEL_RIGHT = 3, BEVEL_BOTH = 6;
+    public static final int BEVEL_OTHER_WATER = 1, BEVEL_OTHER_AIR = 2;
     public static final double CONTOUR_MIN_ZOOM = 4.0;
     private byte[] cells = new byte[0];
     private int left, top, width, height;
@@ -64,7 +67,21 @@ public final class VisibleWorldData {
         if (top == Material.AIR && (left == Material.WATER || right == Material.WATER) && edgeSupport(bottom))
             flags |= CONTOUR_EDGE;
         int background = profile == null ? 0 : profile.rockAt(x, y + 0.5) ? 2 : 1;
+        // The two lower cells must share a water face. Diagonal contact alone is not enough.
+        if (top == Material.AIR && bottom == Material.WATER) {
+            boolean downLeft = left == Material.AIR && world.get(x - 1, y + 1) == Material.WATER;
+            boolean downRight = right == Material.AIR && world.get(x + 1, y + 1) == Material.WATER;
+            if (downLeft || downRight) {
+                int shape = downLeft && downRight ? BEVEL_BOTH
+                        : downLeft ? BEVEL_LEFT + bevelOtherSide(right) : BEVEL_RIGHT + bevelOtherSide(left);
+                return BEVEL_BASE + background * BEVEL_BACKGROUND_STRIDE + shape;
+            }
+        }
         return CONTOUR_BASE + background * BACKGROUND_STRIDE + flags;
+    }
+    private static int bevelOtherSide(Material side) {
+        if (side == Material.WATER) return BEVEL_OTHER_WATER; // Retains the rim on this upper cell.
+        return side == Material.AIR ? BEVEL_OTHER_AIR : 0;
     }
     public byte[] cells() { return cells; }
     public int left() { return left; }

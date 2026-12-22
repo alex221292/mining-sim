@@ -1,5 +1,17 @@
 # Native GPU World (experimental)
 
+## Short waterline bevel — verification pending
+
+The follow-up user check found that the waterline still looked square. The user corrected the FPS baseline: `base` also ran at about 38 FPS on the same world, and `fix` showed 40+ FPS with the world in view. These observations establish neither a regression nor an improvement.
+
+At detailed zoom (≥4 logical pixels per cell), an upper water cell with AIR above can bevel toward a side with AIR at its height if both lower cells are WATER. This requires a shared water face below, not diagonal contact alone. Each slope descends one row over half a cell, entirely within the upper WATER cell, and can apply on both sides of a single bump. The removed part shows the existing lit world background. The rim follows the slope where the original rim rule allows it. Straight shores, isolated drops, straight narrow streams and the overview path keep their existing treatment. There is no bevel into solid cells, out of the world or beneath a ceiling.
+
+Reserved codes 225–246 encode the bevel and background in the existing one-byte payload. Detailed preparation adds at most two diagonal reads, and only for a WATER cell with AIR above, WATER below and an AIR side (at most six neighbor reads total per visible WATER cell). The overview adds no work; there are no new buffers or passes. Physics, lighting rules, Java2D and Bridge are unchanged.
+
+For acceptance, compare a one-row step and a one-cell bump, a long flat shoreline, a wall/ceiling, isolated drops and a straight narrow stream. Recheck the seed 431039 scene at detailed zoom, pan through the viewport boundary and zoom below 4. In IntelliJ IDEA use the Native launch configuration with `MSIM_NATIVE_WATER_PROBE=fix` (or unset).
+
+With process-local Corretto 25.0.5, `gradlew.bat test --tests miningsim.render.NativeWaterTest --tests miningsim.NativeGpuWorldTest --tests miningsim.GpuBridgeTest --tests miningsim.PlayerPresentationTest compileGpuBridgeJava` and `gradlew.bat test build compileGpuBridgeJava` passed. These checks cover packing, not GLSL execution or appearance; GUI and performance measurements have not been run for this change.
+
 ## Water silhouette and FPS follow-up — verification pending
 
 In manual checks of `c87cc18`, the user liked the water color but found square shoreline cells and individual cells looked like sand. They observed about 55 FPS before the change and 35–38 FPS afterward with the entire scene in view at the reported four-cell scale; PLAYER at maximum zoom remained at 57–60 FPS. This was not a controlled comparison, and the cause has not been established.
