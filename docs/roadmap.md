@@ -58,7 +58,7 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 
 ## GPU Rendering & Visual Effects — after M7.8, before M8
 
-**Inventory and catalog GPU background:** attempt `8acc08d` rejected by the user after Native GUI review; a follow-up candidate is implemented and awaits GUI review. [Observed failure and candidate](native-gpu-world.md#inventory-and-catalog-background--rejected-in-user-gui-review).
+**Inventory and catalog GPU background — accepted by the user:** after rejecting `8acc08d`, the user reported the follow-up `7f043dc` looks right, the manual cases passed, and GPU Bridge and Java2D were OK. No per-case breakdown was supplied. [History and acceptance](native-gpu-world.md#inventory-and-catalog-background--user-accepted).
 
 **Calm water in Native GPU World — accepted by the user:** the final waterline uses local one-row slopes and low rounded bumps in place of sharp isolated peaks. The user checked the manual cases and reported no observed regressions at `bdd08b3`. Headless tests and build passed. No controlled FPS comparison was supplied; the corrected observations do not establish a regression or improvement. Java2D and Bridge are unchanged. [Rules and acceptance](native-gpu-world.md#short-waterline-bevel--user-accepted).
 
