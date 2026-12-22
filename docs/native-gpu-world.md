@@ -16,9 +16,9 @@ To reproduce the manual checks, compare a one-row step and a one-cell bump, a lo
 
 With process-local Corretto 25.0.5, `gradlew.bat test --tests miningsim.render.NativeWaterTest --tests miningsim.NativeGpuWorldTest --tests miningsim.GpuBridgeTest --tests miningsim.PlayerPresentationTest compileGpuBridgeJava` and `gradlew.bat test build compileGpuBridgeJava` passed. These checks cover packing, not GLSL execution or appearance; GUI and performance measurements have not been run for this change.
 
-## Water silhouette and FPS follow-up
+## Initial water silhouette (`6b506d3`, historical)
 
-In manual checks of `c87cc18`, the user liked the water color but found square shoreline cells and individual cells looked like sand. They observed about 55 FPS before the change and 35–38 FPS afterward with the entire scene in view at the reported four-cell scale; PLAYER at maximum zoom remained at 57–60 FPS. This was not a controlled comparison, and the cause has not been established.
+In manual checks of `c87cc18`, the user liked the water color but found square shoreline cells and individual cells looked like sand. The initial FPS comparison was later corrected; see the [accepted result and corrected baseline](#short-waterline-bevel--user-accepted). The neighbor-read limits below describe `6b506d3`, before the bevel was added.
 
 Below **4 logical viewport pixels per cell** (zoom, not block size), Native uses the pre-water world shader with the new blue in the atlas: no water branch, neighbor reads or edge. The transition at zoom 4 is discrete. At and above 4, up to four cardinal neighbors are read per visible WATER cell, including offscreen neighbors. There are no diagonal reads. Only AIR opens a side; world bounds and material contacts are closed. Four open sides select a soft, vertically elongated drop. Two open lateral sides narrow a vertical stream, retaining a continuous center through shared faces. Other exposed corners round slightly; the original local rim rule is unchanged, and the rim follows the curved top where eligible. The mask never draws into another cell. Removed corners show the corresponding existing AIR, sky or rock background under the same light; no blending between water bodies, motion history or new lighting rule is involved. A wide fall can still qualify for the rim. The overview intentionally does not distinguish drops from other cells by shape.
 
@@ -30,7 +30,7 @@ After acceptance, the temporary launch modes and their extra F12 packing sample 
 
 After cleanup, the focused headless command listed above and `gradlew.bat test build compileGpuBridgeJava` passed again with process-local Corretto 25.0.5. The accepted world shader sources were unchanged; no GUI or GPU benchmark was run for the cleanup.
 
-Visually check the entire lake and a close view, underground water, breakthrough into a shaft, isolated drops, thin streams, puddles and banks; check pan/zoom, pause/step, L/H and the player. Keep the original overall performance within repeat-run variation and verify PLAYER stability. No GUI/GPU run or benchmark has been performed for this follow-up; no FPS recovery is claimed.
+The original manual checklist covered overview and close views of the lake, underground water, breakthrough into a shaft, isolated drops, thin streams, puddles and banks, plus pan/zoom, pause/step, L/H and the player. The final acceptance and limits of the FPS observations are recorded above.
 
 With process-local Corretto 25.0.5, `gradlew.bat test --tests miningsim.render.NativeWaterTest --tests miningsim.NativeGpuWorldTest --tests miningsim.GpuBridgeTest --tests miningsim.PlayerPresentationTest compileGpuBridgeJava` and `gradlew.bat test build compileGpuBridgeJava` passed. These checks cover cell encoding and render preparation, not GLSL execution or appearance.
 
