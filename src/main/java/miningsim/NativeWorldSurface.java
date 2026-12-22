@@ -6,6 +6,7 @@ import miningsim.render.VisibleWorldData;
 
 /** EDT-only experimental native world presentation. */
 public interface NativeWorldSurface extends BridgeSurface {
+    default VisibleWorldData.WaterDetail waterDetail(Camera2D camera) { return VisibleWorldData.waterDetail(camera.zoom()); }
     void presentWorld(VisibleWorldData data, Camera2D camera, BufferedImage overlay);
     default void presentWorld(VisibleWorldData data, Camera2D camera, BufferedImage overlay, miningsim.render.BlockOverlayData blocks) { presentWorld(data,camera,overlay); }
     default void presentWorld(VisibleWorldData data, Camera2D camera, BufferedImage overlay, miningsim.render.BlockOverlayData blocks, miningsim.render.PlayerSprite player) { presentWorld(data,camera,overlay,blocks); }

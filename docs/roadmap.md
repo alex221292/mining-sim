@@ -58,7 +58,7 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 
 ## GPU Rendering & Visual Effects — after M7.8, before M8
 
-**Calm water in Native GPU World:** implemented; user visual and performance acceptance pending. Static, locally classified water edge uses existing lighting; Java2D and Bridge retain their previous appearance. [Rules and checks](native-gpu-world.md#calm-water--implemented-user-acceptance-pending).
+**Calm water in Native GPU World:** the user liked the first-stage color but reported square silhouettes and an uncontrolled overview FPS drop. A bounded contour and a simpler overview path with temporary comparison modes are implemented; headless tests and build passed, user visual and performance verification remain pending. Java2D and Bridge are unchanged. [Rules and checks](native-gpu-world.md#water-silhouette-and-fps-follow-up--verification-pending).
 
 **Local sky gradient: accepted by the user after manual testing.** Bounded world-aligned tiles replace the full-world exterior snapshot. The final fixes stabilize direct surface light and preserve proven diffuse lower bounds during pure excavation. The user found the result acceptable with reservations and reported that FPS returned to its previous level; no controlled FPS comparison or absence of flicker is established. [Acceptance, results and limits](native-gpu-lighting.md#user-acceptance).
 

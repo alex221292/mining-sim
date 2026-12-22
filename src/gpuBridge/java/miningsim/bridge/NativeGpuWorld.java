@@ -11,6 +11,7 @@ import miningsim.app.Camera2D;
 import miningsim.render.Java2DRenderer;
 import miningsim.render.GlCompatibilityCheck;
 import miningsim.render.VisibleWorldData;
+import miningsim.render.VisibleWorldData.WaterDetail;
 import miningsim.render.OverlayStaging;
 import miningsim.render.BlockOverlayData;
 import miningsim.render.BlockSeams;
@@ -38,12 +39,15 @@ public final class NativeGpuWorld {
         GLData data = new GLData(); data.majorVersion = 2; data.minorVersion = 1; return data;
     }
     private static final class Surface extends AWTGLCanvas implements NativeWorldSurface {
+        // Temporary acceptance probe; no runtime/UI setting or persisted preference.
+        private final String waterProbe = System.getenv().getOrDefault("MSIM_NATIVE_WATER_PROBE", "fix");
         private VisibleWorldData data;
         private Camera2D camera;
         private BufferedImage overlay;
         private ByteBuffer worldBytes;
         private final OverlayStaging overlayStaging = new OverlayStaging(Surface::allocateOverlay, MemoryUtil::memFree);
         private int worldTexture, overlayTexture, atlas, sky, rock, program, layerProgram, profileTexture, profileWidth, profileHeight;
+        private int flatProgram, contourProgram;
         private int shadowTexture, shadowWidth, shadowHeight;
         private ByteBuffer shadowBytes;
         private ByteBuffer profileBytes;
@@ -55,7 +59,20 @@ public final class NativeGpuWorld {
         private BlockOverlayData blockData;
         private int ww, wh, ow, oh;
         private long worldNanos, overlayNanos, overlayCopyNanos, blockDrawNanos, blockUploadNanos, blockStageNanos;
-        Surface() { super(request()); }
+        Surface() {
+            super(request());
+            switch (waterProbe) {
+                case "base", "first", "pack", "shader", "fix" -> { }
+                default -> throw new IllegalArgumentException("Unknown MSIM_NATIVE_WATER_PROBE: " + waterProbe);
+            }
+        }
+        @Override public WaterDetail waterDetail(Camera2D camera) {
+            return switch (waterProbe) {
+                case "first", "pack" -> WaterDetail.FIRST_EDGE;
+                case "fix" -> VisibleWorldData.waterDetail(camera.zoom());
+                default -> WaterDetail.FLAT;
+            };
+        }
         private static ByteBuffer allocateOverlay(int size) {
             try { return MemoryUtil.memAlloc(size); }
             catch (OutOfMemoryError failure) { throw new IllegalStateException("Overlay native staging allocation failed", failure); }
@@ -102,7 +119,14 @@ public final class NativeGpuWorld {
             // Some legacy contexts report no profile bit. Probe what we use instead of claiming a profile.
             glBegin(GL_POINTS); glEnd();
             GlCompatibilityCheck.verifyLegacyProbe(glGetError());
-            program = linkWorld(); layerProgram = linkLayer();
+            System.out.println("Native water comparison: " + waterProbe);
+            flatProgram = linkWorld(switch (waterProbe) {
+                case "first", "shader" -> FIRST_WATER;
+                case "pack" -> "if(id==67.0) id=3.0;\n";
+                default -> "";
+            });
+            if (waterProbe.equals("fix")) contourProgram = linkWorld(CONTOUR_WATER);
+            layerProgram = linkLayer();
             worldTexture = texture(); overlayTexture = texture(); atlas = texture(); sky = texture(); rock = texture();
             profileTexture=texture();
             shadowTexture=texture();
@@ -120,7 +144,8 @@ public final class NativeGpuWorld {
             blockImage.setRGB(1664,0,0xffffffff); uploadStatic(blockAtlas,blockImage);
             BufferedImage patterns = new BufferedImage(64, 64 * Material.values().length, BufferedImage.TYPE_INT_ARGB);
             for (Material m : Material.values()) for (int y=0;y<64;y++) for (int x=0;x<64;x++)
-                patterns.setRGB(x, Byte.toUnsignedInt(m.id())*64+y, Java2DRenderer.materialPixel(m,x,y));
+                patterns.setRGB(x, Byte.toUnsignedInt(m.id())*64+y, m == Material.WATER && waterProbe.equals("fix")
+                        ? 0xff226eae : Java2DRenderer.materialPixel(m,x,y));
             uploadStatic(atlas, patterns);
             try {
                 uploadStatic(sky, background("/background-sky.png"));
@@ -185,7 +210,61 @@ public final class NativeGpuWorld {
                     return min(vec3(1.0),vec3(ambient+sandboxFloor)+local*lightColor);
                 }
                 """;
-        private static int linkWorld() {
+        private static final String FIRST_WATER = """
+                if(id==3.0 || id==67.0) {
+                    vec3 water=vec3(34.0,110.0,174.0)/255.0;
+                    if(id==67.0 && fract(camera.y+screen.y/zoom)<0.125)
+                        water=vec3(76.0,145.0,190.0)/255.0;
+                    gl_FragColor=vec4(water*lighting(),1.0); return;
+                }
+                """;
+        private static final String CONTOUR_WATER = """
+                if(id>=129.0) {
+                    float code=id-129.0, flags=mod(code,32.0);
+                    float topOpen=mod(flags,2.0), bottomOpen=mod(floor(flags/2.0),2.0);
+                    float leftOpen=mod(floor(flags/4.0),2.0), rightOpen=mod(floor(flags/8.0),2.0);
+                    vec2 q=fract(camera+screen/zoom);
+                    float mask=1.0, topInset=0.0;
+                    if(mod(flags,16.0)==15.0) {
+                        // Fully exposed isolated drop. Never reaches a diagonal neighbor.
+                        mask=1.0-smoothstep(0.82,1.0,length((q-0.5)/vec2(0.32,0.44)));
+                    } else {
+                        float stream=leftOpen*rightOpen;
+                        float xDist=min(q.x,1.0-q.x)-0.16*stream;
+                        if(stream>0.5) mask=smoothstep(0.0,0.08,xDist);
+                        // Round only exterior corners. Do not cut across a shared water face.
+                        float sideOpen=q.x<0.5 ? leftOpen : rightOpen;
+                        float endOpen=q.y<0.5 ? topOpen : bottomOpen;
+                        if(sideOpen*endOpen>0.5) {
+                            float radius=0.24;
+                            float dx=max(0.0,radius-xDist);
+                            float inset=radius-sqrt(max(0.0,radius*radius-dx*dx));
+                            if(q.y<0.5) topInset=inset;
+                            if(dx>0.0) mask*=smoothstep(inset,inset+0.07,min(q.y,1.0-q.y));
+                        }
+                    }
+                    vec3 water=vec3(34.0,110.0,174.0)/255.0;
+                    if(flags>=16.0) {
+                        float edge=1.0-smoothstep(0.085,0.125,q.y-topInset);
+                        water=mix(water,vec3(76.0,145.0,190.0)/255.0,edge);
+                    }
+                    if(mask<1.0) {
+                        float bg=floor(code/32.0);
+                        vec3 backdrop;
+                        if(bg<0.5) {
+                            vec2 p=mod(cell,64.0);
+                            backdrop=texture2D(patterns,(p+0.5)/vec2(64.0,960.0)).rgb;
+                        } else {
+                            vec2 p=(mirrorPixel(cell*4.0,vec2(1536.0,1024.0))+0.5)/vec2(1536.0,1024.0);
+                            backdrop=bg>=2.0 ? texture2D(rocktex,p).rgb : texture2D(skytex,p).rgb;
+                            if(bg>=2.0) backdrop=floor(backdrop*255.0*0.72+0.5)/255.0;
+                        }
+                        water=mix(backdrop,water,mask);
+                    }
+                    gl_FragColor=vec4(water*lighting(),1.0); return;
+                }
+                """;
+        private static int linkWorld(String waterCode) {
             int v=shader(GL_VERTEX_SHADER,"#version 120\nvoid main(){gl_Position=gl_Vertex;}");
             int f=shader(GL_FRAGMENT_SHADER,"#version 120\n" + LIGHTING + """
                 uniform sampler2D cells, patterns, skytex, rocktex;
@@ -198,13 +277,7 @@ public final class NativeGpuWorld {
                     vec2 cell=floor(camera+screen/zoom), local=cell-origin;
                     if(any(lessThan(local,vec2(0.0))) || any(greaterThanEqual(local,extent))) { gl_FragColor=vec4(12.0/255.0,16.0/255.0,22.0/255.0,1.0); return; }
                     float id=floor(texture2D(cells,(local+0.5)/extent).r*255.0+0.5);
-                    // Water edge flag shares bit 6 with AIR's sky background marker.
-                    if(id==3.0 || id==67.0) {
-                        vec3 water=vec3(34.0,110.0,174.0)/255.0;
-                        if(id==67.0 && fract(camera.y+screen.y/zoom)<0.125)
-                            water=vec3(76.0,145.0,190.0)/255.0;
-                        gl_FragColor=vec4(water*lighting(),1.0); return;
-                    }
+                """ + waterCode + """
                     if(id>=64.0) {
                         vec2 p=mirrorPixel(cell*4.0,vec2(1536.0,1024.0));
                         vec4 c=id>=128.0 ? texture2D(rocktex,(p+0.5)/vec2(1536.0,1024.0)) : texture2D(skytex,(p+0.5)/vec2(1536.0,1024.0));
@@ -371,6 +444,7 @@ public final class NativeGpuWorld {
             if(sw!=ow || sh!=oh) { glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,sw,sh,0,GL_BGRA,GL_UNSIGNED_BYTE,(ByteBuffer)null); ow=sw;oh=sh; }
             start=System.nanoTime();
             glTexSubImage2D(GL_TEXTURE_2D,0,0,0,sw,sh,GL_BGRA,GL_UNSIGNED_BYTE,overlayBytes); overlayNanos=System.nanoTime()-start;
+            program = contourProgram != 0 && waterDetail(camera) == WaterDetail.CONTOUR ? contourProgram : flatProgram;
             glViewport(0,0,getFramebufferWidth(),getFramebufferHeight()); glDisable(GL_BLEND); glUseProgram(program);
             unit(0,worldTexture,"cells"); unit(1,atlas,"patterns"); unit(2,sky,"skytex"); unit(3,rock,"rocktex");
             vec("origin",data.left(),data.top()); vec("extent",data.width(),data.height()); vec("camera",(float)camera.x(),(float)camera.y());
@@ -392,6 +466,9 @@ public final class NativeGpuWorld {
             shadowTexture=shadowWidth=shadowHeight=0;
             if(profileTexture!=0) glDeleteTextures(profileTexture);
             if(layerProgram!=0) glDeleteProgram(layerProgram);
+            if(flatProgram!=0) glDeleteProgram(flatProgram);
+            if(contourProgram!=0) glDeleteProgram(contourProgram);
+            program=flatProgram=contourProgram=0;
             profileTexture=profileWidth=profileHeight=layerProgram=0; lighting=null;
             overlayStaging.close();
             if(blockVertices!=null) { MemoryUtil.memFree(blockVertices);blockVertices=null; }
