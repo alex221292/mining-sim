@@ -228,13 +228,20 @@ public final class NativeGpuWorld {
                     vec2 q=fract(camera+screen/zoom);
                     float mask=1.0, topInset=0.0;
                     if(id>=225.0) {
-                        // 0..2 slope left, 3..5 slope right, 6 both. For one slope the
+                        // 0..2 slope left, 3..5 slope right, 6 low bump. For a slope the
                         // other face is closed by default, water at +1, air at +2.
                         float bevel=id-225.0, shape=mod(bevel,8.0);
                         bg=floor(bevel/8.0);
                         rim=shape==1.0 || shape==4.0;
-                        bool sloped=q.x<0.5 ? shape<3.0 || shape==6.0 : shape>=3.0;
-                        if(sloped) {
+                        if(shape==6.0) {
+                            // Flat tangents at the crest and both joins to the lower surface.
+                            float x=2.0*q.x-1.0;
+                            float curve=1.0-x*x;
+                            float height=0.25*curve*curve;
+                            float feather=min(0.035,height*0.5);
+                            mask=0.0;
+                            if(feather>0.0) mask=smoothstep(0.0,feather,q.y-(1.0-height));
+                        } else if(q.x<0.5 ? shape<3.0 : shape>=3.0) {
                             // Reach the lower surface at the side without painting in AIR.
                             topInset=max(0.0,1.0-2.0*min(q.x,1.0-q.x));
                             float feather=min(0.035,topInset*0.5);

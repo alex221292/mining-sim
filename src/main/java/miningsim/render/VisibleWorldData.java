@@ -13,7 +13,7 @@ public final class VisibleWorldData {
     public static final int OPEN_TOP = 1, OPEN_BOTTOM = 2, OPEN_LEFT = 4, OPEN_RIGHT = 8, CONTOUR_EDGE = 16;
     public static final int BACKGROUND_STRIDE = 32;
     public static final int BEVEL_BASE = 225, BEVEL_BACKGROUND_STRIDE = 8;
-    public static final int BEVEL_LEFT = 0, BEVEL_RIGHT = 3, BEVEL_BOTH = 6;
+    public static final int BEVEL_LEFT = 0, BEVEL_RIGHT = 3, LOW_BUMP = 6;
     public static final int BEVEL_OTHER_WATER = 1, BEVEL_OTHER_AIR = 2;
     public static final double CONTOUR_MIN_ZOOM = 4.0;
     private byte[] cells = new byte[0];
@@ -72,7 +72,7 @@ public final class VisibleWorldData {
             boolean downLeft = left == Material.AIR && world.get(x - 1, y + 1) == Material.WATER;
             boolean downRight = right == Material.AIR && world.get(x + 1, y + 1) == Material.WATER;
             if (downLeft || downRight) {
-                int shape = downLeft && downRight ? BEVEL_BOTH
+                int shape = downLeft && downRight ? LOW_BUMP
                         : downLeft ? BEVEL_LEFT + bevelOtherSide(right) : BEVEL_RIGHT + bevelOtherSide(left);
                 return BEVEL_BASE + background * BEVEL_BACKGROUND_STRIDE + shape;
             }

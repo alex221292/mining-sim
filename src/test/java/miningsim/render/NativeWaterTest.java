@@ -126,11 +126,13 @@ class NativeWaterTest {
         assertTrue(code(4, 4) < BEVEL_BASE);
         assertTrue(edge(4, 4));
     }
-    @Test void aSingleConnectedBumpBevelsOnBothSidesButNotThroughObstacles() {
+    @Test void aConnectedSingleCellUsesLowBumpButObstaclesPreserveTheOneSidedBevel() {
         set(4, 4, Material.WATER);
         for (int x = 3; x <= 5; x++) set(x, 5, Material.WATER);
         prepare();
-        assertEquals(BEVEL_BASE + BEVEL_BOTH, code(4, 4));
+        assertEquals(BEVEL_BASE + LOW_BUMP, code(4, 4));
+        assertTrue(code(3, 5) < BEVEL_BASE);
+        assertTrue(code(5, 5) < BEVEL_BASE);
         set(3, 4, Material.STONE);
         prepare();
         assertEquals(BEVEL_BASE + BEVEL_RIGHT, code(4, 4));
@@ -140,6 +142,27 @@ class NativeWaterTest {
         set(4, 3, Material.AIR); set(4, 5, Material.AIR); // Only diagonal water remains.
         prepare();
         assertTrue(code(4, 4) < BEVEL_BASE);
+    }
+    @Test void lowBumpPackingKeepsItsBackgroundAndTracksChangesOutsideTheViewport() {
+        set(4, 4, Material.WATER);
+        for (int x = 3; x <= 5; x++) set(x, 5, Material.WATER);
+        int[] surface = new int[12], stone = new int[12];
+        var profile = new miningsim.world.GeologyProfile(12, surface, stone);
+        camera.restore(new Camera2D.View(4, 4, 16));
+        long revision = world.mutationRevision();
+        data.prepare(world, profile, camera, 1, 1);
+        int rockBevelBase = BEVEL_BASE + 2 * BEVEL_BACKGROUND_STRIDE;
+        assertEquals(rockBevelBase + LOW_BUMP, code(4, 4));
+        assertEquals(revision, world.mutationRevision());
+        assertEquals(Material.WATER, world.get(4, 4));
+
+        set(3, 5, Material.AIR);
+        data.prepare(world, profile, camera, 1, 1);
+        assertEquals(rockBevelBase + BEVEL_RIGHT + BEVEL_OTHER_AIR, code(4, 4));
+        set(3, 5, Material.WATER);
+        camera.zoomAt(3.99, 0, 0);
+        data.prepare(world, profile, camera, 1, 1);
+        assertEquals(Material.WATER.id(), code(4, 4));
     }
     @Test void bevelPreservesBackgroundAndDoesNotRunOnOverviewOrAtWorldBoundary() {
         set(0, 4, Material.WATER); set(0, 5, Material.WATER); set(1, 5, Material.WATER);
