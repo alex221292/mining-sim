@@ -710,10 +710,11 @@ public final class Main {
                 @Override public void doLayout() {
                     var panel=getComponent(0); int w=Math.max(1,Math.min(1000,getWidth()-32)), h=Math.max(1,Math.min(740,getHeight()-32));
                     panel.setBounds((getWidth()-w)/2,(getHeight()-h)/2,w,h);
-                    setMixingCutoutShape(bridge == null ? null : panel.getBounds());
                 }
             };
             overlay.setOpaque(false); overlay.setFocusable(true);
+            // Let AWT derive the cutout from the opaque child in window coordinates.
+            if (bridge != null) overlay.setMixingCutoutShape(new java.awt.Rectangle());
             overlay.addMouseListener(new MouseAdapter() { }); overlay.addMouseWheelListener(e -> e.consume());
             if(catalog) overlay.add(new ItemCatalogPanel(target.inventory().registry(), view[0], this::closeOverlay, playerInventory[0]!=null,
                     (player,id,quantity)-> {

@@ -86,6 +86,26 @@ class NativeGpuWorldTest {
         public long overlayUploadNanos(){return 0;}
         public long overlayCopyNanos(){return 0;}
     }
+    @Test void modalChildRemainsOpaqueAndCenteredAcrossSwitchesResizeAndFallback() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var ui=new Main.Sandbox(false,4); ui.setSize(1200,900);
+            var fake=new Fake(); ui.bridgeFailureNotice(f -> {}); ui.installBridge(() -> fake);
+            for (int i=0;i<4;i++) {
+                if (i==0) ui.toggleInventory(); else if (i%2==1) ui.toggleCatalog(); else ui.toggleInventory();
+                if (i==1) ui.setSize(700,500);
+                if (i==2) { fake.fail=true; ui.presentBridge(); assertFalse(ui.bridgeActive()); }
+                ui.doLayout();
+                var modal=(javax.swing.JPanel)ui.getComponent(0);
+                assertFalse(modal.isOpaque());
+                var panel=(javax.swing.JPanel)modal.getComponent(0);
+                assertTrue(panel.isOpaque());
+                int width=Math.min(1000,ui.getWidth()-32), height=Math.min(740,ui.getHeight()-32);
+                assertEquals(new java.awt.Rectangle((ui.getWidth()-width)/2,(ui.getHeight()-height)/2,width,height),panel.getBounds());
+                assertEquals(i%2==0 ? InventoryPanel.class : ItemCatalogPanel.class,panel.getClass());
+            }
+            assertEquals(0,ui.fixedSession().cellularTicks());
+        });
+    }
     @Test void modalShadeLifecycleDoesNotAdvanceWorldAndFallbackKeepsPause() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             for (boolean initiallyPaused : new boolean[]{false,true}) {
