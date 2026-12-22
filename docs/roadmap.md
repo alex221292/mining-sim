@@ -58,6 +58,8 @@ Dependencies: M7.6 inventory and agreed accessibility contracts. Check 4×4 and 
 
 ## GPU Rendering & Visual Effects — after M7.8, before M8
 
+**Inventory and catalog GPU background:** implemented; user GUI acceptance pending for Native, Java2D and Bridge. [Composition and checklist](native-gpu-world.md#inventory-and-catalog-background--implementation-gui-acceptance-pending).
+
 **Calm water in Native GPU World — accepted by the user:** the final waterline uses local one-row slopes and low rounded bumps in place of sharp isolated peaks. The user checked the manual cases and reported no observed regressions at `bdd08b3`. Headless tests and build passed. No controlled FPS comparison was supplied; the corrected observations do not establish a regression or improvement. Java2D and Bridge are unchanged. [Rules and acceptance](native-gpu-world.md#short-waterline-bevel--user-accepted).
 
 **Local sky gradient: accepted by the user after manual testing.** Bounded world-aligned tiles replace the full-world exterior snapshot. The final fixes stabilize direct surface light and preserve proven diffuse lower bounds during pure excavation. The user found the result acceptable with reservations and reported that FPS returned to its previous level; no controlled FPS comparison or absence of flicker is established. [Acceptance, results and limits](native-gpu-lighting.md#user-acceptance).

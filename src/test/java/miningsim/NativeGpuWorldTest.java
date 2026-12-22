@@ -86,6 +86,31 @@ class NativeGpuWorldTest {
         public long overlayUploadNanos(){return 0;}
         public long overlayCopyNanos(){return 0;}
     }
+    @Test void modalShadeLifecycleDoesNotAdvanceWorldAndFallbackKeepsPause() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            for (boolean initiallyPaused : new boolean[]{false,true}) {
+                var ui=new Main.Sandbox(false,4); ui.setSize(300,200);
+                var fake=new Fake(); ui.bridgeFailureNotice(f -> {}); ui.installBridge(() -> fake);
+                if (ui.paused()!=initiallyPaused) ui.modeToolbar().pauseButton().doClick();
+                var session=ui.fixedSession(); var inventory=session.inventory().view();
+                var before=assertDoesNotThrow(() -> save(session));
+                ui.toggleInventory(); assertTrue(ui.paused()); ui.presentBridge();
+                assertEquals(80, fake.overlay.getRGB(299,199) >>> 24);
+                ui.toggleCatalog(); assertTrue(ui.paused());
+                ui.setSize(320,220); ui.doLayout(); ui.presentBridge();
+                assertEquals(80, fake.overlay.getRGB(319,219) >>> 24);
+                ui.toggleInventory(); assertTrue(ui.paused());
+                assertArrayEquals(before, assertDoesNotThrow(() -> save(session)));
+                assertEquals(inventory,session.inventory().view()); assertEquals(0,session.cellularTicks());
+                ui.toggleInventory(); assertEquals(initiallyPaused,ui.paused()); ui.presentBridge();
+                assertEquals(0, fake.overlay.getRGB(319,219) >>> 24);
+                ui.toggleCatalog(); assertTrue(ui.paused()); ui.presentBridge();
+                assertEquals(80, fake.overlay.getRGB(319,219) >>> 24);
+                fake.fail=true; ui.presentBridge(); assertFalse(ui.bridgeActive()); assertTrue(ui.paused());
+                ui.toggleCatalog(); assertEquals(initiallyPaused,ui.paused());
+            }
+        });
+    }
     @Test void lightingIsPreparedForNativeAndToggleDoesNotChangeSavedState() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             var ui=new Main.Sandbox(false,4); ui.setSize(300,200);

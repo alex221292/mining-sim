@@ -188,6 +188,7 @@ public final class Main {
             }
             bridge = null;
             bridgeFrame = null;
+            if (inventoryOverlay != null) inventoryOverlay.setMixingCutoutShape(null);
             revalidate(); repaint();
             bridgeFailureNotice.accept(failure);
         }
@@ -200,7 +201,7 @@ public final class Main {
                 bridgeFrame = new java.awt.image.BufferedImage(getWidth(), getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
             long start = System.nanoTime();
             var g = bridgeFrame.createGraphics();
-            try { paintFrame(g); } finally { g.dispose(); }
+            try { paintFrame(g); paintBridgeModalShade(g); } finally { g.dispose(); }
             frameNanos = System.nanoTime() - start;
             return bridgeFrame;
         }
@@ -251,6 +252,7 @@ public final class Main {
                 gpuBlocks.clear();
                 blockPrepareNanos=0;
                 paintFrame(g, false);
+                paintBridgeModalShade(g);
             } finally { g.dispose(); }
             frameNanos = System.nanoTime() - start;
             if (overlayProfiling) {
@@ -258,6 +260,13 @@ public final class Main {
                 p.other=Math.max(0,frameNanos-p.clear-p.grit-p.blocks-p.blockF9-p.seams-p.cracks-p.player);
             }
             return bridgeFrame;
+        }
+
+        private void paintBridgeModalShade(Graphics g) {
+            if (bridge != null && inventoryOverlay != null) {
+                g.setColor(new Color(0,0,0,80));
+                g.fillRect(0,0,getWidth(),getHeight());
+            }
         }
 
         private SimulationControl fixedControl(FixedBlockSession target) {
@@ -697,10 +706,11 @@ public final class Main {
             var playerInventory=new miningsim.block.Inventory[1];
             fixedTickOwner.tick(()-> { playerInventory[0]=target.playerInventory(); view[0]=(!catalog && playerMode() && playerInventory[0]!=null ? playerInventory[0] : target.inventory()).view(); });
             var overlay=new JPanel(null) {
-                @Override protected void paintComponent(Graphics g) { g.setColor(new Color(0,0,0,175)); g.fillRect(0,0,getWidth(),getHeight()); }
+                @Override protected void paintComponent(Graphics g) { if (bridge == null) { g.setColor(new Color(0,0,0,175)); g.fillRect(0,0,getWidth(),getHeight()); } }
                 @Override public void doLayout() {
                     var panel=getComponent(0); int w=Math.max(1,Math.min(1000,getWidth()-32)), h=Math.max(1,Math.min(740,getHeight()-32));
                     panel.setBounds((getWidth()-w)/2,(getHeight()-h)/2,w,h);
+                    setMixingCutoutShape(bridge == null ? null : panel.getBounds());
                 }
             };
             overlay.setOpaque(false); overlay.setFocusable(true);

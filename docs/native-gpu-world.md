@@ -1,5 +1,11 @@
 # Native GPU World (experimental)
 
+## Inventory and catalog background — implementation, GUI acceptance pending
+
+The full-window translucent Swing modal previously painted over a heavyweight `AWTGLCanvas`: Swing's parent does not contain Native's GL world pixels, so its translucent background could show the parent color instead of the world. For GPU surfaces the modal's AWT mixing cutout is limited to the panel bounds, recalculated on layout, and the existing GPU-presented frame receives a black alpha-80 shade. Native applies it to its transparent overlay after the other world overlays; Bridge applies it to its CPU-composed frame. The Swing modal still owns its panel and input. Java2D keeps its original alpha-175 Swing shade. There is no GPU readback, backend change or simulation tick for background preparation. GPU failure restores the ordinary Swing shade and existing Java2D fallback without closing the modal or changing its pause contract.
+
+Headless tests cover modal transitions, pause restoration, resize, composition and fallback, but cannot establish actual heavyweight/lightweight composition, input routing or GPU behavior. User GUI acceptance is pending: check Native inventory and catalog, sandbox and player inventory, switching, resize, close/reopen, both initial pause states and input; then check Java2D and GPU Bridge. One block size suffices for this UI fix. No GUI was launched by the agent.
+
 ## Short waterline bevel — user-accepted
 
 The user accepted the final calm-water rendering at `bdd08b3834018dedc2011d1a0670045ad1e91b41` after checking the manual cases and reported no observed regressions. No per-case breakdown or controlled FPS comparison was supplied. The acceptance applies to the final visual result, not a measured performance gain or wider hardware compatibility.
