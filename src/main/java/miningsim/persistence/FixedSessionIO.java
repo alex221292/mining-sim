@@ -16,9 +16,9 @@ import miningsim.item.*;
 import miningsim.block.Inventory;
 import miningsim.block.InventoryCapacity;
 
-/** MSIM v9 fixed-block sessions; historical readers remain available. Streams remain caller-owned. */
+/** MSIM v10 fixed-block sessions; historical readers remain available. Streams remain caller-owned. */
 public final class FixedSessionIO {
-    private static final int MAGIC=0x4d53494d, VERSION=9;
+    private static final int MAGIC=0x4d53494d, VERSION=10;
     private static int rockCode(Material m) {
         return switch(m) { case STONE -> 0; case GRANITE -> 1; case LIMESTONE -> 2; case MARBLE -> 3; default -> throw new IllegalArgumentException("Invalid rock material"); };
     }
@@ -112,6 +112,7 @@ public final class FixedSessionIO {
             out.writeByte(player.posture().ordinal()); out.writeDouble(player.velocityX()); out.writeDouble(player.velocityY());
             out.writeByte(player.lifecycle().ordinal()); out.writeByte(player.locomotionMode().ordinal());
             writePlayerInventory(out,session.playerInventory().snapshot());
+            out.writeLong(session.activeToolId());
         }
         out.flush(); var raw=new DataOutputStream(output); raw.writeInt((int)crc.getValue()); raw.flush();
     }
@@ -346,6 +347,7 @@ public final class FixedSessionIO {
             var gameMode=FixedBlockSession.GameMode.SANDBOX;
             miningsim.player.PlayerSnapshot player=null;
             Inventory playerInventory=null;
+            long activeToolId=0;
             if(version>=9) {
                 int modeCode=in.readUnsignedByte(),present=in.readUnsignedByte();
                 if(modeCode>=FixedBlockSession.GameMode.values().length || present>1 || modeCode==1 && present==0)
@@ -361,6 +363,7 @@ public final class FixedSessionIO {
                     try { player=new miningsim.player.PlayerSnapshot(x,y,f[facing],p[posture],l[lifecycle],vx,vy,false,false,m[locomotion]); }
                     catch(IllegalArgumentException ex) { throw new IOException("Invalid player coordinates or velocity",ex); }
                     playerInventory=readPlayerInventory(in,registry);
+                    if(version>=10) activeToolId=in.readLong();
                 }
             }
             long actual=crc.getValue(); var raw=new DataInputStream(input); long expected=Integer.toUnsignedLong(raw.readInt());
@@ -373,6 +376,7 @@ public final class FixedSessionIO {
             catch(IllegalArgumentException | IllegalStateException ex) { throw new IOException("Invalid fixed-block state: "+ex.getMessage(),ex); }
             try { session.restorePlayer(player,playerInventory,gameMode); }
             catch(IllegalArgumentException | IllegalStateException ex) { throw new IOException("Invalid player or inventory ownership: "+ex.getMessage(),ex); }
+            if(activeToolId != 0 && !session.equipTool(playerInventory,activeToolId)) throw new IOException("Invalid active tool reference");
             if(geology!=null) session.installGeologyProfile(geology);
             // Mouse strokes do not survive session replacement; release their temporary pins.
             session.blocks().releaseStroke();

@@ -38,6 +38,12 @@ public final class Inventory {
     private java.util.function.LongPredicate instanceAdmission;
     private java.util.Map<Long, Inventory> owners;
     private boolean retired;
+    private java.util.function.LongConsumer instanceRemoved;
+
+    void onInstanceRemoved(java.util.function.LongConsumer listener) {
+        if (instanceRemoved != null) throw new IllegalStateException("Removal listener already bound");
+        instanceRemoved = java.util.Objects.requireNonNull(listener);
+    }
 
     public Inventory(InventoryCapacity capacity, ItemRegistry registry) {
         this.capacity = java.util.Objects.requireNonNull(capacity);
@@ -308,6 +314,7 @@ public final class Inventory {
         var instance = slot.instance(); slots.remove(index);
         if (owners != null) owners.remove(instance.instanceId(), this);
         itemMass -= instance.massMilligrams(); itemVolume -= instance.volumeMm3();
+        if (instanceRemoved != null) instanceRemoved.accept(instance.instanceId());
         return new Removal<>(Status.SUCCESS, instance);
     }
 }

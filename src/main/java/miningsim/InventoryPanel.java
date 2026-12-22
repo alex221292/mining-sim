@@ -23,7 +23,7 @@ import miningsim.app.PhysicalFormat;
 import miningsim.block.Inventory;
 import miningsim.resource.OreId;
 
-/** Read-only Swing presentation of a single owner-thread inventory view. */
+/** Swing presentation of a single owner-thread inventory view; equipment actions are delegated. */
 final class InventoryPanel extends JPanel {
     private static final Color BG = new Color(19, 27, 30), FG = new Color(225, 232, 230),
             GREEN = new Color(112, 220, 159), CELL = new Color(35, 44, 49);
@@ -42,6 +42,8 @@ final class InventoryPanel extends JPanel {
     private JButton selected;
     private Object selectedKey;
     private final JPanel capacity;
+    private long activeToolId;
+    private java.util.function.BiPredicate<Long, Boolean> equipmentAction;
 
     InventoryPanel(Inventory.View view, Runnable close) {
         this(view, "Inventory", close);
@@ -97,6 +99,14 @@ final class InventoryPanel extends JPanel {
         });
         add(scroll, BorderLayout.CENTER);
         setPreferredSize(new Dimension(760, 600));
+    }
+
+    InventoryPanel(Inventory.View view, String titleText, Runnable close, long activeToolId,
+            java.util.function.BiPredicate<Long, Boolean> equipmentAction) {
+        this(view, titleText, close);
+        this.activeToolId = activeToolId;
+        this.equipmentAction = equipmentAction;
+        renderSlots();
     }
 
     private void arrange(boolean twoColumns) {
@@ -203,7 +213,7 @@ final class InventoryPanel extends JPanel {
         for (long i = start; i < end; i++) {
             var slot = byIndex.get((int)i); var text = slot == null ? "#" + i + " Empty" : "#" + i + " " + (slot.stack() != null
                     ? slot.stack().definition().displayName() + " × " + slot.stack().quantity() : slot.instance().definition().displayName());
-            var b=slotButton(text, i, slot);
+            var b=slotButton(text, i, slot, slot != null && slot.instance() != null && slot.instance().instanceId() == activeToolId);
             if(slot!=null) b.setIcon(new ItemIcon(slot.stack()!=null ? slot.stack().itemId() : slot.instance().itemId(),36));
             if(Integer.valueOf((int)i).equals(selectedKey)) { selected=b; style(b,true); }
             int slotIndex=(int)i;
@@ -244,6 +254,18 @@ final class InventoryPanel extends JPanel {
             var item=slot.instance();
             item.state().get(miningsim.item.DurabilityState.class).ifPresent(v -> details.add(new ItemStateBar(v.remaining(),item.definition().maxDurability().orElseThrow())));
             item.state().get(miningsim.item.ChargeState.class).ifPresent(v -> details.add(new ItemStateBar(v.millijoules(),item.definition().maxChargeMillijoules().orElseThrow())));
+            if(equipmentAction != null && item.definition().category() == miningsim.item.ItemCategory.TOOL) {
+                boolean equipped=item.instanceId()==activeToolId;
+                if(equipped) details.add(label("Equipped"));
+                var action=button(equipped ? "Unequip" : "Equip");
+                action.addActionListener(e -> {
+                    if(equipmentAction.test(item.instanceId(), !equipped)) {
+                        activeToolId=equipped ? 0 : item.instanceId();
+                        renderSlots(); showItemDetails(slot);
+                    }
+                });
+                details.add(action);
+            }
             details.revalidate(); details.repaint();
         }
     }
@@ -327,11 +349,12 @@ final class InventoryPanel extends JPanel {
         @Override public boolean getScrollableTracksViewportHeight() { return false; }
     }
     private static JLabel sectionTitle(String text) { var title=label(text); title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD,16f)); title.setBorder(BorderFactory.createEmptyBorder(8,0,6,0)); return title; }
-    private static JButton slotButton(String text,long index,Inventory.Slot slot) {
+    private static JButton slotButton(String text,long index,Inventory.Slot slot,boolean equipped) {
         var button=new JButton(text) {
             @Override protected void paintComponent(java.awt.Graphics graphics) {
                 graphics.setColor(getBackground()); graphics.fillRect(0,0,getWidth(),getHeight());
                 graphics.setColor(FG); drawNumber(graphics,"#"+index,false,14);
+                if(equipped) { graphics.setColor(GREEN); drawNumber(graphics,"E",true,14); graphics.setColor(FG); }
                 if(slot!=null) {
                     if(getIcon()!=null) getIcon().paintIcon(this,graphics,(getWidth()-getIcon().getIconWidth())/2,16);
                     if(slot.stack()!=null && slot.stack().quantity()>1) {

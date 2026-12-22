@@ -20,6 +20,23 @@ import miningsim.world.Material;
 import org.junit.jupiter.api.Test;
 
 class InventoryPanelTest {
+    @Test void equipmentActionsKeepSelectionSeparateFromActiveInstance() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var r=BuiltInItemCatalog.registry(); var inv=new Inventory(InventoryCapacity.limited(50_000_000,40_000_000,20),r);
+            var pick=r.require(new ItemId("miningsim:iron_pickaxe")); var lamp=r.require(new ItemId("miningsim:headlamp"));
+            inv.addInstance(new ItemInstance(r,1,pick.id(),pick.initialState()));
+            inv.addInstance(new ItemInstance(r,2,lamp.id(),lamp.initialState()));
+            var before=inv.snapshot(); long[] active={0};
+            var panel=new InventoryPanel(inv.view(),"Player Inventory",()->{},0,(id,equip)-> { active[0]=equip?id:0; return true; });
+            button(panel,"#0 Iron Pickaxe").doClick(); button(panel,"Equip").doClick();
+            assertEquals(1,active[0]); assertTrue(text(panel,"Equipped")); assertNotNull(button(panel,"Unequip"));
+            button(panel,"#1 Headlamp").doClick(); assertFalse(text(panel,"Equipped"));
+            assertNotEquals(button(panel,"#0 Iron Pickaxe").getBackground(),button(panel,"#1 Headlamp").getBackground());
+            assertFalse(descendants(panel).stream().anyMatch(c->c instanceof JButton b && b.getText().equals("Equip")));
+            button(panel,"#0 Iron Pickaxe").doClick(); button(panel,"Unequip").doClick(); assertEquals(0,active[0]);
+            assertEquals(before,inv.snapshot());
+        });
+    }
     @Test void slotNavigationBoundariesSelectionAndErrors() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             var r=BuiltInItemCatalog.registry(); var definition=r.require(new ItemId("miningsim:steel_plate"));

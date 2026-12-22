@@ -704,7 +704,8 @@ public final class Main {
             catalogOpen=catalog;
             var target=fixed; var view=new miningsim.block.Inventory.View[1];
             var playerInventory=new miningsim.block.Inventory[1];
-            fixedTickOwner.tick(()-> { playerInventory[0]=target.playerInventory(); view[0]=(!catalog && playerMode() && playerInventory[0]!=null ? playerInventory[0] : target.inventory()).view(); });
+            long[] activeTool={0};
+            fixedTickOwner.tick(()-> { playerInventory[0]=target.playerInventory(); activeTool[0]=target.activeToolId(); view[0]=(!catalog && playerMode() && playerInventory[0]!=null ? playerInventory[0] : target.inventory()).view(); });
             var overlay=new JPanel(null) {
                 @Override protected void paintComponent(Graphics g) { if (bridge == null) { g.setColor(new Color(0,0,0,175)); g.fillRect(0,0,getWidth(),getHeight()); } }
                 @Override public void doLayout() {
@@ -722,7 +723,12 @@ public final class Main {
                         fixedTickOwner.tick(()-> { if(fixed==target) { target.applyCommandsAtSaveBarrier(); result[0]=player ? target.spawnPlayerItem(playerInventory[0],id,quantity) : target.spawnItem(id,quantity); } });
                         return result[0]!=null ? result[0] : new miningsim.block.ItemSpawn.Result(quantity,0,quantity,miningsim.block.ItemSpawn.Reason.STALE_TARGET);
                     }, player -> { var current=new miningsim.block.Inventory.View[1]; fixedTickOwner.tick(()-> { if(fixed==target && (!player || target.playerInventory()==playerInventory[0] && target.player()!=null)) current[0]=(player ? playerInventory[0] : target.inventory()).view(); }); return current[0]; }));
-            else overlay.add(new InventoryPanel(view[0],playerMode()?"Player Inventory":"Sandbox Inventory",this::closeOverlay));
+            else if(playerMode() && playerInventory[0]!=null) overlay.add(new InventoryPanel(view[0],"Player Inventory",this::closeOverlay,activeTool[0],(id,equip)-> {
+                boolean[] result={false};
+                fixedTickOwner.tick(()-> { if(fixed==target) { target.applyCommandsAtSaveBarrier(); result[0]=equip ? target.equipTool(playerInventory[0],id) : target.unequipTool(playerInventory[0],id); } });
+                repaint(); return result[0];
+            }));
+            else overlay.add(new InventoryPanel(view[0],"Sandbox Inventory",this::closeOverlay));
             inventoryOverlay=overlay; add(overlay); syncModeToolbar();
             setTreeEnabled(materialPalette,false); setTreeEnabled(dumpPalette,false);
             doLayout(); revalidate(); repaint(); overlay.requestFocusInWindow();
@@ -1142,6 +1148,12 @@ public final class Main {
             g.drawString(fixed!=null?"F3: diagnostics | F4: scene | F7: size | F8: generate | F9 ore: "+(oreOverlay==0?"OFF":miningsim.resource.OreId.values()[oreOverlay-1]):"F3: diagnostics | F4: scene | F10: extract | F11: retry | F7: size | F8: generate",8,101);
             if(generationSeed!=null) g.drawString("Generated seed: "+generationSeed, 8, getHeight()-8);
             else if(fixed!=null && sceneIndex>=0) g.drawString("Scene: "+sceneName,8,getHeight()-8);
+            var oldClip=g.getClip();
+            if(fixed!=null && playerMode() && inventoryOverlay==null) {
+                var area=new java.awt.geom.Area(new java.awt.Rectangle(0,0,getWidth(),getHeight()));
+                area.subtract(new java.awt.geom.Area(activeToolBounds(g)));
+                g.clip(area);
+            }
             if (diagnostics) {
                 var player=fixed==null?null:fixed.player();
                 g.drawString(player==null?"Game Mode: SANDBOX | Player: ABSENT":String.format(Locale.ROOT,"Game Mode: %s | Player: PRESENT | X %.2f Y %.2f | V %.2f %.2f | Grounded %s | %s | %s | %s | Overlap %s",fixed.gameMode(),player.x(),player.y(),player.velocityX(),player.velocityY(),player.grounded(),player.facing(),player.posture(),player.lifecycle(),player.overlap()),8,430);
@@ -1214,6 +1226,8 @@ public final class Main {
                 else { var reason=fixed.playerCollectResult(); g.setColor(Color.WHITE); g.drawString(reason==null?"COLLECT | 1 cell / "+FixedBlockSession.PLAYER_COLLECT_TICKS+" ticks | reach 15":reason==miningsim.block.MaterialCollection.Result.NO_MASS?"COLLECT | inventory mass limit":"COLLECT | inventory volume limit",8,118); }
             }
             if(interactionMode==miningsim.app.InteractionMode.DUMP && fixed!=null) { g.setColor(Color.WHITE); g.drawString("DUMP | "+(dumpMaterial==null?"No material selected":miningsim.app.CollectionHud.materialName(dumpMaterial))+" | "+dumpCount(dumpMaterial)+" cells | "+(playerMode()?"1 cell / "+FixedBlockSession.PLAYER_DUMP_TICKS+" ticks":"radius 3 | 4 cells/tick"),8,118); }
+            g.setClip(oldClip);
+            if(fixed!=null && playerMode() && inventoryOverlay==null) drawActiveTool(g);
             if(!playerMessage.isEmpty()) { g.setColor(Color.WHITE); g.drawString(playerMessage,8,getHeight()-26); }
             g.dispose();
             frames++;
@@ -1254,6 +1268,23 @@ public final class Main {
             g.setColor(Color.WHITE);
             int baseline=y+8+g.getFontMetrics().getAscent();
             for(int i=0;i<shown;i++) g.drawString(wrappedHudLines.get(i),x+8,baseline+i*lineHeight);
+        }
+
+        private java.awt.Rectangle activeToolBounds(Graphics2D g) {
+            var item=fixed.activeTool();
+            String name=item==null ? "None" : item.definition().displayName();
+            int width=Math.min(Math.max(1,getWidth()-16),Math.max(150,g.getFontMetrics().stringWidth(name)+56));
+            return new java.awt.Rectangle(getWidth()-width-8,105,width,58);
+        }
+        private void drawActiveTool(Graphics2D g) {
+            var item=fixed.activeTool();
+            String name=item==null ? "None" : item.definition().displayName();
+            var bounds=activeToolBounds(g); int x=bounds.x,y=bounds.y,width=bounds.width;
+            g.setColor(new Color(0,0,0,210)); g.fillRect(x,y,width,58);
+            g.setColor(Color.WHITE); g.drawString("ACTIVE TOOL",x+8,y+16);
+            if(item!=null) new ItemIcon(item.itemId(),28).paintIcon(this,g,x+8,y+23);
+            var clipped=g.create(x+40,y+21,Math.max(0,width-44),32);
+            clipped.setColor(Color.WHITE); clipped.drawString(name,0,20); clipped.dispose();
         }
 
         private void outline(Graphics2D g,int x,int y,int width,int height,Color color) {

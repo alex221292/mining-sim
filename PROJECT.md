@@ -1,6 +1,6 @@
 # Mining Sim — Project Specification
 
-**M8a equipment:** player-approved design decisions are recorded in [the M8a contract](docs/m8a-equipment.md). M8a is not implemented or accepted; its visual reference and BUILD specification remain to be agreed.
+**M8a equipment:** BUILD implemented, user manual acceptance pending. One active tool references a unique personal-inventory instance; UI and MSIM v10 persistence are included, without tool effects or wear. [Contract](docs/m8a-equipment.md).
 
 **M7.8 Player Persistence & Integration accepted by the user:** all 14 proposed manual cases passed (12 for 4×4, 2 for 8×8). MSIM v9 stores game mode, optional non-CRUSHED player and both inventories; successful loads are paused. [Contract](docs/m7-8-player-persistence.md).
 

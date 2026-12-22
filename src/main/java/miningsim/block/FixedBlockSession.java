@@ -41,6 +41,34 @@ public final class FixedBlockSession {
     private final Inventory inventory;
     private final java.util.Map<Long, Inventory> itemOwners = new java.util.HashMap<>();
     private Inventory playerInventory;
+    private long activeToolId;
+
+    /** Owner-thread view: zero denotes an empty slot. */
+    public long activeToolId() { return activeToolId; }
+    public miningsim.item.ItemInstance activeTool() {
+        if (playerInventory == null || activeToolId == 0) return null;
+        for (var slot : playerInventory.view().slots())
+            if (slot.instance() != null && slot.instance().instanceId() == activeToolId) return slot.instance();
+        throw new IllegalStateException("Active tool no longer owned");
+    }
+    /** Revalidate the captured inventory and exact instance on the owner thread. */
+    public boolean equipTool(Inventory expected, long id) {
+        if (expected == null || expected != playerInventory || player == null || id <= 0) return false;
+        for (var slot : expected.view().slots()) {
+            var item = slot.instance();
+            if (item != null && item.instanceId() == id && item.definition().category() == miningsim.item.ItemCategory.TOOL) {
+                activeToolId = id; return true;
+            }
+        }
+        return false;
+    }
+    public boolean unequipTool(Inventory expected, long id) {
+        if (expected == null || expected != playerInventory || player == null || id == 0 || id != activeToolId) return false;
+        activeToolId = 0; return true;
+    }
+    private void bindPlayerEquipment(Inventory inv) {
+        inv.onInstanceRemoved(id -> { if (id == activeToolId) activeToolId = 0; });
+    }
     public static final InventoryCapacity PLAYER_CAPACITY = InventoryCapacity.limited(50_000_000L, 40_000_000L, 20);
     private miningsim.item.ItemIdAllocator itemIds = new miningsim.item.ItemIdAllocator();
     private final MaterialCollection collection;
@@ -68,6 +96,7 @@ public final class FixedBlockSession {
         var newInventory = new Inventory(PLAYER_CAPACITY, inventory.registry());
         newInventory.bindInstanceAdmission(id -> itemIds.state()==0 || id<itemIds.state());
         newInventory.bindOwners(itemOwners);
+        bindPlayerEquipment(newInventory);
         var initial=miningsim.player.PlayerSnapshot.standing(x,y);
         player=new miningsim.player.PlayerSnapshot(x,y,initial.facing(),initial.posture(),initial.lifecycle(),0,0,
                 miningsim.player.PlayerMovement.grounded(world,x,y),false);
@@ -84,7 +113,7 @@ public final class FixedBlockSession {
     /** Refuse stale consent, including a different player, without changing session state. */
     public boolean removePlayer(RemovalConsent consent) {
         if (playerInventory == null || consent == null || consent.inventory() != playerInventory || !consent.contents().equals(playerInventory.snapshot())) return false;
-        playerInventory.retire(); playerInventory=null; playerCollection=null; playerDump=null; player=null; crushing=null; playerBurial=0; gameMode=GameMode.SANDBOX; clearPlayerInput(); return true;
+        playerInventory.retire(); playerInventory=null; activeToolId=0; playerCollection=null; playerDump=null; player=null; crushing=null; playerBurial=0; gameMode=GameMode.SANDBOX; clearPlayerInput(); return true;
     }
     public void removePlayer() { if (playerInventory != null && playerInventory.isEmpty()) removePlayer(playerRemovalConsent()); }
     public miningsim.player.PlayerSnapshot player() { return player; }
@@ -249,6 +278,7 @@ public final class FixedBlockSession {
                 throw new IllegalArgumentException("Invalid player state, inventory or allocator");
             savedInventory.bindInstanceAdmission(id -> itemIds.state()==0 || id<itemIds.state());
             savedInventory.bindOwners(itemOwners);
+            bindPlayerEquipment(savedInventory);
             boolean overlap=!miningsim.player.PlayerPlacement.canPlace(world,saved.x(),saved.y(),saved.posture());
             player=new miningsim.player.PlayerSnapshot(saved.x(),saved.y(),saved.facing(),saved.posture(),saved.lifecycle(),
                     saved.velocityX(),saved.velocityY(),saved.velocityY()>=0 && miningsim.player.PlayerMovement.grounded(world,saved.x(),saved.y()),overlap,saved.locomotionMode());

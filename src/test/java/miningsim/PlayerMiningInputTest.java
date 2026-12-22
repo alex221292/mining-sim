@@ -8,6 +8,30 @@ import miningsim.world.Material;
 import org.junit.jupiter.api.Test;
 
 class PlayerMiningInputTest {
+    @Test void miningAndPaintingDoNotDependOnEquipmentOrWear() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            for(boolean equipped:new boolean[]{false,true}) {
+                var ui=new Main.Sandbox(false,4,(m,t)->true); ui.setSize(800,600);
+                var s=ui.fixedSession(); assertTrue(s.blocks().place(40,295,false));
+                assertEquals(miningsim.block.FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(34,299));
+                var inv=s.playerInventory();
+                assertEquals(1,s.spawnPlayerItem(inv,new miningsim.item.ItemId("miningsim:iron_pickaxe"),1).added());
+                var item=inv.view().slots().getFirst().instance();
+                if(equipped) assertTrue(s.equipTool(inv,item.instanceId()));
+                var before=inv.snapshot();
+                ui.changeMode(miningsim.app.InteractionMode.EDIT);
+                ui.modeToolbar().gameModeButton().doClick();
+                ui.camera().restore(new miningsim.app.Camera2D.View(0,200,2));
+                var block=s.blocks().blockAt(40,295); mouse(ui,true); s.tick();
+                assertEquals(2,s.mining().accumulatedWork(block.id()));
+                long ticks=s.cellularTicks();
+                var image=new java.awt.image.BufferedImage(800,600,java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                var g=image.createGraphics(); ui.paint(g); g.dispose();
+                assertEquals(ticks,s.cellularTicks()); assertEquals(2,s.mining().accumulatedWork(block.id()));
+                assertEquals(before,inv.snapshot()); assertEquals(equipped?item.instanceId():0,s.activeToolId());
+            }
+        });
+    }
     private static void mouse(Main.Sandbox ui, boolean press) {
         int x=(int)Math.round(ui.camera().worldToScreenX(41.5));
         int y=(int)Math.round(ui.camera().worldToScreenY(297));
