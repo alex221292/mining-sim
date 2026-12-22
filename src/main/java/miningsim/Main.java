@@ -210,8 +210,7 @@ public final class Main {
             try {
                 if (bridge instanceof NativeWorldSurface nativeSurface) {
                     long start = System.nanoTime();
-                     visibleWorld.prepare(world, fixed == null ? null : fixed.geologyProfile(), camera, getWidth(), getHeight(), nativeSurface.waterDetail(camera));
-                     long cellPrepareNanos = overlayProfiling ? System.nanoTime() - start : 0;
+                    visibleWorld.prepare(world, fixed == null ? null : fixed.geologyProfile(), camera, getWidth(), getHeight());
                     var player = fixed == null ? null : fixed.player();
                     lightingFrame.prepare(nativeLighting, nativeShadows, !playerMode(), world, fixed == null ? null : fixed.geologyProfile(), player, camera, getWidth(), getHeight(), fixed==null ? rockBlockSizeCells : fixed.blocks().rockBlockSizeCells());
                     worldPrepareNanos = System.nanoTime() - start;
@@ -223,9 +222,7 @@ public final class Main {
                     presentNanos = System.nanoTime() - start;
                     if (overlayProfiling && System.nanoTime() >= profileReportAt) {
                         profileReportAt = System.nanoTime() + 1_000_000_000L;
-                         var p=overlayProfile;
-                         System.out.printf(Locale.ROOT,"Cells: %.3f ms CPU | %d B | camera (%s, %s) zoom %s%n",
-                                 cellPrepareNanos/1e6,visibleWorld.size(),camera.x(),camera.y(),camera.zoom());
+                        var p=overlayProfile;
                         System.out.printf(Locale.ROOT,"Overlay CPU profile ms: clear %.3f | block preparation %.3f | GRIT preparation %.3f | player %.3f | other %.3f | total %.3f%nBlocks visited %d visible %d GPU seams %d cracks %d block F9 %d GRIT F9 %d | F9 %d | F3 %s | viewport %dx%d zoom %.3f | FPS %d TPS %d | block stage/upload/draw CPU %.3f/%.3f/%.3f (%d B) | copy %.3f upload CPU %.3f presentation CPU %.3f | GPU unknown%n",p.clear/1e6,p.blocks/1e6,p.grit/1e6,p.player/1e6,p.other/1e6,frameNanos/1e6,p.visited,p.visible,p.seamCount,p.crackCount,p.blockF9Count,p.gritCount,p.oreMode,p.diagnostics,getWidth(),getHeight(),camera.zoom(),fps,tps,nativeSurface.blockStageNanos()/1e6,nativeSurface.blockUploadNanos()/1e6,nativeSurface.blockDrawNanos()/1e6,nativeSurface.blockTransferBytes(),nativeSurface.overlayCopyNanos()/1e6,nativeSurface.overlayUploadNanos()/1e6,presentNanos/1e6);
                     }
                     return;

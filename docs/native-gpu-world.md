@@ -12,7 +12,7 @@ In manual checks of `feb8708`, the user saw sharp teeth at isolated surface bump
 
 Reserved codes 225–246 encode the bevel and background in the existing one-byte payload. Detailed preparation adds at most two diagonal reads, and only for a WATER cell with AIR above, WATER below and an AIR side (at most six neighbor reads total per visible WATER cell). The overview adds no work; there are no new buffers or passes. Physics, lighting rules, Java2D and Bridge are unchanged.
 
-For acceptance, compare a one-row step and a one-cell bump, a long flat shoreline, a wall/ceiling, isolated drops and a straight narrow stream. Recheck the seed 431039 scene at detailed zoom, pan through the viewport boundary and zoom below 4. In IntelliJ IDEA use the Native launch configuration with `MSIM_NATIVE_WATER_PROBE=fix` (or unset).
+To reproduce the manual checks, compare a one-row step and a one-cell bump, a long flat shoreline, a wall/ceiling, isolated drops and a straight narrow stream. Recheck the seed 431039 scene at detailed zoom, pan through the viewport boundary and zoom below 4. In IntelliJ IDEA use the usual Native launch configuration.
 
 With process-local Corretto 25.0.5, `gradlew.bat test --tests miningsim.render.NativeWaterTest --tests miningsim.NativeGpuWorldTest --tests miningsim.GpuBridgeTest --tests miningsim.PlayerPresentationTest compileGpuBridgeJava` and `gradlew.bat test build compileGpuBridgeJava` passed. These checks cover packing, not GLSL execution or appearance; GUI and performance measurements have not been run for this change.
 
@@ -24,21 +24,11 @@ Below **4 logical viewport pixels per cell** (zoom, not block size), Native uses
 
 The contour code occupies byte values above 128: base 129, four open-face bits, one rim bit and a background selector in steps of 32. Interior water uses its plain ID. No extra cell payload, staging, world scan, texture or draw call is added. A second world program is linked for the detailed path and only one world program draws per frame. Existing texture limits and fallback still apply. Java2D and Bridge remain unchanged. The additional read bound is `4 × visible WATER cells` at detailed zoom and zero below it; CPU/GPU timings are unknown.
 
-### Temporary launch comparison
+### Comparison diagnostics (historical)
 
-For user GUI checks only, set `$env:MSIM_NATIVE_WATER_PROBE = 'base'` in the launching PowerShell and run `gradlew.bat nativeGpuWorld` with the process JDK from `AGENTS.md`. Repeat in the same directory without switching Git, setting the variable to each mode. The Native console prints the selected mode. Clear it afterward with `Remove-Item Env:MSIM_NATIVE_WATER_PROBE`; unset means `fix`. This is a temporary diagnostic, not a graphics setting or a saved preference; remove it in a follow-up after the comparison.
+After acceptance, the temporary launch modes and their extra F12 packing sample were removed. The accepted renderer now always selects the overview or detailed program by zoom. Old IntelliJ IDEA configurations do not need a mode setting; `MSIM_NATIVE_WATER_PROBE` is no longer read. Regular Native HUD and F12 overlay profiling remain available. Historical comparisons did not establish a performance change; GL call durations are not GPU execution time.
 
-| Mode | CPU cells | World shader |
-|---|---|---|
-| `base` | No water metadata | Pre-`c87cc18` path and original atlas |
-| `first` | First-stage rim | `c87cc18` water branch and color |
-| `fix` | Contour at zoom ≥4; plain below | Detailed at zoom ≥4; base shader with blue atlas below |
-| `pack` | First-stage rim | Base material output with a minimal flagged-ID decode; not the exact base shader |
-| `shader` | No rim metadata | First-stage shader with plain water IDs; does not execute the rim fragment path |
-
-In IntelliJ IDEA, set `MSIM_NATIVE_WATER_PROBE` in **Run → Edit Configurations → Environment variables** for the Native launch configuration, not in VM options. The modes remain temporary diagnostics; this acceptance record does not change or remove them.
-
-Test `base`, `first`, `fix` on the same paused seed 431039 scene with the large surface lake all in view, after lighting settles; repeat in PLAYER at maximum zoom, then from the same initial worlds while running. Keep exact camera and zoom, world/block size, viewport, DPI, renderer/driver, L/H, overlays and FPS limit fixed. Capture several warmed-up sampling intervals per mode with F12 off; repeat in alternating order. If the gap reproduces, compare `pack` and `shader` in a separate run. F12 additionally logs cell-only CPU packing time, byte count and exact camera/zoom; record CPU presentation and tick cost separately. These probes are in-process path comparisons, not historical-binary measurements; GL call durations are not GPU execution time.
+After cleanup, the focused headless command listed above and `gradlew.bat test build compileGpuBridgeJava` passed again with process-local Corretto 25.0.5. The accepted world shader sources were unchanged; no GUI or GPU benchmark was run for the cleanup.
 
 Visually check the entire lake and a close view, underground water, breakthrough into a shaft, isolated drops, thin streams, puddles and banks; check pan/zoom, pause/step, L/H and the player. Keep the original overall performance within repeat-run variation and verify PLAYER stability. No GUI/GPU run or benchmark has been performed for this follow-up; no FPS recovery is claimed.
 

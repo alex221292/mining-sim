@@ -15,7 +15,7 @@ class NativeWaterTest {
     private void set(int x, int y, Material m) { world.set(x, y, m); }
     private void prepare() { camera.restore(new Camera2D.View(0, 0, 4)); prepareContour(world, 48, 48); }
     private void prepareContour(World source, int width, int height) {
-        data.prepare(source, null, camera, width, height, WaterDetail.CONTOUR);
+        data.prepare(source, null, camera, width, height);
     }
     private int code(int x, int y) {
         return Byte.toUnsignedInt(data.cells()[(y-data.top())*data.width()+x-data.left()]);
@@ -63,7 +63,7 @@ class NativeWaterTest {
         set(0, 4, Material.WATER); set(1, 4, Material.WATER); set(0, 5, Material.SAND); set(1, 5, Material.SAND);
         set(10, 4, Material.WATER); set(11, 4, Material.WATER); set(10, 5, Material.SAND); set(11, 5, Material.SAND);
         prepare(); assertFalse(edge(0, 0)); assertFalse(edge(1, 0)); assertTrue(edge(0, 4)); assertTrue(edge(11, 4));
-        for (double zoom : new double[]{1, 4, 16}) {
+        for (double zoom : new double[]{4, 8, 16}) {
             camera.restore(new Camera2D.View(1, 4, zoom)); prepareContour(world, 1, 1);
             assertEquals(1, data.left()); assertEquals(4, data.top()); assertTrue(edge(1, 4));
             camera.restore(new Camera2D.View(10, 4, zoom)); prepareContour(world, 1, 1);
@@ -96,14 +96,12 @@ class NativeWaterTest {
         assertEquals(CONTOUR_BASE + BACKGROUND_STRIDE + allOpen, code(2, 2));
         assertEquals(CONTOUR_BASE + 2 * BACKGROUND_STRIDE + allOpen, code(3, 3));
     }
-    @Test void overviewUsesPlainIdsAndFirstComparisonKeepsItsOwnEncoding() {
+    @Test void switchesFromPlainIdsToContourAtDetailedZoom() {
         set(2, 2, Material.WATER); set(3, 2, Material.WATER);
         set(2, 3, Material.SAND); set(3, 3, Material.SAND);
         camera.restore(new Camera2D.View(0, 0, 3.99));
         data.prepare(world, null, camera, 48, 48);
         assertEquals(Material.WATER.id(), code(2, 2));
-        data.prepare(world, null, camera, 48, 48, WaterDetail.FIRST_EDGE);
-        assertEquals(Material.WATER.id() | WATER_EDGE, code(2, 2));
         camera.zoomAt(4, 0, 0);
         data.prepare(world, null, camera, 48, 48);
         assertTrue(edge(2, 2));
