@@ -127,7 +127,7 @@ class PlayerPersistenceV9Test {
         var lamp=new ItemDefinition(new ItemId("test:lamp"),"lamp",ItemCategory.TOOL,500,600,StoragePolicy.INDIVIDUAL,1,OptionalInt.empty(),OptionalLong.empty());
         var registry=new ItemRegistry(List.of(lamp));
         var s=new FixedBlockSession(new World(64,65,World.Mode.BEDROCK_ENABLED),1,4,new Inventory(InventoryCapacity.unlimitedCapacity(),registry));
-        assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(32,32));
+        s.restorePlayer(miningsim.player.PlayerSnapshot.standing(32,32),new Inventory(FixedBlockSession.PLAYER_CAPACITY,registry),FixedBlockSession.GameMode.SANDBOX);
         assertEquals(Inventory.Status.SUCCESS,s.inventory().addInstance(new ItemInstance(registry,s.allocateItemId(),lamp.id(),lamp.initialState())).status());
         assertEquals(Inventory.Status.SUCCESS,s.playerInventory().addInstance(new ItemInstance(registry,s.allocateItemId(),lamp.id(),lamp.initialState())).status());
         byte[] source=save(s); byte[] marker="test:lamp".getBytes(java.nio.charset.StandardCharsets.UTF_8);

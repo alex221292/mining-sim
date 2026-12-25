@@ -10,6 +10,19 @@ import miningsim.world.Material;
 import org.junit.jupiter.api.Test;
 
 class PlayerCollectInputTest {
+    @Test void missingShovelHudIsStableAndDoesNotMutateWorld() throws Exception {
+        SwingUtilities.invokeAndWait(()-> {
+            var ui=new Main.Sandbox(false,4,(m,t)->true); ui.setSize(800,600);
+            var s=ui.fixedSession(); assertEquals(miningsim.block.FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(34,299));
+            ui.changeMode(InteractionMode.EDIT); ui.modeToolbar().gameModeButton().doClick(); key(ui,KeyEvent.VK_G);
+            ui.camera().restore(new miningsim.app.Camera2D.View(0,200,2));
+            mouse(ui,true); s.tick(); long revision=s.world().mutationRevision(); long ticks=s.cellularTicks();
+            assertEquals("Shovel required",ui.toolRequirementMessage());
+            var image=new java.awt.image.BufferedImage(800,600,java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            for(int i=0;i<3;i++) { var g=image.createGraphics(); ui.paint(g); g.dispose(); assertEquals("Shovel required",ui.toolRequirementMessage()); }
+            assertEquals(revision,s.world().mutationRevision()); assertEquals(ticks,s.cellularTicks());
+        });
+    }
     private static void collectTicks(miningsim.block.FixedBlockSession s) { for(int i=0;i<miningsim.block.FixedBlockSession.PLAYER_COLLECT_TICKS;i++) s.tick(); }
     private static void key(Main.Sandbox ui,int code) {
         var e=new KeyEvent(ui,KeyEvent.KEY_PRESSED,0,0,code,KeyEvent.CHAR_UNDEFINED);
@@ -26,6 +39,7 @@ class PlayerCollectInputTest {
             var ui=new Main.Sandbox(false,4,(m,t)->true); ui.setSize(800,600);
             var s=ui.fixedSession();
             assertEquals(miningsim.block.FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(34,299));
+            assertTrue(s.equipTool(s.playerInventory(),s.playerInventory().view().slots().get(1).instance().instanceId()));
             ui.changeMode(InteractionMode.DUMP); ui.modeToolbar().gameModeButton().doClick();
             assertTrue(ui.modeToolbar().button(InteractionMode.MINING).isSelected());
             assertFalse(ui.modeToolbar().button(InteractionMode.EDIT).isEnabled());
@@ -54,6 +68,7 @@ class PlayerCollectInputTest {
                 var ui=new Main.Sandbox(false,size,(m,t)->true); ui.setSize(800,600);
                 var s=ui.fixedSession();
                 assertEquals(miningsim.block.FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(34,299));
+                assertTrue(s.equipTool(s.playerInventory(),s.playerInventory().view().slots().get(1).instance().instanceId()));
                 ui.changeMode(InteractionMode.EDIT);
                 ui.modeToolbar().gameModeButton().doClick(); key(ui,KeyEvent.VK_G);
                 ui.camera().restore(new miningsim.app.Camera2D.View(0,200,2));
@@ -81,6 +96,7 @@ class PlayerCollectInputTest {
         SwingUtilities.invokeAndWait(()-> {
             var ui=new Main.Sandbox(false,4,(m,t)->true); ui.setSize(800,600);
             var old=ui.fixedSession(); assertEquals(miningsim.block.FixedBlockSession.PlayerSpawnResult.SPAWNED,old.spawnPlayer(34,299));
+            assertTrue(old.equipTool(old.playerInventory(),old.playerInventory().view().slots().get(1).instance().instanceId()));
             ui.changeMode(InteractionMode.DUMP); ui.modeToolbar().gameModeButton().doClick(); key(ui,KeyEvent.VK_G);
             ui.camera().restore(new miningsim.app.Camera2D.View(0,200,2));
             old.world().set(41,295,Material.SAND); mouse(ui,true); key(ui,KeyEvent.VK_C);

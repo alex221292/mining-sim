@@ -11,6 +11,7 @@ import miningsim.world.World;
 import org.junit.jupiter.api.Test;
 
 class PlayerMiningTest {
+    private static void equip(FixedBlockSession s) { var item=s.playerInventory().view().slots().stream().map(Inventory.Slot::instance).filter(i->i != null && i.itemId().value().equals("miningsim:iron_pickaxe")).findFirst().orElseThrow(); assertTrue(s.equipTool(s.playerInventory(),item.instanceId())); }
     @Test void cursorSelectsBlockRatherThanIndividualSurfacePoint() {
         var w=new World(64,65,World.Mode.BEDROCK_ENABLED); var blocks=new FixedBlockWorld(w,4);
         assertTrue(blocks.place(24,24,true));
@@ -34,7 +35,7 @@ class PlayerMiningTest {
     @Test void miningStopsUntilNewPressAndPreservesWork() {
         var w=new World(64,65,World.Mode.BEDROCK_ENABLED); var s=new FixedBlockSession(w,42,4);
         assertTrue(s.blocks().place(24,60,false,Material.LIMESTONE));
-        assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64));
+        assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64)); equip(s);
         assertTrue(s.setGameMode(FixedBlockSession.GameMode.PLAYER));
         var b=s.blocks().blockAt(24,60);
         s.playerMiningPress(25,62); s.tick();
@@ -55,7 +56,7 @@ class PlayerMiningTest {
         for(int size:new int[]{4,8}) {
             var s=new FixedBlockSession(new World(64,65,World.Mode.BEDROCK_ENABLED),42,size);
             int y=64-size; assertTrue(s.blocks().place(24,y,false)); var b=s.blocks().blockAt(24,y);
-            assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64));
+            assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64)); equip(s);
             assertTrue(s.setGameMode(FixedBlockSession.GameMode.PLAYER));
             s.playerMiningPress(24.1,y+0.1); s.tick();
             s.playerMiningAim(24+size-0.1,y+size-0.1); s.tick();
@@ -68,7 +69,7 @@ class PlayerMiningTest {
             var w=new World(64,65,World.Mode.BEDROCK_ENABLED); var s=new FixedBlockSession(w,42,size);
             var ores=OreComposition.of(new OreComposition.Component(OreId.IRON,100),new OreComposition.Component(OreId.GOLD,1));
             assertTrue(s.blocks().place(24,64-size,false,Material.LIMESTONE,ores));
-            assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64));
+            assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64)); equip(s);
             assertTrue(s.setGameMode(FixedBlockSession.GameMode.PLAYER));
             var inventory=s.playerInventory().snapshot(); var sandbox=s.inventory().snapshot();
             s.playerMiningPress(25,64-size+2);
@@ -83,7 +84,7 @@ class PlayerMiningTest {
     @Test void materialObstructionAndLifecycleOfPress() {
         var w=new World(64,65,World.Mode.BEDROCK_ENABLED); var s=new FixedBlockSession(w,42,4);
         assertTrue(s.blocks().place(24,60,false,Material.STONE));
-        assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64));
+        assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64)); equip(s);
         assertTrue(s.setGameMode(FixedBlockSession.GameMode.PLAYER));
         var b=s.blocks().blockAt(24,60);
         w.set(21,55,Material.WATER);
@@ -119,7 +120,7 @@ class PlayerMiningTest {
     @Test void staleTargetCannotMineReplacement() {
         var w=new World(64,65,World.Mode.BEDROCK_ENABLED); var s=new FixedBlockSession(w,42,4);
         assertTrue(s.blocks().place(24,60,false));
-        assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64));
+        assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64)); equip(s);
         assertTrue(s.setGameMode(FixedBlockSession.GameMode.PLAYER));
         s.playerMiningPress(25,62);
         assertTrue(s.blocks().removeAt(24,60)); assertTrue(s.blocks().place(24,60,false));
@@ -130,7 +131,7 @@ class PlayerMiningTest {
     @Test void sandboxSelectionCannotContinueAfterSwitchToPlayer() {
         var w=new World(64,65,World.Mode.BEDROCK_ENABLED); var s=new FixedBlockSession(w,42,4);
         assertTrue(s.blocks().place(24,60,false)); var b=s.blocks().blockAt(24,60);
-        assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(10,64));
+        assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(10,64)); equip(s);
         s.mining().select(true,24,60); s.tick(); assertEquals(2,s.mining().accumulatedWork(b.id()));
         assertTrue(s.setGameMode(FixedBlockSession.GameMode.PLAYER)); s.tick();
         assertEquals(2,s.mining().accumulatedWork(b.id()));
@@ -139,7 +140,7 @@ class PlayerMiningTest {
     @Test void fallingBlockCannotReceiveWorkAtOldPosition() {
         var w=new World(64,65,World.Mode.BEDROCK_ENABLED); var s=new FixedBlockSession(w,42,4);
         assertTrue(s.blocks().place(24,40,false));
-        assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,54));
+        assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,54)); equip(s);
         assertTrue(s.setGameMode(FixedBlockSession.GameMode.PLAYER));
         for(int i=0;i<FixedBlockWorld.FALL_DELAY_TICKS;i++) s.blocks().step();
         var before=s.blocks().blockAt(24,40);
@@ -154,7 +155,7 @@ class PlayerMiningTest {
     @Test void burialCancelsAndDoesNotResumeOnRecovery() {
         var w=new World(64,65,World.Mode.BEDROCK_ENABLED); var s=new FixedBlockSession(w,42,4);
         assertTrue(s.blocks().place(24,60,false)); var b=s.blocks().blockAt(24,60);
-        assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64));
+        assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64)); equip(s);
         assertTrue(s.setGameMode(FixedBlockSession.GameMode.PLAYER));
         s.playerMiningPress(25,62); s.tick(); assertEquals(2,s.mining().accumulatedWork(b.id()));
         for(int y=46;y<64;y++) {
@@ -174,7 +175,7 @@ class PlayerMiningTest {
         var b=new FixedBlockSession(new World(64,65,World.Mode.BEDROCK_ENABLED),42,4);
         for(var s:new FixedBlockSession[]{a,b}) {
             assertTrue(s.blocks().place(24,60,false,Material.LIMESTONE));
-            assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64));
+            assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(18,64)); equip(s);
             assertTrue(s.setGameMode(FixedBlockSession.GameMode.PLAYER));
             s.playerMiningPress(25,62);
             for(int i=0;i<5;i++) s.tick();
@@ -191,7 +192,7 @@ class PlayerMiningTest {
 
     @Test void crushedPlayerCannotBeginMining() {
         var s=new FixedBlockSession(new World(80,81,World.Mode.BEDROCK_ENABLED),19,4);
-        assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(26,33));
+        assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(26,33)); equip(s);
         assertTrue(s.blocks().place(24,32,false));
         for(int i=0;i<FixedBlockWorld.FALL_DELAY_TICKS;i++) s.blocks().step();
         assertTrue(s.setGameMode(FixedBlockSession.GameMode.PLAYER)); s.tick();

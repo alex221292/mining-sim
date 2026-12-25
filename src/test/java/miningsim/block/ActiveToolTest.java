@@ -30,7 +30,8 @@ class ActiveToolTest {
         assertEquals(before,p.snapshot()); assertEquals(allocator,s.itemAllocatorState());
         s.setGameMode(FixedBlockSession.GameMode.PLAYER); s.setGameMode(FixedBlockSession.GameMode.SANDBOX); assertEquals(c,s.activeToolId());
         assertEquals(Inventory.Status.NOT_FOUND,p.removeInstance(19).status()); assertEquals(c,s.activeToolId());
-        assertEquals(Inventory.Status.SUCCESS,p.removeInstance(2).status()); assertEquals(0,s.activeToolId());
+        int slot=p.view().slots().stream().filter(v->v.instance()!=null && v.instance().instanceId()==c).findFirst().orElseThrow().index();
+        assertEquals(Inventory.Status.SUCCESS,p.removeInstance(slot).status()); assertEquals(0,s.activeToolId());
         assertFalse(s.equipTool(p,c)); assertTrue(s.equipTool(p,a)); assertTrue(s.unequipTool(p,a));
         assertTrue(s.equipTool(p,b)); assertTrue(s.removePlayer(s.playerRemovalConsent()));
         assertEquals(0,s.activeToolId()); s.spawnPlayer(20,30); assertFalse(s.equipTool(p,b)); assertEquals(0,s.activeToolId());

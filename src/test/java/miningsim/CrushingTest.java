@@ -63,7 +63,7 @@ class CrushingTest {
             assertFalse(s.player().overlap()); assertEquals(PlayerSnapshot.Lifecycle.CRUSHED,s.player().lifecycle());
             var direct=PlayerMovement.tick(s.world(),s.player(),1,1,true,true,true);
             assertEquals(s.player(),direct);
-            s.removePlayer(); assertNull(s.crushing()); assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(50,50));
+            assertTrue(s.removePlayer(s.playerRemovalConsent())); assertNull(s.crushing()); assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(50,50));
             assertEquals(PlayerSnapshot.Lifecycle.ACTIVE,s.player().lifecycle());
             assertNull(new FixedBlockSession(new World(80,81,World.Mode.BEDROCK_ENABLED),19,size).player());
         }

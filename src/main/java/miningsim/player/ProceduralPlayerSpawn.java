@@ -40,11 +40,14 @@ public final class ProceduralPlayerSpawn {
 
     /** Called on a newly prepared, unpublished session, on its owner thread. */
     public static boolean spawn(FixedBlockSession session) {
+        return attempt(session) == FixedBlockSession.PlayerSpawnResult.SPAWNED;
+    }
+
+    /** A missing position is reported as INVALID_POSITION; other failures come from spawnPlayer. */
+    public static FixedBlockSession.PlayerSpawnResult attempt(FixedBlockSession session) {
         var position=find(session.world());
-        if (position.isEmpty()) return false;
+        if (position.isEmpty()) return FixedBlockSession.PlayerSpawnResult.INVALID_POSITION;
         var p=position.orElseThrow();
-        if (session.spawnPlayer(p.x(),p.y())!=FixedBlockSession.PlayerSpawnResult.SPAWNED)
-            throw new IllegalStateException("Could not spawn player in prepared world");
-        return true;
+        return session.spawnPlayer(p.x(),p.y());
     }
 }

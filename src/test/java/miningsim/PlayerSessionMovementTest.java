@@ -29,7 +29,7 @@ class PlayerSessionMovementTest {
                 press(s,KeyEvent.VK_CONTROL); owner.tick(); assertFalse(owner.crouchRequested());
                 release(s,KeyEvent.VK_CONTROL); press(s,KeyEvent.VK_CONTROL); owner.tick(); assertTrue(owner.crouchRequested());
                 s.modeToolbar().gameModeButton().doClick(); assertFalse(owner.crouchRequested());
-                owner.removePlayer(); assertFalse(owner.crouchRequested());
+                assertTrue(owner.removePlayer(owner.playerRemovalConsent())); assertFalse(owner.crouchRequested());
             }
         });
     }
@@ -58,7 +58,7 @@ class PlayerSessionMovementTest {
                 s.modeToolbar().gameModeButton().doClick(); assertFalse(owner.runRequested());
                 s.modeToolbar().gameModeButton().doClick(); press(s,KeyEvent.VK_SHIFT); owner.tick(); assertFalse(owner.runRequested());
                 release(s,KeyEvent.VK_SHIFT); press(s,KeyEvent.VK_SHIFT); owner.tick(); assertTrue(owner.runRequested());
-                owner.removePlayer(); assertFalse(owner.runRequested());
+                assertTrue(owner.removePlayer(owner.playerRemovalConsent())); assertFalse(owner.runRequested());
             }
         });
     }
@@ -74,7 +74,7 @@ class PlayerSessionMovementTest {
             s.playerInput(false,true,false); s.tick(); assertTrue(s.player().velocityX()>0);
             s.setGameMode(FixedBlockSession.GameMode.SANDBOX); double v=s.player().velocityX();
             s.tick(); assertTrue(s.player().velocityX()<v);
-            s.removePlayer(); assertEquals(FixedBlockSession.GameMode.SANDBOX,s.gameMode());
+            assertTrue(s.removePlayer(s.playerRemovalConsent())); assertEquals(FixedBlockSession.GameMode.SANDBOX,s.gameMode());
         }
     }
     private static void key(Main.Sandbox s,int id,int code) {

@@ -1,6 +1,6 @@
 # Mining Sim — Project Specification
 
-**M8b.1 tool-use design:** player-approved rules for starter tools and tool-gated PLAYER mining and collection are recorded in [the M8b.1 contract](docs/m8b1-tool-use.md). They are not yet implemented or accepted; the BUILD specification remains to be approved.
+**M8b.1 tool use:** starter tools and tool-gated PLAYER mining and collection are implemented under [the approved contract](docs/m8b1-tool-use.md); user acceptance is pending.
 
 **M8a equipment:** accepted by the user after 5/5 abbreviated manual cases on 4×4 in Native GPU World; Java2D and GPU Bridge were not manually checked. One active tool references a unique personal-inventory instance; UI and MSIM v10 persistence are included, without tool effects or wear. [Contract](docs/m8a-equipment.md).
 

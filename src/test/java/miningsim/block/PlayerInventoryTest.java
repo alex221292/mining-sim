@@ -14,15 +14,15 @@ class PlayerInventoryTest {
         var s=session(); s.spawnPlayer(20,30); var p=s.playerInventory();
         var id=new ItemId("miningsim:headlamp");
         var result=s.spawnPlayerItem(p,id,100);
-        assertEquals(20,result.added()); assertEquals(ItemSpawn.Reason.NO_SLOTS,result.reason());
+        assertEquals(18,result.added()); assertEquals(ItemSpawn.Reason.NO_SLOTS,result.reason());
         assertTrue(s.inventory().isEmpty()); assertEquals(21,s.itemAllocatorState());
         assertTrue(s.removePlayer(s.playerRemovalConsent())); s.spawnPlayer(20,30);
         long allocator=s.itemAllocatorState();
         assertEquals(ItemSpawn.Reason.STALE_TARGET,s.spawnPlayerItem(p,id,1).reason());
-        assertEquals(allocator,s.itemAllocatorState()); assertTrue(s.playerInventory().isEmpty()); assertTrue(s.inventory().isEmpty());
+        assertEquals(allocator,s.itemAllocatorState()); assertEquals(2,s.playerInventory().usage().occupiedSlots()); assertTrue(s.inventory().isEmpty());
         assertEquals(1,s.spawnItem(id,1).added());
         assertEquals(1,s.spawnPlayerItem(s.playerInventory(),id,1).added());
-        assertNotEquals(s.inventory().view().slots().getFirst().instance().instanceId(),s.playerInventory().view().slots().getFirst().instance().instanceId());
+        assertNotEquals(s.inventory().view().slots().getFirst().instance().instanceId(),s.playerInventory().view().slots().getLast().instance().instanceId());
     }
     @Test void spawnAndRemovalLifecycle() {
         var s=session();
@@ -31,13 +31,13 @@ class PlayerInventoryTest {
         assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(20,30));
         var p=s.playerInventory();
         assertEquals(FixedBlockSession.PLAYER_CAPACITY,p.capacity());
-        assertTrue(p.isEmpty());
+        assertEquals(2,p.usage().occupiedSlots());
         assertSame(s.inventory().registry(),p.registry());
         assertNotSame(s.inventory(),p);
         var ore=OreComposition.of(new OreComposition.Component(OreId.IRON,42));
         assertEquals(Inventory.Status.SUCCESS,p.addBulk(Material.GRANITE_GRIT,ore,2).status());
         assertEquals(2,p.count(Material.GRANITE_GRIT,ore));
-        assertEquals(0,p.usage().occupiedSlots());
+        assertEquals(2,p.usage().occupiedSlots());
         var stale=s.playerRemovalConsent();
         p.addBulk(Material.SAND,OreComposition.EMPTY,1);
         assertFalse(s.removePlayer(stale));
@@ -46,7 +46,7 @@ class PlayerInventoryTest {
         assertNull(s.playerInventory());
         assertEquals(Inventory.Status.INVALID_REQUEST,p.addBulk(Material.SAND,OreComposition.EMPTY,1).status());
         assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(20,30));
-        assertTrue(s.playerInventory().isEmpty());
+        assertEquals(2,s.playerInventory().usage().occupiedSlots());
     }
     @Test void instanceOwnershipIsSharedAndAtomic() {
         var s=session(); s.spawnPlayer(20,30);
@@ -68,20 +68,20 @@ class PlayerInventoryTest {
         var s=session(); s.spawnPlayer(20,30); var p=s.playerInventory();
         var plate=p.registry().require(new ItemId("miningsim:steel_plate"));
         assertEquals(Inventory.Status.SUCCESS,p.addStack(plate,2).status());
-        assertEquals(7_850_000,p.usage().totalMassMg());
-        assertEquals(1_000_000,p.usage().totalVolumeMm3());
-        assertEquals(1,p.usage().occupiedSlots());
+        assertEquals(12_150_000,p.usage().totalMassMg());
+        assertEquals(8_000_000,p.usage().totalVolumeMm3());
+        assertEquals(3,p.usage().occupiedSlots());
         assertEquals(Inventory.Status.PARTIAL,p.addBulk(Material.SAND,OreComposition.EMPTY,100).status());
         assertTrue(p.usage().totalMassMg()<=50_000_000);
         assertTrue(p.usage().totalVolumeMm3()<=40_000_000);
-        assertEquals(1,p.usage().occupiedSlots());
+        assertEquals(3,p.usage().occupiedSlots());
     }
     @Test void slotLimitAndDeterministicReplay() {
         Inventory.Snapshot previous=null;
         for(int run=0;run<2;run++) {
             var s=session(); s.spawnPlayer(20,30); var p=s.playerInventory();
             var def=p.registry().require(new ItemId("miningsim:headlamp"));
-            for(int i=0;i<20;i++) {
+            for(int i=0;i<18;i++) {
                 var item=new ItemInstance(p.registry(),s.allocateItemId(),def.id(),def.initialState());
                 assertEquals(Inventory.Status.SUCCESS,p.addInstance(item).status());
             }

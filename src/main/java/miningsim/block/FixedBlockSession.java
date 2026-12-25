@@ -42,13 +42,24 @@ public final class FixedBlockSession {
     private final java.util.Map<Long, Inventory> itemOwners = new java.util.HashMap<>();
     private Inventory playerInventory;
     private long activeToolId;
+    private static final miningsim.item.ItemId PICKAXE = new miningsim.item.ItemId("miningsim:iron_pickaxe");
+    private static final miningsim.item.ItemId SHOVEL = new miningsim.item.ItemId("miningsim:iron_shovel");
+    public boolean hasActiveTool(miningsim.item.ItemId id) {
+        var tool = activeTool();
+        return tool != null && tool.itemId().equals(id);
+    }
+    public boolean hasPickaxe() { return hasActiveTool(PICKAXE); }
+    public boolean hasShovel() { return hasActiveTool(SHOVEL); }
+    public boolean pickaxeRequired() { return playerMiningHeld && !hasPickaxe(); }
+    public boolean shovelRequired() { return playerCollectHeld && !hasShovel(); }
+    private void toolChanged() { cancelPlayerMining(); cancelPlayerCollect(); }
 
     /** Owner-thread view: zero denotes an empty slot. */
     public long activeToolId() { return activeToolId; }
     public miningsim.item.ItemInstance activeTool() {
         if (playerInventory == null || activeToolId == 0) return null;
-        for (var slot : playerInventory.view().slots())
-            if (slot.instance() != null && slot.instance().instanceId() == activeToolId) return slot.instance();
+        var item = playerInventory.instance(activeToolId);
+        if (item != null) return item;
         throw new IllegalStateException("Active tool no longer owned");
     }
     /** Revalidate the captured inventory and exact instance on the owner thread. */
@@ -57,17 +68,17 @@ public final class FixedBlockSession {
         for (var slot : expected.view().slots()) {
             var item = slot.instance();
             if (item != null && item.instanceId() == id && item.definition().category() == miningsim.item.ItemCategory.TOOL) {
-                activeToolId = id; return true;
+                if (activeToolId != id) { activeToolId = id; toolChanged(); } return true;
             }
         }
         return false;
     }
     public boolean unequipTool(Inventory expected, long id) {
         if (expected == null || expected != playerInventory || player == null || id == 0 || id != activeToolId) return false;
-        activeToolId = 0; return true;
+        activeToolId = 0; toolChanged(); return true;
     }
     private void bindPlayerEquipment(Inventory inv) {
-        inv.onInstanceRemoved(id -> { if (id == activeToolId) activeToolId = 0; });
+        inv.onInstanceRemoved(id -> { if (id == activeToolId) { activeToolId = 0; toolChanged(); } });
     }
     public static final InventoryCapacity PLAYER_CAPACITY = InventoryCapacity.limited(50_000_000L, 40_000_000L, 20);
     private miningsim.item.ItemIdAllocator itemIds = new miningsim.item.ItemIdAllocator();
@@ -88,12 +99,21 @@ public final class FixedBlockSession {
     public enum GameMode { SANDBOX, PLAYER }
     private GameMode gameMode = GameMode.SANDBOX;
     private boolean inputLeft, inputRight, inputUp, inputDown, jumpRequested, runRequested, crouchRequested;
-    public enum PlayerSpawnResult { SPAWNED, ALREADY_PRESENT, INVALID_POSITION }
+    public enum PlayerSpawnResult { SPAWNED, ALREADY_PRESENT, INVALID_POSITION, STARTER_TOOLS_UNAVAILABLE }
     /** Owner-thread administrative operation; no simulation tick or world mutation. */
     public PlayerSpawnResult spawnPlayer(double x, double y) {
         if (player != null) return PlayerSpawnResult.ALREADY_PRESENT;
         if (!miningsim.player.PlayerPlacement.canPlace(world,x,y)) return PlayerSpawnResult.INVALID_POSITION;
         var newInventory = new Inventory(PLAYER_CAPACITY, inventory.registry());
+        var stagedIds = miningsim.item.ItemIdAllocator.restore(itemIds.state());
+        for (var id : new miningsim.item.ItemId[] { PICKAXE, SHOVEL }) {
+            var definition = inventory.registry().find(id).orElse(null);
+            if (definition == null || definition.category() != miningsim.item.ItemCategory.TOOL
+                    || definition.storagePolicy() != miningsim.item.StoragePolicy.INDIVIDUAL
+                    || ItemSpawn.add(newInventory, stagedIds, id, 1).added() != 1)
+                return PlayerSpawnResult.STARTER_TOOLS_UNAVAILABLE;
+        }
+        itemIds = stagedIds;
         newInventory.bindInstanceAdmission(id -> itemIds.state()==0 || id<itemIds.state());
         newInventory.bindOwners(itemOwners);
         bindPlayerEquipment(newInventory);
@@ -159,7 +179,7 @@ public final class FixedBlockSession {
     public void playerCollectPress(int x, int y) {
         if (playerCollectHeld) return;
         playerCollectHeld=true; playerCollectAim(x,y);
-        playerCollectArmed=gameMode==GameMode.PLAYER && player!=null && player.lifecycle()==miningsim.player.PlayerSnapshot.Lifecycle.ACTIVE;
+        playerCollectArmed=gameMode==GameMode.PLAYER && player!=null && player.lifecycle()==miningsim.player.PlayerSnapshot.Lifecycle.ACTIVE && hasShovel();
     }
     public void playerCollectAim(int x,int y) { if(x!=playerCollectX || y!=playerCollectY) { resetPlayerCollectProgress(); playerCollectResult=null; } playerCollectX=x; playerCollectY=y; }
     public void playerCollectRelease() { playerCollectHeld=false; cancelPlayerCollect(); }
@@ -168,7 +188,7 @@ public final class FixedBlockSession {
     public MaterialCollection.Result playerCollectResult() { return playerCollectResult; }
     private void updatePlayerCollection() {
         if (!playerCollectArmed) return;
-        if (gameMode!=GameMode.PLAYER || player==null || player.lifecycle()!=miningsim.player.PlayerSnapshot.Lifecycle.ACTIVE || playerInventory==null) { cancelPlayerCollect(); return; }
+        if (gameMode!=GameMode.PLAYER || player==null || player.lifecycle()!=miningsim.player.PlayerSnapshot.Lifecycle.ACTIVE || playerInventory==null || !hasShovel()) { cancelPlayerCollect(); return; }
         int x=playerCollectX,y=playerCollectY;
         if (!world.contains(x,y) || y==0) { resetPlayerCollectProgress(); playerCollectResult=null; return; }
         Material material=world.get(x,y), above=world.get(x,y-1);
@@ -192,7 +212,7 @@ public final class FixedBlockSession {
         playerMiningHeld=true; miningCursorX=x; miningCursorY=y;
         var target=miningsim.player.PlayerMiningTarget.select(world,blocks,player,x,y);
         playerMiningBlock=target==null?null:target.block();
-        playerMiningArmed=gameMode==GameMode.PLAYER && player!=null && player.lifecycle()==miningsim.player.PlayerSnapshot.Lifecycle.ACTIVE && playerMiningBlock!=null;
+        playerMiningArmed=gameMode==GameMode.PLAYER && player!=null && player.lifecycle()==miningsim.player.PlayerSnapshot.Lifecycle.ACTIVE && playerMiningBlock!=null && hasPickaxe();
     }
     public void playerMiningAim(double x,double y) { miningCursorX=x; miningCursorY=y; }
     public void playerMiningRelease() { playerMiningHeld=false; cancelPlayerMining(); }
@@ -200,7 +220,7 @@ public final class FixedBlockSession {
     private void updatePlayerMining() {
         if (!playerMiningArmed) return;
         var target=miningsim.player.PlayerMiningTarget.select(world,blocks,player,miningCursorX,miningCursorY);
-        if (gameMode!=GameMode.PLAYER || player==null || player.lifecycle()!=miningsim.player.PlayerSnapshot.Lifecycle.ACTIVE
+        if (gameMode!=GameMode.PLAYER || player==null || player.lifecycle()!=miningsim.player.PlayerSnapshot.Lifecycle.ACTIVE || !hasPickaxe()
                 || target==null || target.block().id()!=playerMiningBlock.id()
                 || target.block().x()!=playerMiningBlock.x() || target.block().y()!=playerMiningBlock.y()
                 || target.accessibility()!=miningsim.player.BlockAccessibility.Result.ACCESSIBLE

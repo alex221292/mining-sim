@@ -54,7 +54,7 @@ class PlayerFoundationTest {
             FixedSessionIO.capture(s);
             assertEquals(rev,w.mutationRevision()); assertEquals(0,s.cellularTicks());
             assertEquals(FixedBlockSession.PlayerSpawnResult.ALREADY_PRESENT,s.spawnPlayer(40,40));
-            s.removePlayer(); assertNull(s.player());
+            assertTrue(s.removePlayer(s.playerRemovalConsent())); assertNull(s.player());
             FixedSessionIO.capture(s); assertEquals(0,s.cellularTicks());
             w.set(20,20,Material.SAND);
             assertEquals(FixedBlockSession.PlayerSpawnResult.INVALID_POSITION,s.spawnPlayer(20,30));
@@ -75,7 +75,7 @@ class PlayerFoundationTest {
             w.set(30,20,Material.AIR); long revision=w.mutationRevision();
             assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(30.25,30.5));
             var snapshot=s.player();
-            s.removePlayer(); assertEquals(30.25,snapshot.x()); assertNull(s.player());
+            assertTrue(s.removePlayer(s.playerRemovalConsent())); assertEquals(30.25,snapshot.x()); assertNull(s.player());
             assertEquals(revision,w.mutationRevision()); assertEquals(inventory,s.inventory().snapshot());
             assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(30,30));
             assertNull(new FixedBlockSession(new World(80,80,World.Mode.BEDROCK_ENABLED),1,size).player());

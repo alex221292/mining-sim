@@ -57,6 +57,10 @@ public final class Inventory {
     }
     public Snapshot snapshot() { return new Snapshot(capacity, usage(), bulk.snapshot(), new ArrayList<>(slots.values())); }
     public View view() { return new View(capacity, usage(), bulk.summary(), new ArrayList<>(slots.values())); }
+    ItemInstance instance(long id) {
+        for (var slot : slots.values()) if (slot.instance() != null && slot.instance().instanceId() == id) return slot.instance();
+        return null;
+    }
     /** Compact bulk totals without traversing or copying fractions. Owner thread only. */
     public CollectedMaterialStore.Summary bulkSummary() { return bulk.summary(); }
     public InventoryCapacity capacity() { return capacity; }

@@ -678,6 +678,7 @@ public final class Main {
                 case SPAWNED -> "Player spawned";
                 case ALREADY_PRESENT -> "Player already present";
                 case INVALID_POSITION -> "Cannot spawn player here";
+                case STARTER_TOOLS_UNAVAILABLE -> "Cannot spawn player: starter tools unavailable";
             };
             if(result[0]!=FixedBlockSession.PlayerSpawnResult.INVALID_POSITION) spawningPlayer=false;
             syncModeToolbar(); repaint();
@@ -866,7 +867,7 @@ public final class Main {
                 var generated=WorldGenerator.prepare(seed==null?null:WorldGenerationConfig.preset(seed,rockBlockSizeCells));
                 if(generated==null) return;
                 boolean spawned=publishGenerated(generated);
-                if(!spawned) JOptionPane.showMessageDialog(this,"No suitable open surface was found. You can spawn the player manually.","Player spawn",JOptionPane.INFORMATION_MESSAGE);
+                if(!spawned) JOptionPane.showMessageDialog(this,playerMessage,"Player spawn",JOptionPane.INFORMATION_MESSAGE);
             } catch(IllegalArgumentException | IllegalStateException e) {
                 JOptionPane.showMessageDialog(this,e.getMessage(),"Generation failed",JOptionPane.ERROR_MESSAGE);
             } finally { previous=System.nanoTime(); accumulator=0; if(running) timer.start(); requestFocusInWindow(); repaint(); }
@@ -874,7 +875,8 @@ public final class Main {
 
         boolean publishGenerated(WorldGenerator.Generated generated) {
             var nextFixed=generated.session(); var nextWorld=nextFixed.world();
-            boolean spawned=miningsim.player.ProceduralPlayerSpawn.spawn(nextFixed);
+            var spawnResult=miningsim.player.ProceduralPlayerSpawn.attempt(nextFixed);
+            boolean spawned=spawnResult==FixedBlockSession.PlayerSpawnResult.SPAWNED;
             var nextControl=fixedControl(nextFixed); nextControl.togglePause();
             var nextRenderer=new Java2DRenderer(nextWorld.width(),nextWorld.height());
             leavePlayerForReplacement(); if(session!=null) session.retire();
@@ -882,7 +884,12 @@ public final class Main {
             publishDumpSummary(); syncModeToolbar();
             generationSeed=generated.config().seed(); sceneIndex=-1; sceneName=""; left=right=strokeStarted=false;
             camera.reset(); camera.pan(0,Math.max(0,generated.config().baseSurfaceHeight()-getHeight()/(4.0*camera.zoom())));
-            playerMessage=spawned?"Player spawned on surface":"No open surface spawn found; place player manually";
+            playerMessage=switch(spawnResult) {
+                case SPAWNED -> "Player spawned on surface";
+                case INVALID_POSITION -> "No open surface spawn found; place player manually";
+                case STARTER_TOOLS_UNAVAILABLE -> "Cannot spawn player: starter tools unavailable";
+                case ALREADY_PRESENT -> "Player already present";
+            };
             return spawned;
         }
 
@@ -1214,6 +1221,7 @@ public final class Main {
                 }
             }
             if(interactionMode==miningsim.app.InteractionMode.MINING && fixed!=null) {
+                if(!toolRequirementMessage().isEmpty()) { g.setColor(Color.WHITE); g.drawString(toolRequirementMessage(),8,getHeight()-45); }
                 var progress=fixed.mining().progressAt(hoverX,hoverY);
                 if(progress!=null) {
                     int barY=Math.max(110,getHeight()-24);
@@ -1223,7 +1231,7 @@ public final class Main {
             }
             if(interactionMode==miningsim.app.InteractionMode.COLLECT && fixed!=null) {
                 if(!playerMode()) drawCollectionHud(g);
-                else { var reason=fixed.playerCollectResult(); g.setColor(Color.WHITE); g.drawString(reason==null?"COLLECT | 1 cell / "+FixedBlockSession.PLAYER_COLLECT_TICKS+" ticks | reach 15":reason==miningsim.block.MaterialCollection.Result.NO_MASS?"COLLECT | inventory mass limit":"COLLECT | inventory volume limit",8,118); }
+                else { var reason=fixed.playerCollectResult(); var toolMessage=toolRequirementMessage(); g.setColor(Color.WHITE); g.drawString(!toolMessage.isEmpty()?toolMessage:reason==null?"COLLECT | 1 cell / "+FixedBlockSession.PLAYER_COLLECT_TICKS+" ticks | reach 15":reason==miningsim.block.MaterialCollection.Result.NO_MASS?"COLLECT | inventory mass limit":"COLLECT | inventory volume limit",8,118); }
             }
             if(interactionMode==miningsim.app.InteractionMode.DUMP && fixed!=null) { g.setColor(Color.WHITE); g.drawString("DUMP | "+(dumpMaterial==null?"No material selected":miningsim.app.CollectionHud.materialName(dumpMaterial))+" | "+dumpCount(dumpMaterial)+" cells | "+(playerMode()?"1 cell / "+FixedBlockSession.PLAYER_DUMP_TICKS+" ticks":"radius 3 | 4 cells/tick"),8,118); }
             g.setClip(oldClip);
@@ -1231,6 +1239,13 @@ public final class Main {
             if(!playerMessage.isEmpty()) { g.setColor(Color.WHITE); g.drawString(playerMessage,8,getHeight()-26); }
             g.dispose();
             frames++;
+        }
+
+        String toolRequirementMessage() {
+            if (fixed==null || !playerMode()) return "";
+            if (interactionMode==miningsim.app.InteractionMode.MINING && fixed.pickaxeRequired()) return "Pickaxe required";
+            if (interactionMode==miningsim.app.InteractionMode.COLLECT && fixed.shovelRequired()) return "Shovel required";
+            return "";
         }
 
         private void playerOutline(Graphics2D g,double x,double y,Color color) {

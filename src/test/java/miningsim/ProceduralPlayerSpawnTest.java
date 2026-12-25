@@ -58,7 +58,7 @@ class ProceduralPlayerSpawnTest {
         assertEquals(FixedBlockSession.GameMode.SANDBOX,s.gameMode());
         assertEquals(0,s.cellularTicks()); assertEquals(revision,w.mutationRevision());
         assertEquals(FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(4,20));
-        s.removePlayer(); assertNull(s.player());
+        assertTrue(s.removePlayer(s.playerRemovalConsent())); assertNull(s.player());
     }
     @Test void preparedSessionsPublishPausedWithOrWithoutPlayer() throws Exception {
         javax.swing.SwingUtilities.invokeAndWait(()-> {
@@ -70,7 +70,7 @@ class ProceduralPlayerSpawnTest {
                 assertTrue(panel.publishGenerated(generated));
                 assertSame(generated.session(),panel.fixedSession());
                 assertNotNull(panel.fixedSession().player());
-                assertTrue(panel.fixedSession().playerInventory().isEmpty());
+                assertEquals(2,panel.fixedSession().playerInventory().usage().occupiedSlots());
                 assertEquals(FixedBlockSession.PLAYER_CAPACITY,panel.fixedSession().playerInventory().capacity());
                 assertEquals(FixedBlockSession.GameMode.SANDBOX,panel.fixedSession().gameMode());
                 assertEquals(0,panel.fixedSession().cellularTicks());
@@ -103,7 +103,9 @@ class ProceduralPlayerSpawnTest {
             var p=a.player(); assertEquals(PlayerSnapshot.Lifecycle.ACTIVE,p.lifecycle());
             assertEquals(PlayerSnapshot.Posture.STANDING,p.posture()); assertEquals(0,p.velocityX()); assertEquals(0,p.velocityY()); assertTrue(p.grounded());
             assertNotNull(FixedSessionIO.read(new ByteArrayInputStream(save(a))).fixed().player());
-            a.removePlayer(); assertArrayEquals(before,save(a));
+            assertTrue(a.removePlayer(a.playerRemovalConsent()));
+            assertEquals(3,a.itemAllocatorState());
+            assertArrayEquals(before,save(b)); b.allocateItemId(); b.allocateItemId(); assertArrayEquals(save(b),save(a));
         }
         assertNull(WorldGenerator.prepare(null));
     }

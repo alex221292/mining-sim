@@ -11,7 +11,8 @@ public final class PlayerMovementBenchmark {
         var session=new FixedBlockSession(new World(400,300,World.Mode.BEDROCK_ENABLED),12345,8);
         if(water) for(int y=200;y<299;y++) for(int x=0;x<400;x++) session.world().set(x,y,Material.WATER);
         if(player) {
-            session.spawnPlayer(100,299);
+            var result=session.spawnPlayer(100,299);
+            if(result!=FixedBlockSession.PlayerSpawnResult.SPAWNED) throw new IllegalStateException("Player spawn failed: "+result);
             session.setGameMode(FixedBlockSession.GameMode.PLAYER);
             session.playerInput(false,true,false);
         }

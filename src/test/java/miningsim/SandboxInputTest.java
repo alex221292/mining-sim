@@ -30,7 +30,7 @@ class SandboxInputTest {
             assertEquals(2,combo.getItemCount()); combo.setSelectedIndex(1);
             all.stream().filter(c->c instanceof javax.swing.JButton b && b.getText().contains("Headlamp")).map(javax.swing.JButton.class::cast).findFirst().orElseThrow().doClick();
             all.stream().filter(c->c instanceof javax.swing.JButton b && b.getText().equals("Add to inventory")).map(javax.swing.JButton.class::cast).findFirst().orElseThrow().doClick();
-            assertEquals(1,session.playerInventory().usage().occupiedSlots()); assertTrue(session.inventory().isEmpty());
+            assertEquals(3,session.playerInventory().usage().occupiedSlots()); assertTrue(session.inventory().isEmpty());
             key(s,KeyEvent.VK_K,0); s.modeToolbar().gameModeButton().doClick();
             key(s,KeyEvent.VK_K,0); assertEquals(0,s.getComponentCount());
             key(s,KeyEvent.VK_I,0); var panel=(InventoryPanel)((javax.swing.JPanel)s.getComponent(0)).getComponent(0);
@@ -56,7 +56,7 @@ class SandboxInputTest {
             assertTrue(session.removePlayer(session.playerRemovalConsent())); session.spawnPlayer(20,30);
             long id=session.itemAllocatorState();
             all.stream().filter(c->c instanceof javax.swing.JButton b && b.getText().equals("Add to inventory")).map(javax.swing.JButton.class::cast).findFirst().orElseThrow().doClick();
-            assertTrue(session.playerInventory().isEmpty()); assertTrue(session.inventory().isEmpty()); assertEquals(id,session.itemAllocatorState());
+            assertEquals(2,session.playerInventory().usage().occupiedSlots()); assertTrue(session.inventory().isEmpty()); assertEquals(id,session.itemAllocatorState());
             assertTrue(all.stream().anyMatch(c->c instanceof javax.swing.JLabel l && l.getText().contains("target is no longer available")));
         });
     }
