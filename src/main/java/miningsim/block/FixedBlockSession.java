@@ -34,6 +34,8 @@ public final class FixedBlockSession {
     private int playerDumpX, playerDumpY, playerDumpProgress;
     private Material playerDumpMaterial;
     private Inventory playerDumpInventory;
+    private Inventory selectedDumpInventory;
+    private Material selectedDumpMaterial;
     private miningsim.resource.OreComposition playerDumpOre;
     public static final int PLAYER_DUMP_TICKS = 6;
     private double miningCursorX, miningCursorY;
@@ -50,6 +52,29 @@ public final class FixedBlockSession {
     }
     public boolean hasPickaxe() { return hasActiveTool(PICKAXE); }
     public boolean hasShovel() { return hasActiveTool(SHOVEL); }
+    public enum PlayerAction { NONE, MINING, COLLECT, DUMP }
+    /** Owner-thread action derived from the actual equipped instance and validated dump selection. */
+    public PlayerAction playerAction() {
+        if (gameMode != GameMode.PLAYER || player == null || player.lifecycle() != miningsim.player.PlayerSnapshot.Lifecycle.ACTIVE) return PlayerAction.NONE;
+        if (selectedDumpMaterial != null && selectedDumpInventory == playerInventory && playerDump != null
+                && playerDump.hasMaterial(selectedDumpMaterial)) return PlayerAction.DUMP;
+        if (hasPickaxe()) return PlayerAction.MINING;
+        if (hasShovel()) return PlayerAction.COLLECT;
+        return PlayerAction.NONE;
+    }
+    public Material selectedDumpMaterial() { return playerAction() == PlayerAction.DUMP ? selectedDumpMaterial : null; }
+    public boolean selectPlayerDump(Inventory expected, Material material) {
+        if (gameMode != GameMode.PLAYER || player == null || player.lifecycle() != miningsim.player.PlayerSnapshot.Lifecycle.ACTIVE
+                || expected == null || expected != playerInventory || playerDump == null || material == null
+                || !(material == Material.SAND || material == Material.SOIL || material == Material.GRAVEL || material.isGrit())
+                || !playerDump.hasMaterial(material)) return false;
+        cancelPlayerMining(); cancelPlayerCollect(); cancelPlayerDump();
+        selectedDumpInventory = expected; selectedDumpMaterial = material;
+        return true;
+    }
+    public void clearPlayerDumpSelection() {
+        selectedDumpInventory = null; selectedDumpMaterial = null; cancelPlayerDump();
+    }
     public boolean pickaxeRequired() { return playerMiningHeld && !hasPickaxe(); }
     public boolean shovelRequired() { return playerCollectHeld && !hasShovel(); }
     private void toolChanged() { cancelPlayerMining(); cancelPlayerCollect(); }
@@ -133,7 +158,7 @@ public final class FixedBlockSession {
     /** Refuse stale consent, including a different player, without changing session state. */
     public boolean removePlayer(RemovalConsent consent) {
         if (playerInventory == null || consent == null || consent.inventory() != playerInventory || !consent.contents().equals(playerInventory.snapshot())) return false;
-        playerInventory.retire(); playerInventory=null; activeToolId=0; playerCollection=null; playerDump=null; player=null; crushing=null; playerBurial=0; gameMode=GameMode.SANDBOX; clearPlayerInput(); return true;
+        clearPlayerDumpSelection(); playerInventory.retire(); playerInventory=null; activeToolId=0; playerCollection=null; playerDump=null; player=null; crushing=null; playerBurial=0; gameMode=GameMode.SANDBOX; clearPlayerInput(); return true;
     }
     public void removePlayer() { if (playerInventory != null && playerInventory.isEmpty()) removePlayer(playerRemovalConsent()); }
     public miningsim.player.PlayerSnapshot player() { return player; }
@@ -141,7 +166,7 @@ public final class FixedBlockSession {
     public boolean setGameMode(GameMode mode) {
         java.util.Objects.requireNonNull(mode);
         if (mode == GameMode.PLAYER && player == null) return false;
-        clearPlayerInput(); if(gameMode!=mode) { mining.stop(); collectionController.stop(); dumpController.stop(); } gameMode=mode; return true;
+        clearPlayerInput(); if(gameMode!=mode) { clearPlayerDumpSelection(); mining.stop(); collectionController.stop(); dumpController.stop(); } gameMode=mode; return true;
     }
     public void clearPlayerInput() { inputLeft=false; inputRight=false; inputUp=false; inputDown=false; jumpRequested=false; runRequested=false; crouchRequested=false; cancelPlayerMining(); cancelPlayerCollect(); cancelPlayerDump(); }
     public void playerDumpPress(int x, int y, Material material) {
@@ -164,6 +189,9 @@ public final class FixedBlockSession {
                 && miningsim.player.BlockAccessibility.checkCellCentre(world,p,x,y)==miningsim.player.BlockAccessibility.Result.ACCESSIBLE;
     }
     private void updatePlayerDump() {
+        if (selectedDumpMaterial != null && (gameMode != GameMode.PLAYER || player == null
+                || player.lifecycle() != miningsim.player.PlayerSnapshot.Lifecycle.ACTIVE
+                || selectedDumpInventory != playerInventory || playerDump == null || !playerDump.hasMaterial(selectedDumpMaterial))) clearPlayerDumpSelection();
         if (!playerDumpArmed) return;
         if (gameMode!=GameMode.PLAYER || playerDumpInventory!=playerInventory || playerDump==null
                 || !playerDump.hasMaterial(playerDumpMaterial) || !playerDumpAccessible(playerDumpX,playerDumpY)) {
@@ -175,6 +203,7 @@ public final class FixedBlockSession {
         playerDumpProgress=0;
         if (playerDump.dump(playerDumpX,playerDumpY,playerDumpMaterial)!=MaterialDump.Result.DUMPED
                 || !playerDump.hasMaterial(playerDumpMaterial)) cancelPlayerDump();
+        if (selectedDumpMaterial != null && !playerDump.hasMaterial(selectedDumpMaterial)) clearPlayerDumpSelection();
     }
     public void playerCollectPress(int x, int y) {
         if (playerCollectHeld) return;

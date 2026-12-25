@@ -44,6 +44,7 @@ final class InventoryPanel extends JPanel {
     private final JPanel capacity;
     private long activeToolId;
     private java.util.function.BiPredicate<Long, Boolean> equipmentAction;
+    private java.util.function.Predicate<miningsim.world.Material> dumpAction;
 
     InventoryPanel(Inventory.View view, Runnable close) {
         this(view, "Inventory", close);
@@ -78,7 +79,11 @@ final class InventoryPanel extends JPanel {
             if (!any) line.append("No ore");
             var b = materialButton(line.toString()); b.setIcon(new MaterialPalette.Swatch(stack.material()));
             b.setHorizontalAlignment(javax.swing.SwingConstants.LEFT); b.setAlignmentX(LEFT_ALIGNMENT);
-            b.addActionListener(e -> { select(b,stack.material()); showDetails(InventoryPresentation.bulkDetails(stack),new MaterialPalette.Swatch(stack.material())); }); materialSection.add(b);
+            b.addActionListener(e -> { select(b,stack.material()); showDetails(InventoryPresentation.bulkDetails(stack),new MaterialPalette.Swatch(stack.material()));
+                if (dumpAction != null && stack.count() > 0) {
+                    var action=button("Dump"); action.addActionListener(event -> dumpAction.test(stack.material())); details.add(action); details.revalidate(); details.repaint();
+                }
+            }); materialSection.add(b);
         }
         materialSection.add(sectionTitle("Details"));
         materialSection.add(details);
@@ -108,6 +113,8 @@ final class InventoryPanel extends JPanel {
         this.equipmentAction = equipmentAction;
         renderSlots();
     }
+
+    void dumpAction(java.util.function.Predicate<miningsim.world.Material> action) { dumpAction=action; }
 
     private void arrange(boolean twoColumns) {
         if(body.getComponentCount()>0 && wide==twoColumns) return;

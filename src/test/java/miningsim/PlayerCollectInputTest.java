@@ -44,12 +44,12 @@ class PlayerCollectInputTest {
             ui.changeMode(InteractionMode.EDIT); ui.modeToolbar().gameModeButton().doClick(); key(ui,KeyEvent.VK_G);
             ui.camera().restore(new miningsim.app.Camera2D.View(0,200,2));
             mouse(ui,true); s.tick(); long revision=s.world().mutationRevision(); long ticks=s.cellularTicks();
-            assertEquals("Shovel required",ui.toolRequirementMessage());
+            assertEquals("",ui.toolRequirementMessage());
+            assertEquals(miningsim.block.FixedBlockSession.PlayerAction.NONE,s.playerAction());
             var image=new java.awt.image.BufferedImage(800,600,java.awt.image.BufferedImage.TYPE_INT_ARGB);
             for(int i=0;i<3;i++) {
                 if(i==1) key(ui,KeyEvent.VK_F3);
-                var g=image.createGraphics(); ui.paint(g); g.dispose(); assertEquals("Shovel required",ui.toolRequirementMessage());
-                assertTrue(redWarningPixels(image)>0,"warning must be visible above diagnostics");
+                var g=image.createGraphics(); ui.paint(g); g.dispose(); assertEquals("",ui.toolRequirementMessage());
             }
             assertEquals(revision,s.world().mutationRevision()); assertEquals(ticks,s.cellularTicks());
         });
@@ -80,20 +80,16 @@ class PlayerCollectInputTest {
             assertEquals(miningsim.block.FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(34,299));
             assertTrue(s.equipTool(s.playerInventory(),s.playerInventory().view().slots().get(1).instance().instanceId()));
             ui.changeMode(InteractionMode.DUMP); ui.modeToolbar().gameModeButton().doClick();
-            assertTrue(ui.modeToolbar().button(InteractionMode.MINING).isSelected());
+            assertEquals(miningsim.block.FixedBlockSession.PlayerAction.COLLECT,s.playerAction());
             assertFalse(ui.modeToolbar().button(InteractionMode.EDIT).isEnabled());
-            assertTrue(ui.modeToolbar().button(InteractionMode.DUMP).isEnabled());
-            key(ui,KeyEvent.VK_G); assertTrue(ui.modeToolbar().button(InteractionMode.COLLECT).isSelected());
-            key(ui,KeyEvent.VK_F2); assertTrue(ui.modeToolbar().button(InteractionMode.MINING).isSelected());
-            key(ui,KeyEvent.VK_F5); assertTrue(ui.modeToolbar().button(InteractionMode.COLLECT).isSelected());
-            key(ui,KeyEvent.VK_F1); assertTrue(ui.modeToolbar().button(InteractionMode.COLLECT).isSelected());
-            key(ui,KeyEvent.VK_F6); assertTrue(ui.modeToolbar().button(InteractionMode.DUMP).isSelected());
-            key(ui,KeyEvent.VK_M); assertTrue(ui.modeToolbar().button(InteractionMode.MINING).isSelected());
-            key(ui,KeyEvent.VK_G);
+            assertFalse(ui.modeToolbar().button(InteractionMode.DUMP).isVisible());
+            for(int code:new int[]{KeyEvent.VK_G,KeyEvent.VK_F2,KeyEvent.VK_F5,KeyEvent.VK_F1,KeyEvent.VK_F6,KeyEvent.VK_M}) {
+                key(ui,code); assertEquals(miningsim.block.FixedBlockSession.PlayerAction.COLLECT,s.playerAction());
+            }
             ui.camera().restore(new miningsim.app.Camera2D.View(0,200,2));
             s.world().set(41,295,Material.SAND); for(int x=40;x<=42;x++) s.world().set(x,296,Material.WOOD);
-            mouse(ui,true); ui.modeToolbar().button(InteractionMode.MINING).doClick();
-            ui.modeToolbar().button(InteractionMode.COLLECT).doClick(); mouse(ui,true); s.tick();
+            mouse(ui,true); assertTrue(s.unequipTool(s.playerInventory(),s.activeToolId()));
+            assertTrue(s.equipTool(s.playerInventory(),s.playerInventory().view().slots().get(1).instance().instanceId())); mouse(ui,true); s.tick();
             assertEquals(0,s.playerInventory().count());
             mouse(ui,false); mouse(ui,true); collectTicks(s); assertEquals(1,s.playerInventory().count());
             ui.modeToolbar().gameModeButton().doClick();

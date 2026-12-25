@@ -22,19 +22,12 @@ class PlayerMiningInputTest {
                 ui.modeToolbar().gameModeButton().doClick();
                 ui.camera().restore(new miningsim.app.Camera2D.View(0,200,2));
                 var block=s.blocks().blockAt(40,295); mouse(ui,true); s.tick();
-                assertEquals(equipped?"":"Pickaxe required",ui.toolRequirementMessage());
+                assertEquals("",ui.toolRequirementMessage());
                 assertEquals(equipped?2:0,s.mining().accumulatedWork(block.id()));
                 long ticks=s.cellularTicks();
                 var image=new java.awt.image.BufferedImage(800,600,java.awt.image.BufferedImage.TYPE_INT_ARGB);
                 var g=image.createGraphics(); ui.paint(g); g.dispose();
-                if(!equipped) {
-                    int red=0;
-                    for(int y=8;y<55;y++) for(int x=250;x<550;x++) {
-                        var c=new java.awt.Color(image.getRGB(x,y),true);
-                        if(c.getRed()>190 && c.getGreen()<120 && c.getBlue()<120) red++;
-                    }
-                    assertTrue(red>0,"pickaxe warning must be visible above diagnostics");
-                }
+                assertEquals(equipped ? miningsim.block.FixedBlockSession.PlayerAction.MINING : miningsim.block.FixedBlockSession.PlayerAction.NONE,s.playerAction());
                 assertEquals(ticks,s.cellularTicks()); assertEquals(equipped?2:0,s.mining().accumulatedWork(block.id()));
                 assertEquals(before,inv.snapshot()); assertEquals(equipped?item.instanceId():0,s.activeToolId());
             }

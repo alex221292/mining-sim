@@ -25,7 +25,7 @@ class PlayerPersistenceIntegrationTest {
                 ui.installLoaded(loaded);
                 assertTrue(ui.paused()); assertEquals(mode,ui.fixedSession().gameMode()); assertEquals(0,ui.fixedSession().cellularTicks());
                 if(mode==FixedBlockSession.GameMode.PLAYER) {
-                    assertEquals("PEN",ui.toolLabel());
+                    assertEquals("Empty",ui.toolLabel());
                     assertTrue(ui.camera().zoom()>=miningsim.app.PlayerCamera.MIN_PLAYER_ZOOM);
                     double sx=ui.camera().worldToScreenX(90),sy=ui.camera().worldToScreenY(81);
                     assertTrue(sx>=0 && sx<=800); assertTrue(sy>=0 && sy<=600);

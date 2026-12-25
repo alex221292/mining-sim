@@ -11,11 +11,46 @@ import miningsim.world.Material;
 import org.junit.jupiter.api.Test;
 
 class PlayerDumpInputTest {
+    private static javax.swing.JButton findButton(java.awt.Container root, String text) {
+        for(var c:root.getComponents()) {
+            if(c instanceof javax.swing.JButton b && b.getText()!=null && b.getText().startsWith(text)) return b;
+            if(c instanceof java.awt.Container child) { var b=findButton(child,text); if(b!=null) return b; }
+        }
+        return null;
+    }
+    private static void chooseDump(Main.Sandbox ui,String name) {
+        ui.toggleInventory();
+        var material=findButton(ui,name+" ·"); assertNotNull(material); material.doClick();
+        var dump=findButton(ui,"Dump"); assertNotNull(dump); dump.doClick();
+    }
     private static void mouse(Main.Sandbox ui, boolean press) {
         int x=(int)Math.round(ui.camera().worldToScreenX(41.5));
         int y=(int)Math.round(ui.camera().worldToScreenY(287.5));
         var e=new MouseEvent(ui,press?MouseEvent.MOUSE_PRESSED:MouseEvent.MOUSE_RELEASED,0,0,x,y,1,false,MouseEvent.BUTTON1);
         for(var l:ui.getMouseListeners()) if(press) l.mousePressed(e); else l.mouseReleased(e);
+    }
+    @Test void activeSlotOpensInventoryAndDumpRestoresPauseState() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            for(boolean paused:new boolean[]{false,true}) {
+                var ui=new Main.Sandbox(false,4,(m,t)->true); ui.setSize(800,600);
+                var s=ui.fixedSession(); s.spawnPlayer(34,299); var inv=s.playerInventory();
+                inv.restoreFraction(Material.SAND,OreComposition.EMPTY,1);
+                ui.changeMode(InteractionMode.EDIT);
+                ui.modeToolbar().gameModeButton().doClick();
+                assertEquals("Empty",ui.modeToolbar().activeItemButton().getText());
+                if(paused) ui.modeToolbar().pauseButton().doClick();
+                assertTrue(ui.modeToolbar().activeItemButton().isEnabled());
+                ui.modeToolbar().activeItemButton().doClick();
+                assertNotNull(findButton(ui,"Sand ·"),"mode="+s.gameMode()+" components="+ui.getComponentCount()+" count="+inv.count(Material.SAND));
+                findButton(ui,"Sand ·").doClick(); assertNotNull(findButton(ui,"Dump")); findButton(ui,"Dump").doClick();
+                assertEquals(Material.SAND,s.selectedDumpMaterial());
+                assertEquals(paused,ui.modeToolbar().pauseButton().getText().contains("RESUME"));
+                if(paused) { ui.modeToolbar().pauseButton().doClick(); assertEquals(Material.SAND,s.selectedDumpMaterial()); }
+                var e=new KeyEvent(ui,KeyEvent.KEY_PRESSED,0,0,KeyEvent.VK_ESCAPE,KeyEvent.CHAR_UNDEFINED);
+                for(var listener:ui.getKeyListeners()) listener.keyPressed(e);
+                assertNull(s.selectedDumpMaterial());
+            }
+        });
     }
     @Test void personalPaletteExplicitSelectionAndExhaustion() throws Exception {
         SwingUtilities.invokeAndWait(()-> {
@@ -28,23 +63,21 @@ class PlayerDumpInputTest {
             ui.modeToolbar().gameModeButton().doClick();
             var e=new KeyEvent(ui,KeyEvent.KEY_PRESSED,0,0,KeyEvent.VK_F6,KeyEvent.CHAR_UNDEFINED);
             for(var l:ui.getKeyListeners()) l.keyPressed(e);
-            assertTrue(ui.modeToolbar().dumpButton().isSelected());
-            assertTrue(ui.dumpScroll().isVisible());
-            assertTrue(ui.dumpPalette().button(Material.SAND).isVisible());
-            assertFalse(ui.dumpPalette().button(Material.GRAVEL).isVisible());
-            assertFalse(ui.dumpPalette().button(Material.SAND).isSelected());
+            assertFalse(ui.modeToolbar().dumpButton().isVisible());
+            assertFalse(ui.dumpScroll().isVisible());
+            assertEquals(miningsim.block.FixedBlockSession.PlayerAction.NONE,s.playerAction());
             ui.camera().restore(new miningsim.app.Camera2D.View(0,200,2));
             mouse(ui,true); for(int i=0;i<miningsim.block.FixedBlockSession.PLAYER_DUMP_TICKS;i++) s.tick();
             assertEquals(1,s.playerInventory().count(Material.SAND)); mouse(ui,false);
-            ui.dumpPalette().button(Material.SAND).doClick(); mouse(ui,true);
+            chooseDump(ui,"Sand"); mouse(ui,true);
             for(int i=0;i<miningsim.block.FixedBlockSession.PLAYER_DUMP_TICKS;i++) s.tick();
             assertEquals(0,s.playerInventory().count(Material.SAND));
             assertEquals(1,s.playerInventory().count(Material.SOIL)); assertEquals(2,s.inventory().count(Material.GRAVEL));
             ui.modeToolbar().pauseButton().doClick();
             var step=new KeyEvent(ui,KeyEvent.KEY_PRESSED,0,0,KeyEvent.VK_N,KeyEvent.CHAR_UNDEFINED);
             for(var l:ui.getKeyListeners()) l.keyPressed(step);
-            assertFalse(ui.dumpPalette().button(Material.SAND).isVisible());
-            assertFalse(ui.dumpPalette().button(Material.SOIL).isSelected());
+            assertNull(s.selectedDumpMaterial());
+            assertEquals(1,s.playerInventory().count(Material.SOIL));
             ui.modeToolbar().gameModeButton().doClick();
             assertTrue(ui.modeToolbar().dumpButton().isSelected());
             assertTrue(ui.dumpPalette().button(Material.GRAVEL).isVisible());
@@ -58,7 +91,7 @@ class PlayerDumpInputTest {
                 s.playerInventory().restoreFraction(Material.SAND,OreComposition.EMPTY,2);
                 s.playerInventory().restoreFraction(Material.SOIL,OreComposition.EMPTY,1);
                 ui.changeMode(InteractionMode.DUMP); ui.modeToolbar().gameModeButton().doClick();
-                ui.modeToolbar().dumpButton().doClick(); ui.dumpPalette().button(Material.SAND).doClick();
+                chooseDump(ui,"Sand");
                 ui.camera().restore(new miningsim.app.Camera2D.View(0,200,2)); mouse(ui,true);
                 for(int i=0;i<3;i++) s.tick();
                 long tick=s.cellularTicks(), revision=s.world().mutationRevision();
@@ -69,9 +102,9 @@ class PlayerDumpInputTest {
                     case 0 -> { ui.modeToolbar().pauseButton().doClick(); ui.modeToolbar().pauseButton().doClick(); }
                     case 1 -> { for(var l:ui.getFocusListeners()) l.focusLost(new FocusEvent(ui,FocusEvent.FOCUS_LOST)); }
                     case 2 -> { ui.toggleInventory(); ui.toggleInventory(); }
-                    case 3 -> { ui.modeToolbar().button(InteractionMode.COLLECT).doClick(); ui.modeToolbar().dumpButton().doClick(); }
-                    case 4 -> ui.dumpPalette().button(Material.SOIL).doClick();
-                    case 5 -> { ui.modeToolbar().gameModeButton().doClick(); ui.modeToolbar().gameModeButton().doClick(); ui.modeToolbar().dumpButton().doClick(); }
+                    case 3 -> { var e=new KeyEvent(ui,KeyEvent.KEY_PRESSED,0,0,KeyEvent.VK_ESCAPE,KeyEvent.CHAR_UNDEFINED); for(var l:ui.getKeyListeners()) l.keyPressed(e); }
+                    case 4 -> chooseDump(ui,"Soil");
+                    case 5 -> { ui.modeToolbar().gameModeButton().doClick(); ui.modeToolbar().gameModeButton().doClick(); }
                 }
                 ui.camera().restore(new miningsim.app.Camera2D.View(0,200,2));
                 for(int i=0;i<15;i++) s.tick(); mouse(ui,true); for(int i=0;i<15;i++) s.tick();

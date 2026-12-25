@@ -26,6 +26,7 @@ final class ModeToolbar extends JPanel {
     private JButton removePlayer;
     private JButton gameMode;
     private JButton pause;
+    private JButton activeItem;
 
     void addGameControls(Runnable toggleMode, Runnable togglePause) {
         gameMode=actionButton("SANDBOX", "SWITCH MODE");
@@ -73,11 +74,20 @@ final class ModeToolbar extends JPanel {
     }
 
     void addInventory(Runnable toggle) {
+        activeItem = actionButton("Empty", "");
+        activeItem.addActionListener(e -> toggle.run());
+        add(activeItem, 1);
         inventory = button("INVENTORY", "I");
         inventory.setIcon(new ToolIcon(ToolIcon.Shape.BACKPACK, 24));
         inventory.setToolTipText("I — Inventory");
         inventory.addActionListener(e -> toggle.run());
         add(inventory);
+    }
+    void activeItemState(boolean playerMode, miningsim.item.ItemInstance item, boolean available) {
+        activeItem.setVisible(playerMode); activeItem.setEnabled(available);
+        activeItem.setText(item == null ? "Empty" : item.definition().displayName());
+        activeItem.setIcon(item == null ? null : new ItemIcon(item.itemId(), 24));
+        for (var mode : new InteractionMode[]{InteractionMode.MINING, InteractionMode.COLLECT, InteractionMode.DUMP}) buttons.get(mode).setVisible(!playerMode);
     }
     void inventoryState(boolean open, boolean available) {
         inventory.setSelected(open); inventory.setEnabled(available);
@@ -176,4 +186,5 @@ final class ModeToolbar extends JPanel {
     JButton removePlayerButton() { return removePlayer; }
     JButton gameModeButton() { return gameMode; }
     JButton pauseButton() { return pause; }
+    JButton activeItemButton() { return activeItem; }
 }
