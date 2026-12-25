@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted by the user: the user reported all proposed manual cases PASS, without a case-by-case breakdown. The subsequent inventory-capacity warning improvement awaits visual recheck. M8a is implemented and accepted; its active slot and ownership contract remain in force.
+Accepted by the user: the user reported all proposed manual cases PASS, without a case-by-case breakdown. The user also accepted the subsequent inventory-capacity warning improvement. M8a is implemented and accepted; its active slot and ownership contract remain in force.
 
 ## Starter tools
 
@@ -19,7 +19,7 @@ Accepted by the user: the user reported all proposed manual cases PASS, without 
 - Changing or unequipping the tool during a held action cancels it. The player must release and press again to resume. Existing accumulated block-mining progress remains as before; failed actions do not delete material.
 - The HUD reports “Требуется кирка” / “Требуется лопата” (or corresponding UI-language wording) for a missing or unsuitable tool without a stream of repeated messages. Existing inaccessible-target and inventory-capacity feedback remains available.
 - Both English tool-required warnings are displayed as large red text on a dark background at the upper centre of the game viewport, above diagnostics. The warning remains visible while the failed action is held and is drawn after the diagnostic overlay; the user reported all manual cases PASS after this correction.
-- Follow-up requested by the user: PLAYER Collect reports `Inventory mass limit` or `Inventory volume limit` in the same upper warning, without changing capacity rules or consuming the rejected material. The tool-required warning has priority. This follow-up awaits user visual recheck.
+- Follow-up requested and accepted by the user: PLAYER Collect reports `Inventory mass limit` or `Inventory volume limit` in the same upper warning, without changing capacity rules or consuming the rejected material. The tool-required warning has priority.
 - Purpose is determined by the existing `miningsim:iron_pickaxe` and `miningsim:iron_shovel` IDs, not by TOOL alone. While holding an action, a missing tool message takes priority over collection-capacity text; geometric target/obstruction/reach preview remains independent. Once the tool is suitable, the existing target and capacity feedback applies. Preview and HUD never authorize work.
 - A successful change of active instance, unequip or removal cancels held mining and collection immediately on the owner thread; a fresh release and press is required. Mining progress is retained and collection progress is reset. Selecting the already active instance is not a change.
 - MSIM v10 is unchanged; loading restores the saved inventory without a starter grant. Tools do not wear.
@@ -27,7 +27,7 @@ Accepted by the user: the user reported all proposed manual cases PASS, without 
 
 ## User acceptance
 
-The user reported all proposed manual cases PASS; no per-case or block-size breakdown was supplied. The later capacity-warning improvement still requires a visual recheck. No GUI is launched by the agent.
+The user reported all proposed manual cases PASS; no per-case or block-size breakdown was supplied. The user subsequently accepted the capacity-warning improvement, without a separate case breakdown. No GUI was launched by the agent.
 
 ## Test scenario updates
 
