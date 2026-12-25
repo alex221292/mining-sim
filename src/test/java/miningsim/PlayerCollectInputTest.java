@@ -10,6 +10,33 @@ import miningsim.world.Material;
 import org.junit.jupiter.api.Test;
 
 class PlayerCollectInputTest {
+    @Test void inventoryLimitsUseVisibleWarningWithoutLosingMaterial() throws Exception {
+        SwingUtilities.invokeAndWait(()-> {
+            for(boolean mass:new boolean[]{true,false}) {
+                var ui=new Main.Sandbox(false,4,(m,t)->true); ui.setSize(800,600);
+                var s=ui.fixedSession(); assertEquals(miningsim.block.FixedBlockSession.PlayerSpawnResult.SPAWNED,s.spawnPlayer(34,299));
+                var inventory=s.playerInventory();
+                assertTrue(s.equipTool(inventory,inventory.view().slots().get(1).instance().instanceId()));
+                if(mass) inventory.addBulk(Material.SAND,miningsim.resource.OreComposition.EMPTY,1000);
+                else {
+                    assertEquals(3,s.spawnPlayerItem(inventory,new miningsim.item.ItemId("miningsim:wooden_beam"),3).added());
+                    assertEquals(6,s.spawnPlayerItem(inventory,new miningsim.item.ItemId("miningsim:steel_plate"),6).added());
+                }
+                ui.changeMode(InteractionMode.EDIT); ui.modeToolbar().gameModeButton().doClick(); key(ui,KeyEvent.VK_G);
+                ui.camera().restore(new miningsim.app.Camera2D.View(0,200,2));
+                s.world().set(41,295,Material.SAND); for(int x=40;x<=42;x++) s.world().set(x,296,Material.WOOD);
+                var before=inventory.snapshot(); mouse(ui,true); collectTicks(s);
+                assertEquals(mass?"Inventory mass limit":"Inventory volume limit",ui.actionWarningMessage());
+                assertEquals(before,inventory.snapshot()); assertEquals(Material.SAND,s.world().get(41,295));
+                var image=new java.awt.image.BufferedImage(800,600,java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                key(ui,KeyEvent.VK_F3);
+                var graphics=image.createGraphics(); ui.paint(graphics); graphics.dispose();
+                assertTrue(redWarningPixels(image)>0,"capacity warning must be visible over diagnostics");
+                assertEquals(before,inventory.snapshot()); assertEquals(Material.SAND,s.world().get(41,295));
+                mouse(ui,false); s.applyCommandsAtSaveBarrier(); assertEquals("",ui.actionWarningMessage());
+            }
+        });
+    }
     @Test void missingShovelHudIsStableAndDoesNotMutateWorld() throws Exception {
         SwingUtilities.invokeAndWait(()-> {
             var ui=new Main.Sandbox(false,4,(m,t)->true); ui.setSize(800,600);

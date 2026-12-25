@@ -2,7 +2,7 @@
 
 ## Status
 
-Implemented; user manual acceptance remains pending. M8a is implemented and accepted; its active slot and ownership contract remain in force.
+Accepted by the user: the user reported all proposed manual cases PASS, without a case-by-case breakdown. The subsequent inventory-capacity warning improvement awaits visual recheck. M8a is implemented and accepted; its active slot and ownership contract remain in force.
 
 ## Starter tools
 
@@ -18,15 +18,16 @@ Implemented; user manual acceptance remains pending. M8a is implemented and acce
 - With the appropriate tool, existing mining and collection speeds, reach, geometry, material and ore conservation remain unchanged. No wear is applied in M8b.1; durability is a later M8c decision.
 - Changing or unequipping the tool during a held action cancels it. The player must release and press again to resume. Existing accumulated block-mining progress remains as before; failed actions do not delete material.
 - The HUD reports “Требуется кирка” / “Требуется лопата” (or corresponding UI-language wording) for a missing or unsuitable tool without a stream of repeated messages. Existing inaccessible-target and inventory-capacity feedback remains available.
-- Acceptance fix: both English tool-required warnings are displayed as large red text on a dark background at the upper centre of the game viewport, above diagnostics. The warning remains visible while the failed action is held and is drawn after the diagnostic overlay. Visual confirmation by the user is pending.
+- Both English tool-required warnings are displayed as large red text on a dark background at the upper centre of the game viewport, above diagnostics. The warning remains visible while the failed action is held and is drawn after the diagnostic overlay; the user reported all manual cases PASS after this correction.
+- Follow-up requested by the user: PLAYER Collect reports `Inventory mass limit` or `Inventory volume limit` in the same upper warning, without changing capacity rules or consuming the rejected material. The tool-required warning has priority. This follow-up awaits user visual recheck.
 - Purpose is determined by the existing `miningsim:iron_pickaxe` and `miningsim:iron_shovel` IDs, not by TOOL alone. While holding an action, a missing tool message takes priority over collection-capacity text; geometric target/obstruction/reach preview remains independent. Once the tool is suitable, the existing target and capacity feedback applies. Preview and HUD never authorize work.
 - A successful change of active instance, unequip or removal cancels held mining and collection immediately on the owner thread; a fresh release and press is required. Mining progress is retained and collection progress is reset. Selecting the already active instance is not a change.
 - MSIM v10 is unchanged; loading restores the saved inventory without a starter grant. Tools do not wear.
 - Existing PLAYER action buttons and modes remain for this transitional slice; the active tool does not automatically switch modes. Dump behaves as before. SANDBOX and its controls and tools remain unchanged.
 
-## Manual acceptance pending
+## User acceptance
 
-The user checks both block sizes: primary scenarios on 4×4 and representative scenarios on 8×8. Verify starter inventory and empty slot, missing/wrong/right tools and HUD, tool change/removal and fresh press, preserved mining progress and material/ore, unchanged durability and speed, mode/pause/inventory/save-load without duplicate grants, old players without a grant and the sandbox catalog, plus SANDBOX and PLAYER Dump regression. No GUI is launched by the agent.
+The user reported all proposed manual cases PASS; no per-case or block-size breakdown was supplied. The later capacity-warning improvement still requires a visual recheck. No GUI is launched by the agent.
 
 ## Test scenario updates
 
@@ -48,6 +49,13 @@ For the warning-visibility acceptance fix, the following focused tests and full 
 
 ```powershell
 .\gradlew.bat test --tests miningsim.PlayerCollectInputTest --tests miningsim.PlayerMiningInputTest --tests miningsim.block.StarterToolUseTest
+.\gradlew.bat test build compileGpuBridgeJava
+```
+
+The subsequent capacity-warning follow-up passed the focused command and full build below with the same process-local JDK. The focused tests cover mass and volume messages over diagnostics and rejected-material conservation:
+
+```powershell
+.\gradlew.bat test --tests miningsim.PlayerCollectInputTest --tests miningsim.PlayerMiningInputTest --tests miningsim.block.PlayerCollectionTest
 .\gradlew.bat test build compileGpuBridgeJava
 ```
 

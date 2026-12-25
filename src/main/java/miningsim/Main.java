@@ -1230,13 +1230,13 @@ public final class Main {
             }
             if(interactionMode==miningsim.app.InteractionMode.COLLECT && fixed!=null) {
                 if(!playerMode()) drawCollectionHud(g);
-                else { var reason=fixed.playerCollectResult(); g.setColor(Color.WHITE); g.drawString(reason==null?"COLLECT | 1 cell / "+FixedBlockSession.PLAYER_COLLECT_TICKS+" ticks | reach 15":reason==miningsim.block.MaterialCollection.Result.NO_MASS?"COLLECT | inventory mass limit":"COLLECT | inventory volume limit",8,118); }
+                else { g.setColor(Color.WHITE); g.drawString("COLLECT | 1 cell / "+FixedBlockSession.PLAYER_COLLECT_TICKS+" ticks | reach 15",8,118); }
             }
             if(interactionMode==miningsim.app.InteractionMode.DUMP && fixed!=null) { g.setColor(Color.WHITE); g.drawString("DUMP | "+(dumpMaterial==null?"No material selected":miningsim.app.CollectionHud.materialName(dumpMaterial))+" | "+dumpCount(dumpMaterial)+" cells | "+(playerMode()?"1 cell / "+FixedBlockSession.PLAYER_DUMP_TICKS+" ticks":"radius 3 | 4 cells/tick"),8,118); }
             g.setClip(oldClip);
             if(fixed!=null && playerMode() && inventoryOverlay==null) drawActiveTool(g);
             if(!playerMessage.isEmpty()) { g.setColor(Color.WHITE); g.drawString(playerMessage,8,getHeight()-26); }
-            if(inventoryOverlay==null) drawToolRequirement(g);
+            if(inventoryOverlay==null) drawActionWarning(g);
             g.dispose();
             frames++;
         }
@@ -1248,8 +1248,19 @@ public final class Main {
             return "";
         }
 
-        private void drawToolRequirement(Graphics2D graphics) {
+        String actionWarningMessage() {
             String message=toolRequirementMessage();
+            if(!message.isEmpty()) return message;
+            if(fixed!=null && playerMode() && interactionMode==miningsim.app.InteractionMode.COLLECT) {
+                var reason=fixed.playerCollectResult();
+                if(reason==miningsim.block.MaterialCollection.Result.NO_MASS) return "Inventory mass limit";
+                if(reason==miningsim.block.MaterialCollection.Result.NO_VOLUME) return "Inventory volume limit";
+            }
+            return "";
+        }
+
+        private void drawActionWarning(Graphics2D graphics) {
+            String message=actionWarningMessage();
             if(message.isEmpty()) return;
             var g=(Graphics2D)graphics.create();
             var font=g.getFont().deriveFont(java.awt.Font.BOLD,22f);
