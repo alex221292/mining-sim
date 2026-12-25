@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-M8a BUILD is implemented; **user GUI acceptance is pending**. Later M8 slices remain separate.
+M8a is **accepted by the user** after the abbreviated manual checks passed. Later M8 slices remain separate.
 
 ## Slot and ownership
 
@@ -37,4 +37,6 @@ M8a BUILD is implemented; **user GUI acceptance is pending**. Later M8 slices re
 
 ## Verification
 
-On Windows with the process-local Corretto 25 environment specified in `AGENTS.md`, focused `ActiveToolTest`, `InventoryPanelTest`, `PlayerMiningInputTest`, `PlayerPersistenceV9Test`, `PlayerInventoryTest`, `OreContentTest` and `PhysicalExtractionTest` passed. The first full run reported two v9 version expectations; they were updated to v10 without weakening their other assertions. The subsequent `.\gradlew.bat test build compileGpuBridgeJava` passed. No GUI or benchmark was run by the agent. User acceptance across the available backends and resize behavior remains pending.
+On Windows with the process-local Corretto 25 environment specified in `AGENTS.md`, focused `ActiveToolTest`, `InventoryPanelTest`, `PlayerMiningInputTest`, `PlayerPersistenceV9Test`, `PlayerInventoryTest`, `OreContentTest` and `PhysicalExtractionTest` passed. The first full run reported two v9 version expectations; they were updated to v10 without weakening their other assertions. The subsequent `.\gradlew.bat test build compileGpuBridgeJava` passed. No GUI or benchmark was run by the agent.
+
+The user reported **5/5 PASS** for the abbreviated manual cases on 4×4 using Native GPU World, including resize. Java2D and GPU Bridge were not manually checked; the user considered those checks unnecessary. This result does not establish manual acceptance on those backends.

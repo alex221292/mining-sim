@@ -99,9 +99,9 @@ Simulation and authoritative gameplay remain headless and backend-independent; r
 
 ## M8 — Equipment & Tool Usage
 
-M8a BUILD is implemented, awaiting user manual acceptance. Later slices remain provisional:
+M8a is accepted by the user. Later slices remain provisional:
 
-- **M8a — Equipment model:** one active tool slot references an eligible unique instance in the player's personal inventory. UI and MSIM v10 persistence are included; mining and wear remain unchanged. [Contract and verification](m8a-equipment.md); user acceptance pending.
+- **M8a — Equipment model:** one active tool slot references an eligible unique instance in the player's personal inventory. UI and MSIM v10 persistence are included; mining and wear remain unchanged. The user passed 5/5 abbreviated checks on 4×4 in Native GPU World; Java2D and GPU Bridge were not manually checked. [Contract and verification](m8a-equipment.md).
 - **M8b — Tool use:** define tool eligibility and interaction with mining and collection, including rates and failure feedback. Preserve matter, ore and instance identity.
 - **M8c — Durability:** wear occurs only for useful work. Define precisely what counts as useful work, granularity, exhaustion and failed/cancelled operations before BUILD.
 - **M8d — Integration:** any additional UI, persistence and regression scenarios as specifically agreed; M8a's own UI and persistence belong to M8a. No crafting or repair is implied.

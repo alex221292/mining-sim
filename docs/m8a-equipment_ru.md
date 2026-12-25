@@ -2,7 +2,7 @@
 
 ## Статус и границы
 
-BUILD M8a реализован; **ручная GUI-приёмка пользователя ожидается**. Последующие срезы M8 остаются отдельными.
+M8a **принят пользователем** после прохождения сокращённой ручной проверки. Последующие срезы M8 остаются отдельными.
 
 ## Слот и владение
 
@@ -37,4 +37,6 @@ BUILD M8a реализован; **ручная GUI-приёмка пользов
 
 ## Проверки
 
-В Windows с процессным Corretto 25 из `AGENTS.md` прошли focused-тесты `ActiveToolTest`, `InventoryPanelTest`, `PlayerMiningInputTest`, `PlayerPersistenceV9Test`, `PlayerInventoryTest`, `OreContentTest` и `PhysicalExtractionTest`. Первый полный запуск выявил два ожидания версии v9; они обновлены до v10 без ослабления остальных проверок. Последующий `.\gradlew.bat test build compileGpuBridgeJava` прошёл. Агент не запускал GUI и benchmark. Ручная приёмка пользователя, включая backend и изменение размера окна, ожидается.
+В Windows с процессным Corretto 25 из `AGENTS.md` прошли focused-тесты `ActiveToolTest`, `InventoryPanelTest`, `PlayerMiningInputTest`, `PlayerPersistenceV9Test`, `PlayerInventoryTest`, `OreContentTest` и `PhysicalExtractionTest`. Первый полный запуск выявил два ожидания версии v9; они обновлены до v10 без ослабления остальных проверок. Последующий `.\gradlew.bat test build compileGpuBridgeJava` прошёл. Агент не запускал GUI и benchmark.
+
+Пользователь сообщил **5/5 PASS** по сокращённым ручным кейсам для 4×4 в Native GPU World, включая изменение размера окна. Java2D и GPU Bridge вручную не проверялись: пользователь не считает эти проверки необходимыми. Этот результат не подтверждает ручную приёмку на других backend.
