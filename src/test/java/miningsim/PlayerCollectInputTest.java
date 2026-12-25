@@ -19,9 +19,21 @@ class PlayerCollectInputTest {
             mouse(ui,true); s.tick(); long revision=s.world().mutationRevision(); long ticks=s.cellularTicks();
             assertEquals("Shovel required",ui.toolRequirementMessage());
             var image=new java.awt.image.BufferedImage(800,600,java.awt.image.BufferedImage.TYPE_INT_ARGB);
-            for(int i=0;i<3;i++) { var g=image.createGraphics(); ui.paint(g); g.dispose(); assertEquals("Shovel required",ui.toolRequirementMessage()); }
+            for(int i=0;i<3;i++) {
+                if(i==1) key(ui,KeyEvent.VK_F3);
+                var g=image.createGraphics(); ui.paint(g); g.dispose(); assertEquals("Shovel required",ui.toolRequirementMessage());
+                assertTrue(redWarningPixels(image)>0,"warning must be visible above diagnostics");
+            }
             assertEquals(revision,s.world().mutationRevision()); assertEquals(ticks,s.cellularTicks());
         });
+    }
+    private static int redWarningPixels(java.awt.image.BufferedImage image) {
+        int count=0;
+        for(int y=8;y<55;y++) for(int x=image.getWidth()/2-150;x<image.getWidth()/2+150;x++) {
+            var c=new java.awt.Color(image.getRGB(x,y),true);
+            if(c.getRed()>190 && c.getGreen()<120 && c.getBlue()<120) count++;
+        }
+        return count;
     }
     private static void collectTicks(miningsim.block.FixedBlockSession s) { for(int i=0;i<miningsim.block.FixedBlockSession.PLAYER_COLLECT_TICKS;i++) s.tick(); }
     private static void key(Main.Sandbox ui,int code) {

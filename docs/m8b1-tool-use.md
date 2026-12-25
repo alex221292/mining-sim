@@ -18,6 +18,7 @@ Implemented; user manual acceptance remains pending. M8a is implemented and acce
 - With the appropriate tool, existing mining and collection speeds, reach, geometry, material and ore conservation remain unchanged. No wear is applied in M8b.1; durability is a later M8c decision.
 - Changing or unequipping the tool during a held action cancels it. The player must release and press again to resume. Existing accumulated block-mining progress remains as before; failed actions do not delete material.
 - The HUD reports “Требуется кирка” / “Требуется лопата” (or corresponding UI-language wording) for a missing or unsuitable tool without a stream of repeated messages. Existing inaccessible-target and inventory-capacity feedback remains available.
+- Acceptance fix: both English tool-required warnings are displayed as large red text on a dark background at the upper centre of the game viewport, above diagnostics. The warning remains visible while the failed action is held and is drawn after the diagnostic overlay. Visual confirmation by the user is pending.
 - Purpose is determined by the existing `miningsim:iron_pickaxe` and `miningsim:iron_shovel` IDs, not by TOOL alone. While holding an action, a missing tool message takes priority over collection-capacity text; geometric target/obstruction/reach preview remains independent. Once the tool is suitable, the existing target and capacity feedback applies. Preview and HUD never authorize work.
 - A successful change of active instance, unequip or removal cancels held mining and collection immediately on the owner thread; a fresh release and press is required. Mining progress is retained and collection progress is reset. Selecting the already active instance is not a change.
 - MSIM v10 is unchanged; loading restores the saved inventory without a starter grant. Tools do not wear.
@@ -42,6 +43,13 @@ Windows, process-local Corretto 25.0.5 as specified in `AGENTS.md`:
 ```
 
 These commands passed. Earlier focused runs exposed historical empty-inventory and unequipped-action assumptions, which were updated as described above; one initial full run timed out at 120 seconds, and a concurrent focused run encountered locked Gradle test output. The subsequent full runs passed. GUI and benchmarks were not run.
+
+For the warning-visibility acceptance fix, the following focused tests and full build passed with the same JDK; the focused tests check rendered red pixels over diagnostics as well as action state and world immutability:
+
+```powershell
+.\gradlew.bat test --tests miningsim.PlayerCollectInputTest --tests miningsim.PlayerMiningInputTest --tests miningsim.block.StarterToolUseTest
+.\gradlew.bat test build compileGpuBridgeJava
+```
 
 ## Later direction, not implemented here
 

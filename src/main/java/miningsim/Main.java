@@ -1221,7 +1221,6 @@ public final class Main {
                 }
             }
             if(interactionMode==miningsim.app.InteractionMode.MINING && fixed!=null) {
-                if(!toolRequirementMessage().isEmpty()) { g.setColor(Color.WHITE); g.drawString(toolRequirementMessage(),8,getHeight()-45); }
                 var progress=fixed.mining().progressAt(hoverX,hoverY);
                 if(progress!=null) {
                     int barY=Math.max(110,getHeight()-24);
@@ -1231,12 +1230,13 @@ public final class Main {
             }
             if(interactionMode==miningsim.app.InteractionMode.COLLECT && fixed!=null) {
                 if(!playerMode()) drawCollectionHud(g);
-                else { var reason=fixed.playerCollectResult(); var toolMessage=toolRequirementMessage(); g.setColor(Color.WHITE); g.drawString(!toolMessage.isEmpty()?toolMessage:reason==null?"COLLECT | 1 cell / "+FixedBlockSession.PLAYER_COLLECT_TICKS+" ticks | reach 15":reason==miningsim.block.MaterialCollection.Result.NO_MASS?"COLLECT | inventory mass limit":"COLLECT | inventory volume limit",8,118); }
+                else { var reason=fixed.playerCollectResult(); g.setColor(Color.WHITE); g.drawString(reason==null?"COLLECT | 1 cell / "+FixedBlockSession.PLAYER_COLLECT_TICKS+" ticks | reach 15":reason==miningsim.block.MaterialCollection.Result.NO_MASS?"COLLECT | inventory mass limit":"COLLECT | inventory volume limit",8,118); }
             }
             if(interactionMode==miningsim.app.InteractionMode.DUMP && fixed!=null) { g.setColor(Color.WHITE); g.drawString("DUMP | "+(dumpMaterial==null?"No material selected":miningsim.app.CollectionHud.materialName(dumpMaterial))+" | "+dumpCount(dumpMaterial)+" cells | "+(playerMode()?"1 cell / "+FixedBlockSession.PLAYER_DUMP_TICKS+" ticks":"radius 3 | 4 cells/tick"),8,118); }
             g.setClip(oldClip);
             if(fixed!=null && playerMode() && inventoryOverlay==null) drawActiveTool(g);
             if(!playerMessage.isEmpty()) { g.setColor(Color.WHITE); g.drawString(playerMessage,8,getHeight()-26); }
+            if(inventoryOverlay==null) drawToolRequirement(g);
             g.dispose();
             frames++;
         }
@@ -1246,6 +1246,23 @@ public final class Main {
             if (interactionMode==miningsim.app.InteractionMode.MINING && fixed.pickaxeRequired()) return "Pickaxe required";
             if (interactionMode==miningsim.app.InteractionMode.COLLECT && fixed.shovelRequired()) return "Shovel required";
             return "";
+        }
+
+        private void drawToolRequirement(Graphics2D graphics) {
+            String message=toolRequirementMessage();
+            if(message.isEmpty()) return;
+            var g=(Graphics2D)graphics.create();
+            var font=g.getFont().deriveFont(java.awt.Font.BOLD,22f);
+            int available=Math.max(1,getWidth()-32);
+            int textWidth=g.getFontMetrics(font).stringWidth(message);
+            if(textWidth>available) font=font.deriveFont(Math.max(1f,22f*available/textWidth));
+            g.setFont(font);
+            var metrics=g.getFontMetrics();
+            int width=metrics.stringWidth(message)+24, height=metrics.getHeight()+12;
+            int x=Math.max(0,(getWidth()-width)/2), y=8;
+            g.setColor(new Color(0,0,0,225)); g.fillRoundRect(x,y,width,height,10,10);
+            g.setColor(new Color(255,80,80)); g.drawString(message,x+12,y+6+metrics.getAscent());
+            g.dispose();
         }
 
         private void playerOutline(Graphics2D g,double x,double y,Color color) {

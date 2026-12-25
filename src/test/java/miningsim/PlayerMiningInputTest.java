@@ -27,6 +27,14 @@ class PlayerMiningInputTest {
                 long ticks=s.cellularTicks();
                 var image=new java.awt.image.BufferedImage(800,600,java.awt.image.BufferedImage.TYPE_INT_ARGB);
                 var g=image.createGraphics(); ui.paint(g); g.dispose();
+                if(!equipped) {
+                    int red=0;
+                    for(int y=8;y<55;y++) for(int x=250;x<550;x++) {
+                        var c=new java.awt.Color(image.getRGB(x,y),true);
+                        if(c.getRed()>190 && c.getGreen()<120 && c.getBlue()<120) red++;
+                    }
+                    assertTrue(red>0,"pickaxe warning must be visible above diagnostics");
+                }
                 assertEquals(ticks,s.cellularTicks()); assertEquals(equipped?2:0,s.mining().accumulatedWork(block.id()));
                 assertEquals(before,inv.snapshot()); assertEquals(equipped?item.instanceId():0,s.activeToolId());
             }
