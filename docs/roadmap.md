@@ -99,10 +99,11 @@ Simulation and authoritative gameplay remain headless and backend-independent; r
 
 ## M8 — Equipment & Tool Usage
 
-M8a is accepted by the user. Later slices remain provisional:
+M8a is accepted by the user. M8b.1 design decisions are user-approved but not implemented; BUILD authorization and later slices remain separate:
 
 - **M8a — Equipment model:** one active tool slot references an eligible unique instance in the player's personal inventory. UI and MSIM v10 persistence are included; mining and wear remain unchanged. The user passed 5/5 abbreviated checks on 4×4 in Native GPU World; Java2D and GPU Bridge were not manually checked. [Contract and verification](m8a-equipment.md).
-- **M8b — Tool use:** define tool eligibility and interaction with mining and collection, including rates and failure feedback. Preserve matter, ore and instance identity.
+- **M8b.1 — Starter tools and tool use:** approved design requires a pickaxe for PLAYER mining and a shovel for PLAYER collection, with current speeds and no wear; successful new-player spawn grants one of each. [Design contract](m8b1-tool-use.md). Not implemented or user-accepted.
+- **M8b.2 — Player interaction redesign:** future design direction is to select actions through the active item, replace PLAYER mining/collect controls and redesign dumping through inventory and material selection. Details, scope and BUILD authorization remain open; SANDBOX retains its separate controls.
 - **M8c — Durability:** wear occurs only for useful work. Define precisely what counts as useful work, granularity, exhaustion and failed/cancelled operations before BUILD.
 - **M8d — Integration:** any additional UI, persistence and regression scenarios as specifically agreed; M8a's own UI and persistence belong to M8a. No crafting or repair is implied.
 
