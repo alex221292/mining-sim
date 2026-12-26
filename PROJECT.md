@@ -1,5 +1,7 @@
 # Mining Sim — Project Specification
 
+**M8b.2 player active-item actions:** accepted by the user after 5/5 abbreviated manual checks; backend breakdown was not supplied. [Contract](docs/m8b2-player-active-item.md).
+
 **M8b.1 tool use:** accepted by the user, who reported all proposed manual cases PASS without a case-by-case breakdown. The later capacity-warning visibility improvement is also accepted; [contract](docs/m8b1-tool-use.md).
 
 **M8a equipment:** accepted by the user after 5/5 abbreviated manual cases on 4×4 in Native GPU World; Java2D and GPU Bridge were not manually checked. One active tool references a unique personal-inventory instance; UI and MSIM v10 persistence are included, without tool effects or wear. [Contract](docs/m8a-equipment.md).
